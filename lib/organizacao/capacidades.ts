@@ -79,6 +79,7 @@ export const CAPACIDADES_DA_ORGANIZACAO = [
   "capacidade_do_produto",
   "nota_da_equipe",
   "hotelaria",
+  "provedor",
   "rede_social",
   // #5178 — módulos de TABELA com interruptor da empresa. Ficam depois das
   // capacidades que nasceram com a instalação: a empresa só pode DESLIGAR.
@@ -123,6 +124,7 @@ const MODULO_DA_CAPACIDADE: Record<CapacidadeDaOrganizacao, ModuloOpcional | nul
   capacidade_do_produto: null,
   nota_da_equipe: null,
   hotelaria: "hotelaria",
+  provedor: null,
   rede_social: null,
   // #5178 — os três módulos de TABELA. `financeiro` e `catalogo_servicos` são
   // os slugs da INSTALAÇÃO; "comandas" e "servicos" são os nomes que o produto

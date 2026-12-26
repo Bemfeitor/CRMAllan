@@ -15731,6 +15731,7 @@ export const DICIONARIO: Traducoes = {
   // e a rota app/api/v1/ai/knowledge/busca). A chave é o texto em português;
   // espanhol é idioma "completo", então faltar `es` reprova i18n-espanhol-cobre-a-tela. ───
   "Acervo": { es: "Acervo" },
+  "Ficha do assinante": { es: "Ficha del abonado" },
   "Pergunte ao acervo…": { es: "Pregunta al acervo…" },
   "Perguntar ao acervo": { es: "Preguntar al acervo" },
   "Buscando…": { es: "Buscando…" },

@@ -45,6 +45,8 @@ import { ChecklistDoCard } from "./ChecklistDoCard";
 import { TarefasDaDemanda } from "./TarefasDaDemanda";
 import { NovaTarefaDaConversa } from "./NovaTarefaDaConversa";
 import { FollowupDoContato } from "./FollowupDoContato";
+import { FichaAssinante } from "./FichaAssinante";
+import type { Ficha } from "@/lib/isp/ficha";
 import { DialogoDosModulos } from "./DialogoDosModulos";
 import { PainelDoContatoAbas } from "./painel-do-contato-abas";
 import {
@@ -1573,6 +1575,25 @@ export function CRMSidePanel({
    * coisa — defeito que só apareceria na lateral de quem configurou.
    */
   const conteudo: Record<IdModuloDaLateral, ReactNode> = {
+    instalacao: contactId && !contact?.is_anonymized && capacidades.includes("provedor") &&
+      activeOrg?.orgId === conversation.organization_id && conversation.service_revision != null &&
+      !["closed","resolved","archived"].includes(conversation.status) ? (
+        <FichaAssinante
+          key={[user.id, activeOrg?.orgId, conversation.id, contactId, conversation.service_revision, conversation.current_demanda_id, conversation.status].join(":")}
+          consultar={async (id, signal) => {
+            const result = await apiClient.get<{ data: Ficha }>(
+              `/api/v1/conversations/${conversation.id}/instalacao`, {
+                signal, timeoutMs: 14000,
+                headers: {
+                  "x-isp-contato": contactId,
+                  "x-isp-revisao": String(conversation.service_revision),
+                  ...(id ? { "x-isp-contrato": id } : {}),
+                },
+              });
+            return result.data;
+          }}
+        />
+      ) : null,
     contato: (
       <section data-testid="inbox-contato">
         <h3 className="text-xs font-semibold text-text">

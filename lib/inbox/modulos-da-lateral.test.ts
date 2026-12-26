@@ -60,6 +60,7 @@ const LATERAL_DE_HOJE = [
   "pedidos",
   "atividade",
   "acervo",
+  "instalacao",
 ];
 
 const ids = (modulos: readonly ModuloDaLateral[]) => modulos.map((m) => m.id);
@@ -309,9 +310,11 @@ describe("Hotelaria T7 — bloco de módulo opcional na lateral", () => {
 
   it("sem a capacidade `hotelaria`, o diálogo não oferece o bloco; com ela, oferece no lugar de sempre", () => {
     const padrao = modulosPadrao();
-    expect(ids(modulosDisponiveis(padrao, []))).toEqual(MODULOS_DA_LATERAL.filter((id) => id !== "hospedagem"));
+    expect(ids(modulosDisponiveis(padrao, []))).toEqual(MODULOS_DA_LATERAL.filter((id) => id !== "hospedagem" && id !== "instalacao"));
     expect(ids(modulosDisponiveis(padrao, ["telefonia"]))).not.toContain("hospedagem");
-    expect(ids(modulosDisponiveis(padrao, ["hotelaria"]))).toEqual([...MODULOS_DA_LATERAL]);
+    expect(ids(modulosDisponiveis(padrao, ["hotelaria"]))).toEqual(MODULOS_DA_LATERAL.filter(id => id !== "instalacao"));
+    expect(ids(modulosDisponiveis(padrao, ["provedor"]))).toContain("instalacao");
+    expect(ids(modulosDisponiveis(padrao, ["provedor", "hotelaria"]))).toEqual([...MODULOS_DA_LATERAL]);
   });
 
   it("mover entre os oferecidos não tira do lugar o bloco que não é oferecido", () => {

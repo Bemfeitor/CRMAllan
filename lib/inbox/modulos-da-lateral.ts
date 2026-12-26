@@ -86,6 +86,7 @@ export const MODULOS_DA_LATERAL = [
   "pedidos",
   "atividade",
   "acervo",
+  "instalacao",
 ] as const;
 
 export type IdModuloDaLateral = (typeof MODULOS_DA_LATERAL)[number];
@@ -117,6 +118,7 @@ export const ROTULO_DO_MODULO: Record<IdModuloDaLateral, string> = {
   pedidos: "Pedidos recentes",
   atividade: "Atividade",
   acervo: "Acervo",
+  instalacao: "Ficha do assinante",
 };
 
 /**
@@ -127,6 +129,7 @@ export const ROTULO_DO_MODULO: Record<IdModuloDaLateral, string> = {
  */
 export const CAPACIDADE_DO_MODULO: Partial<Record<IdModuloDaLateral, CapacidadeDaOrganizacao>> = {
   hospedagem: "hotelaria",
+  instalacao: "provedor",
 };
 
 /**
