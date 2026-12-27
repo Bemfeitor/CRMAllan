@@ -16558,5 +16558,8 @@
   "sem indício na última leitura": "no sign in the last reading",
   "sem leitura recente": "no recent reading",
   "suspeita de falha coletiva": "suspected shared outage",
-  "Ficha do assinante": "Subscriber record"
+  "Ficha do assinante": "Subscriber record",
+  "Ficha do assinante (provedor de internet)": "Subscriber record (internet provider)",
+  "Mostra na conversa os contratos e o acesso do assinante lidos do ERP do provedor, só para consulta.": "Shows the subscriber's contracts and access in the conversation, read from the provider's ERP, for viewing only.",
+  "No arquivo de ambiente, ISP_LEITURA_JSON com a empresa e as pessoas autorizadas. O passo a passo está em integrations/isp/README.md.": "In the environment file, ISP_LEITURA_JSON with the company and the authorized people. The step-by-step is in integrations/isp/README.md."
 }

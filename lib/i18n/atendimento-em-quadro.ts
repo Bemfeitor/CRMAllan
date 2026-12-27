@@ -69,4 +69,8 @@ export const TEXTOS_ATENDIMENTO_EM_QUADRO = {
   "sem indício na última leitura": { es: "sin indicios en la última lectura" },
   "sem leitura recente": { es: "sin lectura reciente" },
   "suspeita de falha coletiva": { es: "sospecha de falla colectiva" },
+  // A linha da ficha em Recursos opcionais (`lib/recursos-opcionais/catalogo.ts`).
+  "Ficha do assinante (provedor de internet)": { es: "Ficha del abonado (proveedor de internet)" },
+  "Mostra na conversa os contratos e o acesso do assinante lidos do ERP do provedor, só para consulta.": { es: "Muestra en la conversación los contratos y el acceso del abonado leídos del ERP del proveedor, solo para consulta." },
+  "No arquivo de ambiente, ISP_LEITURA_JSON com a empresa e as pessoas autorizadas. O passo a passo está em integrations/isp/README.md.": { es: "En el archivo de entorno, ISP_LEITURA_JSON con la empresa y las personas autorizadas. El paso a paso está en integrations/isp/README.md." },
 } as const;

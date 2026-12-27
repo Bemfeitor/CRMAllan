@@ -18061,5 +18061,8 @@
   "sem indício na última leitura": "aucun indice à la dernière lecture",
   "sem leitura recente": "aucune lecture récente",
   "suspeita de falha coletiva": "suspicion de panne collective",
-  "Ficha do assinante": "Fiche de l'abonné"
+  "Ficha do assinante": "Fiche de l'abonné",
+  "Ficha do assinante (provedor de internet)": "Fiche de l'abonné (fournisseur d'accès internet)",
+  "Mostra na conversa os contratos e o acesso do assinante lidos do ERP do provedor, só para consulta.": "Affiche dans la conversation les contrats et l'accès de l'abonné lus dans l'ERP du fournisseur, en consultation seule.",
+  "No arquivo de ambiente, ISP_LEITURA_JSON com a empresa e as pessoas autorizadas. O passo a passo está em integrations/isp/README.md.": "Dans le fichier d'environnement, ISP_LEITURA_JSON avec l'entreprise et les personnes autorisées. La marche à suivre est dans integrations/isp/README.md."
 }

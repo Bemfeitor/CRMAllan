@@ -18126,5 +18126,8 @@
   "sem indício na última leitura": "без ознак за останніми даними",
   "sem leitura recente": "немає недавніх даних",
   "suspeita de falha coletiva": "підозра на масовий збій",
-  "Ficha do assinante": "Картка абонента"
+  "Ficha do assinante": "Картка абонента",
+  "Ficha do assinante (provedor de internet)": "Картка абонента (інтернет-провайдер)",
+  "Mostra na conversa os contratos e o acesso do assinante lidos do ERP do provedor, só para consulta.": "Показує в розмові договори та доступ абонента, зчитані з ERP провайдера, лише для перегляду.",
+  "No arquivo de ambiente, ISP_LEITURA_JSON com a empresa e as pessoas autorizadas. O passo a passo está em integrations/isp/README.md.": "У файлі середовища вкажіть ISP_LEITURA_JSON з компанією та уповноваженими особами. Покрокова інструкція: integrations/isp/README.md."
 }

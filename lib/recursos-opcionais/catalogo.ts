@@ -412,6 +412,20 @@ const DO_SERVIDOR: RecursoOpcional[] = [
     ler: peloServidor("voz_whatsapp"),
   },
   {
+    // Sem `href`: a autorização é nominal e só existe no servidor (`lib/isp/acesso.ts`).
+    id: "ficha_do_assinante",
+    nome: "Ficha do assinante (provedor de internet)",
+    oQueFaz: "Mostra na conversa os contratos e o acesso do assinante lidos do ERP do provedor, só para consulta.",
+    nivel: "servidor",
+    padrao: "desligado",
+    quemDecide: "dono_do_servidor",
+    href: null,
+    capacidade: "provedor",
+    comoLigar:
+      "No arquivo de ambiente, ISP_LEITURA_JSON com a empresa e as pessoas autorizadas. O passo a passo está em integrations/isp/README.md.",
+    ler: peloServidor("ficha_do_assinante"),
+  },
+  {
     // Entra aqui pelo review do #2441: a feature passa a ser visível ao dono
     // do servidor do mesmo jeito que a voz — `JITSI_SERVER_URL` no `.env`,
     // liga ou não, sem rebuild. A linha existe mesmo o teste não cobrando

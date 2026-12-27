@@ -54,6 +54,7 @@ export async function detectarServidor(): Promise<Record<string, boolean | null>
     }),
     detectar("graph_parceiro", () => canalGraphParceiroLigado()),
     detectar("voz_whatsapp", () => getWacallsClient() !== null),
+    detectar("ficha_do_assinante", () => env.ISP_LEITURA_JSON.trim().length > 0),
     // Mesma régua do botão: liga quando o self-hoster apontou a origem da
     // sala. Com a validação do Zod, uma URL fora de http(s) volta `""`, então
     // o catálogo mostra "desligado" — coerente com a tela, que não mostra o
