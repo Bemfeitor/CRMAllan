@@ -1,0 +1,6 @@
+{
+  "mode": "load",
+  "max_retries": 5,
+  "backoff_seconds": 60,
+  "handoff_return_after_minutes": null
+}
