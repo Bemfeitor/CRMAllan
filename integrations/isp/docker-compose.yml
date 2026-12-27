@@ -1,0 +1,22 @@
+# Leitor IXC ao lado do CRM, no mesmo namespace de rede do app. Nenhuma porta é publicada.
+# Uso: bash integrations/isp/configurar-ixc.sh
+services:
+  leitor:
+    image: python:3.13-alpine
+    # O loopback do app é o único lugar que alcança o leitor. Recriou o app? Recrie o leitor.
+    network_mode: "container:${ISP_APP_CONTAINER:?informe o contêiner do app}"
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 32
+    restart: unless-stopped
+    env_file: ["${ISP_DIR:?informe a pasta privada}/leitor.env"]
+    working_dir: /isp
+    command: ["python", "-B", "reader.py", "/dados/links.json", "18240"]
+    volumes:
+      - ./reader.py:/isp/reader.py:ro
+      - ./conexao.py:/isp/conexao.py:ro
+      - ${ISP_DIR}:/dados:ro

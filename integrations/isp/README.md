@@ -48,6 +48,17 @@ python3 -B reader.py /etc/isp/links.json 18240
 5. Reinicie somente a instância de homologação. Abra uma conversa vinculada e confira **Resumo → Ficha do assinante**. Use a organização dos blocos da lateral para mudar a posição. O rótulo do plano é local. Verifique contrato por contrato antes de autorizar uso. Repita com outro usuário e outra organização sem autorização. Confira que a rota não expõe os dados, inclusive após trocar de conversa.
 6. Para desabilitar, retire o acesso no servidor e recarregue a configuração. Pare o leitor e o túnel se necessário. A ausência de configuração fecha o acesso. Nenhuma migração de banco é necessária.
 
+## CRM em contêiner
+
+`configurar-ixc.sh` pede o endereço e o token no próprio servidor, guarda os dois em `.runtime/isp/leitor.env` (modo 600) e testa a listagem nas três tabelas. A saída traz só contagens. O leitor roda com `docker-compose.yml` desta pasta, sem privilégios, no namespace de rede do app e sem porta publicada.
+
+```sh
+bash integrations/isp/configurar-ixc.sh            # grava e testa
+bash integrations/isp/configurar-ixc.sh --testar   # só testa de novo
+```
+
+O `links.json` fica em `.runtime/isp/` e precisa ser legível pelo usuário 10001. Quando o contêiner do app for recriado, recrie também o do leitor.
+
 ## Incidente coletivo na ficha
 
 `incidentes.py` lê o histórico óptico já coletado e aponta portas em que vários acessos caíram na mesma leitura. Ele não consulta equipamentos, não envia mensagens e não altera nada. A saída não contém serial, contrato ou nome.
@@ -80,7 +91,7 @@ Com Node e pnpm do projeto, a partir da raiz, e com dados fictícios.
 ```sh
 pnpm exec vitest run lib/isp scripts/isp-conferir-operacao.test.ts components/inbox/FichaAssinante.test.tsx lib/inbox/modulos-da-lateral.test.ts lib/organizacao/capacidades.test.ts instalacao/route.test.ts
 cd integrations/isp
-python3 -B -m unittest -v test_reader test_incidentes
+python3 -B -m unittest -v test_reader test_incidentes test_conexao
 ```
 
 As pendências para produção estão em [homologacao.md](homologacao.md).
