@@ -6,8 +6,8 @@ titulo: Chat web com cara de aplicativo de mensagens, áudio, arquivos e link pe
 
 O chat no site ganhou uma aparência opcional de aplicativo de mensagens, que se ajusta sozinha a
 Android e iPhone, em tema claro ou escuro. O cliente grava áudio, tira foto, manda documento, vê o
-histórico ao voltar e copia o código Pix com um toque. Ligue em **Conexões › Chat no site ›
-Aparência de aplicativo de mensagens**.
+histórico ao voltar e copia o código Pix com um toque. Ligue em **Conexões › Chat no site**, na opção
+de aparência de aplicativo de mensagens.
 
 Na conversa de qualquer canal, o botão **Continuar pelo chat web** cria um link pessoal para o
 cliente seguir o atendimento pelo navegador, com a mesma ficha e o mesmo atendente. O link abre uma
