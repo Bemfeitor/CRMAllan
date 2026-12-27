@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": { "title": "Chat da equipe", "subtitle": "Conversa entre colegas da mesma organização: só quem participa lê", "output": "chat-da-equipe.html", "quality_profile": "standard" },
+  "lanes": [{ "id": "navegador", "label": "Navegador" }, { "id": "servidor", "label": "Servidor" }, { "id": "dados", "label": "Dados" }],
+  "mainPath": ["tela", "rotas", "tabelas"],
+  "nodes": [
+    { "id": "tela", "lane": "navegador", "col": 0, "type": "frontend", "label": "/app/team-chat", "sublabel": "lista, conversa, gravador; porta no hub do CRM e no ⌘K" },
+    { "id": "rotas", "lane": "servidor", "col": 1, "type": "api", "label": "/api/v1/team-chat/**", "sublabel": "confere a participação; o autor é o da sessão" },
+    { "id": "auditoria", "lane": "dados", "col": 2, "type": "database", "label": "api_audit_log", "sublabel": "team_chat.*, sem o texto da mensagem" },
+    { "id": "tabelas", "lane": "dados", "col": 2, "type": "database", "label": "team_chats, team_chat_members, team_chat_messages", "sublabel": "RLS: leitura só do membro; escrita só do servidor" },
+    { "id": "arquivos", "lane": "dados", "col": 2, "type": "database", "label": "Storage internal-media", "sublabel": "{org}/team-chat/{conversa}/, privado e sem policy" },
+    { "id": "remocao", "lane": "servidor", "col": 3, "type": "api", "label": "storage_redaction_queue e cron storage-redaction", "sublabel": "tenta de novo até o arquivo sair" }
+  ],
+  "edges": [
+    { "id": "pedir", "from": "tela", "to": "rotas", "label": "ler, enviar, apagar, marcar como lida" },
+    { "id": "gravar", "from": "rotas", "to": "tabelas", "label": "service role com organization_id explícito" },
+    { "id": "auditar", "from": "rotas", "to": "auditoria", "label": "criação, edição, saída, envio e exclusão" },
+    { "id": "avisar", "from": "tabelas", "to": "tela", "label": "Realtime filtrado pela RLS, com releitura a cada 45 s como rede" },
+    { "id": "subir", "from": "rotas", "to": "arquivos", "label": "sobe e grava a mensagem no mesmo pedido" },
+    { "id": "servir", "from": "arquivos", "to": "tela", "label": "URL assinada depois de conferir a participação" },
+    { "id": "enfileirar", "from": "rotas", "to": "remocao", "label": "mensagem apagada" },
+    { "id": "remover", "from": "remocao", "to": "arquivos", "label": "apaga o objeto" }
+  ]
+}
