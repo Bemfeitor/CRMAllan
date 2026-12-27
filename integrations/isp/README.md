@@ -48,14 +48,41 @@ python3 -B reader.py /etc/isp/links.json 18240
 5. Reinicie somente a instância de homologação. Abra uma conversa vinculada e confira **Resumo → Ficha do assinante**. Use a organização dos blocos da lateral para mudar a posição. O rótulo do plano é local. Verifique contrato por contrato antes de autorizar uso. Repita com outro usuário e outra organização sem autorização. Confira que a rota não expõe os dados, inclusive após trocar de conversa.
 6. Para desabilitar, retire o acesso no servidor e recarregue a configuração. Pare o leitor e o túnel se necessário. A ausência de configuração fecha o acesso. Nenhuma migração de banco é necessária.
 
+## Incidente coletivo na ficha
+
+`incidentes.py` lê o histórico óptico já coletado e aponta portas em que vários acessos caíram na mesma leitura. Ele não consulta equipamentos, não envia mensagens e não altera nada. A saída não contém serial, contrato ou nome.
+
+```sh
+python3 -B incidentes.py /caminho/onu.jsonl /caminho/coletivo.json
+```
+
+Para o leitor usar o resultado, acrescente ao arquivo de vínculos `"collective": "/caminho/coletivo.json"` no primeiro nível e `"port": "olt:pon"` em cada contrato conferido. Sem esses campos a ficha mostra **sem leitura recente**, nunca "normal".
+
+- Suspeita: ao menos dois acessos da mesma porta passam de online para offline entre leituras consecutivas. Retorno: duas leituras boas seguidas. Quedas em portas diferentes com até 10 minutos de intervalo entram no mesmo evento.
+- A leitura da porta vale 15 minutos na ficha. Durante a suspeita, a ficha suspende a sugestão de manutenção individual e continua avisando sobre bloqueio no ERP.
+- Os limiares e a validade são experimentais. A causa sai sempre como indeterminada.
+- **Copiar resumo para transferência** gera um texto sem nome nem documento, dentro do limite do motivo da transferência. O atendente revisa e cola.
+
+## Conferência da operação
+
+O conferidor compara distribuição, setores e canais com `atendimento-prata.json` e `operacao-prata.json`. Faz três consultas GET, aceita somente endereço local e não grava. As sugestões trazem o corpo da requisição para uma pessoa revisar. Use um token `dsk_` da organização de teste com escopo `config:read`, injetado em `ISP_CRM_TOKEN` pelo gerenciador de segredos.
+
+```sh
+pnpm exec tsx scripts/isp-conferir-operacao.ts http://127.0.0.1:3000
+```
+
+Código de saída: 0 sem ajuste, 2 com ajuste a revisar, 1 em falha de leitura.
+
 ## Verificações locais
 
 Com Node e pnpm do projeto, a partir da raiz, e com dados fictícios.
 
 ```sh
-pnpm exec vitest run lib/isp/ficha.test.ts components/inbox/FichaAssinante.test.tsx lib/inbox/modulos-da-lateral.test.ts lib/organizacao/capacidades.test.ts instalacao/route.test.ts
+pnpm exec vitest run lib/isp scripts/isp-conferir-operacao.test.ts components/inbox/FichaAssinante.test.tsx lib/inbox/modulos-da-lateral.test.ts lib/organizacao/capacidades.test.ts instalacao/route.test.ts
 cd integrations/isp
-python3 -B -m unittest -v test_reader
+python3 -B -m unittest -v test_reader test_incidentes
 ```
+
+As pendências para produção estão em [homologacao.md](homologacao.md).
 
 Os testes isolam as dependências externas. A validação com sessões Supabase, políticas reais de banco, vínculo mantido pela operadora e equipamento de bancada continua necessária antes da produção. O servidor HTTP local atende uma requisição por vez e é destinado à homologação controlada.

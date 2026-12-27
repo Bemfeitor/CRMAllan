@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { acessoIsp } from "./acesso";
-import { recente, validarFicha } from "./ficha";
+import { orientacao, recente, resumoParaTransferencia, situacaoColetiva, validarFicha, type Ficha } from "./ficha";
 
 const a = "11111111-1111-4111-8111-111111111111";
 const b = "22222222-2222-4222-8222-222222222222";
@@ -31,5 +31,46 @@ describe("ISP somente leitura",()=>{
     expect(recente(consulta,Date.parse(consulta)+1800001)).toBe(false);
     expect(recente(consulta,Date.parse(consulta)-1)).toBe(false);
     expect(recente(null, Date.now())).toBe(false);
+  });
+});
+
+describe("incidente coletivo e resumo",()=>{
+  const t = Date.parse(consulta);
+  const base = (coletivo?: Partial<NonNullable<Ficha["coletivo"]>>, internet: "ativa" | "bloqueada" = "ativa"): Ficha => ({
+    consulta, contratos:[{...contrato, internet}],
+    leitura:{ contrato:"11", vinculo:"unico", sessao:"offline", rx:-22, sinal_em:consulta, atualizacao:consulta },
+    ...(coletivo ? { coletivo:{ estado:"suspeita", inicio:consulta, afetados:6, portas:1, consulta, ...coletivo } } : {}),
+  } as Ficha);
+  it("aceita leitor antigo e recusa incidente sem contrato escolhido",()=>{
+    expect(validarFicha(base(),"11").coletivo).toBeUndefined();
+    expect(validarFicha({...base(),coletivo:null},"11").coletivo).toBeNull();
+    expect(validarFicha(base({}),"11").coletivo?.afetados).toBe(6);
+    expect(()=>validarFicha({...base({}),leitura:null},null)).toThrow();
+    expect(()=>validarFicha({...base({}),coletivo:{...base({}).coletivo,serial:"X"}},"11")).toThrow();
+  });
+  it("ausência, atraso ou hora futura nunca viram porta normal",()=>{
+    expect(situacaoColetiva(base(),t)).toBe("indisponivel");
+    expect(situacaoColetiva(base({estado:"normal"}),t+15*60_000)).toBe("normal");
+    expect(situacaoColetiva(base({estado:"normal"}),t+15*60_000+1)).toBe("indisponivel");
+    expect(situacaoColetiva(base({}),t-1)).toBe("indisponivel");
+  });
+  it("suspeita coletiva suspende a sugestão individual sem esconder o bloqueio",()=>{
+    expect(orientacao(base(),t)).toMatch(/Sessão ausente/);
+    expect(orientacao(base({}),t)).toMatch(/Não proponha manutenção individual/);
+    expect(orientacao(base({},"bloqueada"),t)).toMatch(/bloqueio no ERP/);
+    expect(orientacao(base({estado:"recuperacao"}),t)).toMatch(/recuperação/);
+    expect(orientacao(base({}),t+16*60_000)).not.toMatch(/coletiva/);
+  });
+  it("resumo cabe no motivo da transferência e não apresenta leitura vencida como atual",()=>{
+    expect(resumoParaTransferencia({...base(),leitura:null},t)).toBeNull();
+    expect(resumoParaTransferencia(base({}),t)).toMatch(/#11 .*Sessão: offline.*RX: -22 dBm.*suspeita de falha coletiva/);
+    const velho = resumoParaTransferencia(base({}),t+31*60_000)!;
+    expect(velho).not.toMatch(/-22|offline/);
+    expect(velho).toMatch(/Sessão: sem leitura recente/);
+    const longo = base({},"bloqueada");
+    longo.contratos[0]!.local = "L".repeat(80);
+    const texto = resumoParaTransferencia(longo,t)!;
+    expect(texto.length).toBeLessThan(500);
+    expect(texto).toMatch(/Leitura IXC em/);
   });
 });

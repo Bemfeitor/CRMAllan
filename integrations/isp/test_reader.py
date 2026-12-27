@@ -95,3 +95,23 @@ class Leitura(unittest.TestCase):
         res.read.return_value = b'{"total":"2","registros":[]}'
         with self.assertRaises(ValueError):
             listar(CFG, "cliente_contrato", "1")
+
+    @patch("reader.ZoneInfo", return_value=__import__("datetime").timezone.utc)
+    def test_coletivo(self, _):
+        contrato = {"label": "Centro", "port": "1:10"}
+        cfg = {**CFG, "collective": "coletivo.json",
+               "contacts": {"c": {"customer_id": "1", "contracts": {"2": contrato}}}}
+        porta = {"estado": "suspeita", "inicio": "2026-01-01T00:00:00Z", "afetados": 3, "portas": 1}
+        arquivo = json.dumps({"consulta": "2026-01-01T00:05:00Z", "portas": {"1:10": porta}, "eventos": []})
+        with patch("reader.Path.read_text", return_value=arquivo):
+            self.assertEqual(consultar(cfg, "org", "c", "2", self.ler)["coletivo"],
+                             {**porta, "consulta": "2026-01-01T00:05:00Z"})
+            self.assertIsNone(consultar(cfg, "org", "c", None, self.ler)["coletivo"])
+            contrato["port"] = "1:99"
+            self.assertIsNone(consultar(cfg, "org", "c", "2", self.ler)["coletivo"])
+        contrato["port"] = "1:10"
+        for falha in [{"side_effect": OSError}, {"return_value": "{"}, {"return_value": "[]"}]:
+            with patch("reader.Path.read_text", **falha):
+                d = consultar(cfg, "org", "c", "2", self.ler)
+                self.assertIsNone(d["coletivo"])
+                self.assertEqual(d["leitura"]["sessao"], "online")

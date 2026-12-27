@@ -1,0 +1,19 @@
+{
+  "setores": [
+    {
+      "ref": "ISP-03",
+      "name": "Comercial",
+      "description": "Novo acesso, planos, cobertura e mudança de endereço."
+    },
+    {
+      "ref": "ISP-03",
+      "name": "Suporte Técnico",
+      "description": "Lentidão, queda, Wi-Fi e acompanhamento de visita. Conferir a ficha do assinante antes de transferir."
+    },
+    {
+      "ref": "ISP-03",
+      "name": "Financeiro",
+      "description": "Segunda via, pagamento e bloqueio. Atendimento humano até homologar a integração de títulos."
+    }
+  ]
+}

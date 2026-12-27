@@ -139,6 +139,10 @@ const schema = z.object({
   // recusa a exceção se a URL do app não for loopback. Vazio mantém HTTPS público.
   EXTENSIONS_LOCAL_CATALOG_ORIGIN: z.string().optional().default(""),
 
+  // Ficha do assinante (integrations/isp). Vazio = recurso fechado. Contém segredo do
+  // leitor local. Lido por `acessoIsp()` direto do process.env, que valida o JSON.
+  ISP_LEITURA_JSON: z.string().optional().default(""),
+
   // Eco de IP do "Testar proxy" (#4916). Vazio = api.ipify.org (só IP). Lido
   // por `urlDoEco()` direto do process.env, no clique; declarado aqui para
   // constar do contrato de env.

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { recente, type Ficha } from "@/lib/isp/ficha";
+import { copyToClipboard } from "@/lib/clipboard";
+import { orientacao, recente, resumoParaTransferencia, rotuloColetivo, situacaoColetiva, type Ficha } from "@/lib/isp/ficha";
 
 export type ConsultaIsp = (id: string | null, signal: AbortSignal) => Promise<Ficha>;
 
@@ -13,6 +14,7 @@ export function FichaAssinante({ consultar }: { consultar: ConsultaIsp }) {
   const [dados, setDados] = useState<Ficha | null>(null);
   const [escolha, setEscolha] = useState("");
   const [fase, setFase] = useState<"inicio" | "busca" | "ok" | "erro" | "expirou">("inicio");
+  const [copia, setCopia] = useState<"ok" | "erro" | null>(null);
   const pendente = useRef<AbortController | null>(null);
   const [agora, setAgora] = useState(Date.now);
   useEffect(() => () => pendente.current?.abort(), []);
@@ -34,6 +36,7 @@ export function FichaAssinante({ consultar }: { consultar: ConsultaIsp }) {
     setEscolha(id);
     setDados(old => old && id ? { ...old, leitura: null } : null);
     setFase("busca");
+    setCopia(null);
     try {
       const ficha = await consultar(id || null, atual.signal);
       if (atual.signal.aborted) return;
@@ -46,6 +49,12 @@ export function FichaAssinante({ consultar }: { consultar: ConsultaIsp }) {
       setEscolha("");
       setFase("erro");
     }
+  }
+
+  async function copiar() {
+    const texto = dados && resumoParaTransferencia(dados, Date.now());
+    const copiou = Boolean(texto) && await copyToClipboard(texto as string);
+    setCopia(copiou ? "ok" : "erro");
   }
 
   const linha = dados?.contratos.find(c => c.id === escolha);
@@ -80,13 +89,14 @@ export function FichaAssinante({ consultar }: { consultar: ConsultaIsp }) {
             <dt>Acesso no ERP</dt><dd>{linha.internet}</dd>
             <dt>Sessão</dt><dd>{sessaoAtual ? rede.sessao : "Sem leitura recente"}<br/><small>{hora(rede.atualizacao)}</small></dd>
             <dt>Potência RX</dt><dd>{rxAtual ? rede.rx + " dBm" : "Sem leitura recente"}<br/><small>{hora(rede.sinal_em)}</small></dd>
+            <dt>Porta óptica</dt><dd>{rotuloColetivo(dados, agora)}{["suspeita","recuperacao"].includes(situacaoColetiva(dados, agora)) && dados.coletivo
+              ? <><br/><small>{dados.coletivo.afetados} acessos na porta · {dados.coletivo.portas} porta(s) · desde {hora(dados.coletivo.inicio)}</small></> : null}</dd>
           </dl>
-          <p className="mt-2 rounded-md border border-border p-2">{rede.vinculo === "ambiguo"
-            ? "Mais de um equipamento possível. Encaminhe para conferência."
-            : linha.internet === "bloqueada" ? "Confira o motivo do bloqueio no ERP."
-            : !sessaoAtual || !rxAtual || rede.sessao === "indefinida" ? "Diagnóstico parcial. Verifique as fontes antes de concluir."
-            : rede.sessao === "offline" ? "Sessão ausente no cadastro. Confira incidentes na região."
-            : "Sessão ativa no cadastro. Verifique se o sintoma ocorre também por cabo."}</p>
+          <p className="mt-2 rounded-md border border-border p-2">{orientacao(dados, agora)}</p>
+          <button type="button" className={"mt-2 " + botao} onClick={() => void copiar()}>
+            Copiar resumo para transferência
+          </button>
+          {copia && <p className="mt-1">{copia === "ok" ? "Resumo copiado. Cole no motivo da transferência." : "Não foi possível copiar."}</p>}
         </>}
         <p className="mt-2 text-muted-foreground">Consulta em {hora(dados.consulta)} · Horário local</p>
       </>}

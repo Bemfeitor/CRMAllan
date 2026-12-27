@@ -91,7 +91,21 @@ def consultar(cfg, org, contato, escolha, ler=listar):
             # Falha parcial nunca vira uma sessão offline.
             pass
     return dict(contratos=contratos, leitura=leitura,
+                coletivo=coletivo(cfg, vinculo["contracts"][escolha]) if escolha else None,
                 consulta=dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+
+
+def coletivo(cfg, alias):
+    """Situação da porta óptica cadastrada no vínculo. Sem fonte confiável, None."""
+    if not cfg.get("collective") or not alias.get("port"):
+        return None
+    try:
+        dados = json.loads(Path(cfg["collective"]).read_text(encoding="utf-8"))
+        porta = dados["portas"][alias["port"]]
+        return dict(estado=porta["estado"], inicio=porta["inicio"], afetados=porta["afetados"],
+                    portas=porta["portas"], consulta=dados["consulta"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
 
 
 def rede(cfg, cliente, escolha, leitura, ler):

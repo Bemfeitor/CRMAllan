@@ -22,10 +22,11 @@ Configuração proposta para homologação. O arquivo atendimento-prata.json con
 1. Usar Supabase de teste e uma organização fictícia. Habilitar Setores, Painel de atendimento e canais de teste nas configurações da instalação. Esses recursos dependem dos módulos disponíveis.
 2. Cadastrar setores, membros e escalas. No painel de atendimento, conferir disponibilidade e capacidade dos atendentes.
 3. Consultar GET /api/v1/settings/routing com sessão de gerente ou administrador da organização de teste. Guardar a resposta. Revisar o corpo e os padrões da rota antes de aplicar PATCH no mesmo endereço. O arquivo JSON é uma referência de configuração, sem credenciais.
+   Rodar o conferidor descrito em README.md antes e depois. Ele aponta diferenças e não aplica nada.
 4. Testar transferência, retorno manual à automação e encerramento. Criar regras de triagem por intenção com revisão humana quando a identidade ou o contrato forem ambíguos.
 5. Homologar a ficha IXC conforme README.md desta pasta. Configurar o acesso nominal no servidor e o leitor local. Nunca colocar tokens no navegador.
 6. Registrar os resultados antes de aplicar alterações em produção. Não habilitar canais reais, envios automáticos ou intervenções durante o teste.
 
 ## Pendências
 
-As regras de segunda via, desbloqueio de confiança, OS e incidentes coletivos exigem adaptadores e testes próprios. O módulo atual de ficha é somente leitura. Nenhum envio ao ChatMix ou ao IXC foi realizado por esta configuração.
+Lista completa em [homologacao.md](homologacao.md). As regras de segunda via, desbloqueio de confiança e OS exigem adaptadores e testes próprios. A indicação de incidente coletivo existe na ficha em modo de observação. O módulo atual de ficha é somente leitura. Nenhum envio ao ChatMix ou ao IXC foi realizado por esta configuração.
