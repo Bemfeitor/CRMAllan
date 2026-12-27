@@ -197,6 +197,8 @@ describe("hubSections", () => {
       // rotina do dia, não preparação nem fechamento. `sidebar: false` deixa o
       // menu do dia a dia com os 20 itens de sempre; a porta é o hub e o ⌘K.
       "/app/tasks/planos",
+      // Chat da equipe (migration 9811): sem `sidebar`, porque o menu está no limite medido em 900px.
+      "/app/team-chat",
       "/app/calls",
       // #3933: a fila de ligações ativas, ao lado do histórico de chamadas. Só com o módulo ligado.
       "/app/cold-call",

@@ -73,12 +73,12 @@ const ESCAPES: Record<string, string> = {
   "'": "&#39;",
 };
 
-function escaparHtml(texto: string): string {
+export function escaparHtml(texto: string): string {
   return texto.replace(/[&<>"']/g, (c) => ESCAPES[c] ?? c);
 }
 
 /** JSON que não consegue fechar uma tag `<script>`: `<`, `>` e `&` viram escapes Unicode. */
-function jsonSeguro(valor: unknown): string {
+export function jsonSeguro(valor: unknown): string {
   return JSON.stringify(valor)
     .replace(/</g, "\\u003c")
     .replace(/>/g, "\\u003e")
@@ -89,7 +89,7 @@ function politicaProvedora(url: string | null): string | null {
   return url !== null && POLITICA_HTTP.test(url) ? url : null;
 }
 
-function montarCsp(origens: string[]): string {
+export function montarCsp(origens: string[], imagens = "'self' https: data:", extra: string[] = []): string {
   const ancestrais = origens.length > 0 ? origens.join(" ") : "'none'";
   return [
     `frame-ancestors ${ancestrais}`,
@@ -98,7 +98,8 @@ function montarCsp(origens: string[]): string {
     "form-action 'none'",
     "default-src 'self'",
     "connect-src 'self'",
-    "img-src 'self' https: data:",
+    `img-src ${imagens}`,
+    ...extra,
     "style-src 'self' 'unsafe-inline'",
     "script-src 'self'",
   ].join("; ");
@@ -168,10 +169,9 @@ export const ESTILO_DO_AVISO = `
   position: relative !important; z-index: 1 !important; }
 `;
 
-/** Monta a janela. `csp` vai no cabeçalho da resposta; `html` é o corpo. */
-export function montarJanela(entrada: EntradaDaJanela): JanelaMontada {
+/** O que as duas aparências da janela têm em comum: idioma, cor, logo, política e os dados do script. */
+export function partesDaJanela(entrada: EntradaDaJanela) {
   const { chave, marca, config, controlador } = entrada;
-  const origens = origensValidas(entrada.origens);
   const idioma = entrada.idioma ?? IDIOMA_PADRAO;
   const tag = idiomaVisivelPorCodigo(idioma).tagBcp47;
   const t = (frase: string) => traduzir(frase, idioma);
@@ -188,31 +188,8 @@ export function montarJanela(entrada: EntradaDaJanela): JanelaMontada {
       : HEX.test(marca.accentFg)
         ? marca.accentFg
         : "#ffffff";
-  const paleta = paletaDaJanela(config.cor_de_fundo, cor);
   const politica = politicaProvedora(controlador.politicaUrl);
-  const nomeDoControlador = controlador.razaoSocial ?? marca.nome;
-
-  const logo =
-    marca.logoUrl !== null && LOGO_SEGURO.test(marca.logoUrl)
-      ? `<img class="logo" src="${escaparHtml(marca.logoUrl)}" alt="">`
-      : "";
-
-  // Com logo, o nome escrito ao lado repetia o que o logo já diz ("[TORRES DOMUS] Torres Domus").
-  // O nome segue no HTML para o leitor de tela (e para o aviso do script, que o lê dali), só não
-  // aparece. O subtítulo só aparece quando a configuração tem um título próprio, diferente do
-  // nome: sem ele, a janela escrevia o nome duas vezes, uma em cima da outra.
-  const classeDoNome = logo !== "" ? ' class="so-leitor"' : "";
-  const subtitulo =
-    config.titulo !== undefined && config.titulo !== marca.nome
-      ? `<span>${escaparHtml(config.titulo)}</span>`
-      : "";
-
-  const linkDaPolitica = politica
-    ? ` <a href="${escaparHtml(politica)}" target="_blank" rel="noopener noreferrer">${escaparHtml(t("Política de privacidade"))}</a>`
-    : "";
-  const aviso =
-    `${escaparHtml(t("Ao enviar a primeira mensagem, você concorda com o tratamento dos seus dados por"))} ` +
-    `<strong>${escaparHtml(nomeDoControlador)}</strong>${nomeDoControlador.endsWith(".") ? "" : "."}${linkDaPolitica}`;
+  const logoUrl = marca.logoUrl !== null && LOGO_SEGURO.test(marca.logoUrl) ? marca.logoUrl : null;
 
   // A configuração que o script da janela lê. Campo de coleta ausente vale `opcional`, como na F1.
   const dados = {
@@ -241,6 +218,36 @@ export function montarJanela(entrada: EntradaDaJanela): JanelaMontada {
     idioma: tag,
     textos: textosDoScriptDaJanela(idioma),
   };
+
+  return { idioma, tag, t, titulo, cor, corDaConfig, corTexto, politica, logoUrl, dados };
+}
+
+/** Monta a janela. `csp` vai no cabeçalho da resposta; `html` é o corpo. */
+export function montarJanela(entrada: EntradaDaJanela): JanelaMontada {
+  const { marca, config, controlador } = entrada;
+  const origens = origensValidas(entrada.origens);
+  const { tag, t, titulo, cor, corTexto, politica, logoUrl, dados } = partesDaJanela(entrada);
+  const paleta = paletaDaJanela(config.cor_de_fundo, cor);
+  const nomeDoControlador = controlador.razaoSocial ?? marca.nome;
+
+  const logo = logoUrl ? `<img class="logo" src="${escaparHtml(logoUrl)}" alt="">` : "";
+
+  // Com logo, o nome escrito ao lado repetia o que o logo já diz ("[TORRES DOMUS] Torres Domus").
+  // O nome segue no HTML para o leitor de tela (e para o aviso do script, que o lê dali), só não
+  // aparece. O subtítulo só aparece quando a configuração tem um título próprio, diferente do
+  // nome: sem ele, a janela escrevia o nome duas vezes, uma em cima da outra.
+  const classeDoNome = logo !== "" ? ' class="so-leitor"' : "";
+  const subtitulo =
+    config.titulo !== undefined && config.titulo !== marca.nome
+      ? `<span>${escaparHtml(config.titulo)}</span>`
+      : "";
+
+  const linkDaPolitica = politica
+    ? ` <a href="${escaparHtml(politica)}" target="_blank" rel="noopener noreferrer">${escaparHtml(t("Política de privacidade"))}</a>`
+    : "";
+  const aviso =
+    `${escaparHtml(t("Ao enviar a primeira mensagem, você concorda com o tratamento dos seus dados por"))} ` +
+    `<strong>${escaparHtml(nomeDoControlador)}</strong>${nomeDoControlador.endsWith(".") ? "" : "."}${linkDaPolitica}`;
 
   const html = `<!doctype html>
 <html lang="${escaparHtml(tag)}" style="--cor: ${cor}; --cor-texto: ${corTexto}; ${variaveisDaPaleta(paleta)}">

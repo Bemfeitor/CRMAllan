@@ -26,11 +26,20 @@
  * `obrigatorio`, a ingestão recusa ANTES de criar contato, conversa ou mensagem.
  * A hora do aceite é a que chega em `aceite.em` (a rota põe a do servidor), e só a
  * primeira mensagem o grava em `messages.metadata.webchat_aceite`.
+ *
+ * ─── Convidado por link pessoal ────────────────────────────────────────────
+ *
+ * Quem abriu um link pessoal (`convites.ts`) já tem conversa com o contato do CRM, sem a
+ * identidade social deste canal. O contato sai então da conversa do visitante. Dele não se
+ * pede coleta nem se sobrescreve dado: o atendente já o conhece. O aceite continua valendo.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { estamparOrigemDaPagina, normalizarUtm } from "@/lib/leads/origem-do-site";
 import { logger } from "@/lib/logger";
+import { CHAVE_DO_NOME_NA_METADATA } from "@/lib/messaging/media/nome-de-arquivo";
+
+import { previaDaMensagem } from "@/lib/messaging/previa-da-mensagem";
 
 import { marcarConversaComMensagem } from "../marcar-conversa";
 import { aplicarEfeitosPosEntrada } from "../pos-entrada";
@@ -60,12 +69,24 @@ export interface DadosDoContatoDoVisitante {
 
 export type ColetaDoChat = Partial<Record<CampoDeColeta, ModoDeColeta>>;
 
+/** Um arquivo já conferido. `gravar` só roda depois que a mensagem é aceita. */
+export interface MidiaDoVisitante {
+  tipo: "image" | "audio" | "video" | "document";
+  mime: string;
+  tamanho: number;
+  nome: string | null;
+  /** Guarda o arquivo na conversa e devolve o caminho no bucket. */
+  gravar: (conversationId: string) => Promise<string>;
+}
+
 export interface IngerirMensagemDoChatInput {
   organizationId: string;
   channelSessionId: string;
   visitanteId: string;
   mensagemId: string;
   texto: string;
+  /** O arquivo do visitante. Com ele, `texto` é a legenda e pode vir vazio. */
+  midia?: MidiaDoVisitante | undefined;
   agora: Date;
   aceite?: AceiteDoVisitante | undefined;
   contato?: DadosDoContatoDoVisitante | undefined;
@@ -99,19 +120,21 @@ export async function ingerirMensagemDoChat(
     return { status: "duplicate", conversationId: jaGravada.conversationId, messageId: null };
   }
 
-  const contatoAtual = await lerContatoVivo(admin, p.organizationId, identity);
+  const proprio = await lerContatoVivo(admin, p.organizationId, identity);
+  const convidado = proprio ? null : await lerContatoConvidado(admin, p);
+  const contatoAtual = proprio ?? convidado?.id ?? null;
   const primeira = await ehAPrimeiraMensagem(admin, {
     organizationId: p.organizationId,
     channelSessionId: p.channelSessionId,
     contactId: contatoAtual,
   });
   if (primeira) {
-    const motivo = motivoDaRecusa(p);
+    const motivo = motivoDaRecusa(p, convidado !== null);
     if (motivo) return { status: "recusada", motivo, conversationId: null, messageId: null };
   }
 
   const contactId = contatoAtual ?? (await upsertContact(admin, p.organizationId, identity));
-  const conversationId = await upsertConversation(admin, {
+  const conversationId = await abrirConversaDoVisitante(admin, {
     organizationId: p.organizationId,
     contactId,
     channelSessionId: p.channelSessionId,
@@ -120,7 +143,7 @@ export async function ingerirMensagemDoChat(
 
   // Só a primeira mensagem grava os dados que o visitante informou. Nas seguintes o `contato`
   // é ignorado por completo: não sobrescreve o que o operador corrigiu no CRM.
-  if (primeira) {
+  if (primeira && !convidado) {
     await atualizarDadosDoContato(admin, {
       organizationId: p.organizationId,
       contactId,
@@ -129,7 +152,11 @@ export async function ingerirMensagemDoChat(
     });
   }
 
-  const metadata = primeira ? metadataDaPrimeira(p) : undefined;
+  const metadata = {
+    ...(primeira ? metadataDaPrimeira(p) : undefined),
+    ...(p.midia?.nome ? { [CHAVE_DO_NOME_NA_METADATA]: p.midia.nome } : {}),
+  };
+  const caminho = p.midia ? await p.midia.gravar(conversationId) : null;
   const inserted = await insertMessage(admin, {
     organizationId: p.organizationId,
     conversationId,
@@ -138,7 +165,8 @@ export async function ingerirMensagemDoChat(
     externalId,
     texto: p.texto,
     sentAt: p.agora,
-    ...(metadata ? { metadata } : {}),
+    ...(p.midia && caminho ? { midia: { ...p.midia, caminho } } : {}),
+    ...(Object.keys(metadata).length > 0 ? { metadata } : {}),
   });
   if (inserted === "duplicate") return { status: "duplicate", conversationId, messageId: null };
 
@@ -148,10 +176,12 @@ export async function ingerirMensagemDoChat(
     organizationId: p.organizationId,
     conversationId,
     direction: "inbound",
-    preview: p.texto.slice(0, 200),
+    preview: previaDaMensagem(p.texto, p.midia?.tipo ?? "text").slice(0, 200),
     at: p.agora.toISOString(),
     canal: CANAL_WEBCHAT,
   });
+
+  if (p.midia) await pedirLeituraDaMidia(admin, p.organizationId, inserted);
 
   await aplicarEfeitosPosEntrada(admin, {
     organizationId: p.organizationId,
@@ -159,13 +189,26 @@ export async function ingerirMensagemDoChat(
     conversationId,
     messageId: inserted,
     channelSessionId: p.channelSessionId,
-    texto: p.texto,
-    nomeDoContato: NOME_DO_VISITANTE,
+    texto: p.texto || null,
+    nomeDoContato: convidado?.nome ?? NOME_DO_VISITANTE,
     origem: "webchat_widget",
     canal: CANAL_WEBCHAT,
   });
 
   return { status: "ingested", conversationId, messageId: inserted };
+}
+
+/** Pede a transcrição do áudio e a leitura da foto e do PDF. O arquivo já está no bucket. */
+async function pedirLeituraDaMidia(admin: SupabaseClient, organizationId: string, messageId: string): Promise<void> {
+  const { error } = await admin.rpc("emit_event" as never, {
+    p_event_type: "media.derive_requested",
+    p_entity_kind: "message",
+    p_entity_id: messageId,
+    p_payload: { message_id: messageId },
+    p_metadata: { source: "webchat_widget" },
+    p_organization_id: organizationId,
+  } as never);
+  if (error) logger.warn("webchat: leitura da mídia não foi pedida (a mensagem entra assim mesmo)", { rota: "webchat_ingest" });
 }
 
 /**
@@ -224,8 +267,9 @@ function valorGravavel(
   return textoDoCampo(contato, campo);
 }
 
-function motivoDaRecusa(p: IngerirMensagemDoChatInput): MotivoDaRecusa | null {
+function motivoDaRecusa(p: IngerirMensagemDoChatInput, convidado: boolean): MotivoDaRecusa | null {
   if (!p.aceite) return "aceite_ausente";
+  if (convidado) return null;
   for (const campo of CAMPOS) {
     if (p.coleta?.[campo] === "obrigatorio" && !textoDoCampo(p.contato, campo)) return "campo_obrigatorio";
   }
@@ -247,6 +291,38 @@ async function lerContatoVivo(admin: SupabaseClient, organizationId: string, ide
     .maybeSingle();
   if (error) throw new Error("webchat_contact_lookup_failed");
   return data ? (data as { id: string }).id : null;
+}
+
+/** O contato de quem abriu um link pessoal: o da conversa deste visitante, se ainda é uma pessoa viva no CRM. */
+async function lerContatoConvidado(
+  admin: SupabaseClient,
+  p: Pick<IngerirMensagemDoChatInput, "organizationId" | "channelSessionId" | "visitanteId">,
+): Promise<{ id: string; nome: string | null } | null> {
+  const { data: conversa, error } = await admin
+    .from("conversations")
+    .select("contact_id")
+    .eq("organization_id", p.organizationId)
+    .eq("channel", CANAL_WEBCHAT)
+    .eq("channel_session_id", p.channelSessionId)
+    .eq("provider_conversation_id", p.visitanteId)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error("webchat_conversation_lookup_failed");
+  const contactId = (conversa as { contact_id: string | null } | null)?.contact_id;
+  if (!contactId) return null;
+
+  const { data, error: erroContato } = await admin
+    .from("contacts")
+    .select("id, name")
+    .eq("organization_id", p.organizationId)
+    .eq("id", contactId)
+    .eq("is_anonymized", false)
+    .is("is_merged_into", null)
+    .maybeSingle();
+  if (erroContato) throw new Error("webchat_contact_lookup_failed");
+  const contato = data as { id: string; name: string | null } | null;
+  return contato ? { id: contato.id, nome: contato.name } : null;
 }
 
 async function upsertContact(admin: SupabaseClient, organizationId: string, identity: string): Promise<string> {
@@ -379,7 +455,7 @@ async function atualizarDadosDoContato(
  * o `provider_conversation_id` entram no UPDATE logo depois, sem condição (`neq` em
  * SQL não alcança NULL, e a conversa recém-criada tem a coluna NULL).
  */
-async function upsertConversation(
+export async function abrirConversaDoVisitante(
   admin: SupabaseClient,
   input: { organizationId: string; contactId: string; channelSessionId: string; visitanteId: string },
 ): Promise<string> {
@@ -413,6 +489,7 @@ async function insertMessage(
     externalId: string;
     texto: string;
     sentAt: Date;
+    midia?: MidiaDoVisitante & { caminho: string };
     metadata?: Record<string, unknown>;
   },
 ): Promise<string | "duplicate"> {
@@ -429,8 +506,15 @@ async function insertMessage(
       // `messages_sent_via_check` não aceita um valor próprio do webchat.
       sent_via: "external_device",
       status: "delivered",
-      type: "text",
-      body: input.texto,
+      type: input.midia?.tipo ?? "text",
+      body: input.texto || null,
+      ...(input.midia
+        ? {
+            media_storage_path: input.midia.caminho,
+            media_mime: input.midia.mime,
+            media_size_bytes: input.midia.tamanho,
+          }
+        : {}),
       sent_at: input.sentAt.toISOString(),
       ...(input.metadata ? { metadata: input.metadata } : {}),
     })

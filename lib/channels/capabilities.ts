@@ -280,8 +280,8 @@ export const CHANNEL_CAPABILITIES: Record<ProviderDeMensagem, ChannelCapabilitie
    *
    * Texto livre a qualquer hora, porque o visitante é quem abriu a conversa e a
    * janela é a da própria sessão de chat. Sem custo por mensagem, sem limite de
-   * ritmo imposto por plataforma (`minIntervalMs: 0`), sem nota de voz e sem
-   * grupos. Tudo o que não se aplica fica `false`, medido na matriz, não
+   * ritmo imposto por plataforma (`minIntervalMs: 0`) e sem grupos. A nota de voz
+   * toca na própria janela, em ogg/opus (`opus-only`). Tudo o que não se aplica fica `false`, medido na matriz, não
    * deduzido.
    */
   webchat: {
@@ -290,7 +290,7 @@ export const CHANNEL_CAPABILITIES: Record<ProviderDeMensagem, ChannelCapabilitie
     canManageTemplates: false,
     banRisk: false,
     minIntervalMs: 0,
-    voiceNote: "none",
+    voiceNote: "opus-only",
     groups: "none",
     costPerMessage: false,
     alteraMensagemEnviada: false,

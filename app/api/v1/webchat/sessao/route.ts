@@ -7,6 +7,9 @@
  *
  * Devolve o token de visitante (novo, ou com o mesmo `visitante_id` se vier um token
  * válido desta conexão) e a configuração pública da janela.
+ *
+ * Com `convite` (o link pessoal que o atendente mandou), a sessão passa a ser a da conversa do
+ * contato. `convite` na resposta diz o desfecho; inválido, a sessão segue como a de qualquer visitante.
  */
 import { randomUUID } from "node:crypto";
 
@@ -16,13 +19,16 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { carregarAtendimento, type EstadoDoAtendimento } from "@/lib/channels/webchat/atendimento";
 import { conexaoPelaChave, tokenDoBearer } from "@/lib/channels/webchat/conexao-pela-chave";
+import { FORMATO_DO_CONVITE, resgatarConvite } from "@/lib/channels/webchat/convites";
 import { descreverErro, lerCorpoJson } from "@/lib/channels/webchat/entrada-publica";
 import { assinarTokenDeVisitante, lerTokenDeVisitante } from "@/lib/channels/webchat/token";
 import { ipDoCliente } from "@/lib/http/ip-do-cliente";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-const corpoSchema = z.object({ chave: z.string().min(1).max(128) }).strict();
+const corpoSchema = z
+  .object({ chave: z.string().min(1).max(128), convite: z.string().regex(FORMATO_DO_CONVITE).optional() })
+  .strict();
 
 /** Por IP, em qualquer chave: 30 aberturas por minuto. Barra quem troca de chave a cada pedido. */
 const LIMITE_POR_IP = 30;
@@ -51,7 +57,7 @@ export async function POST(req: Request) {
     }
     const lido = corpoSchema.safeParse(leitura.valor);
     if (!lido.success) return fail("validation_failed", "Dados inválidos.", 422);
-    const { chave } = lido.data;
+    const { chave, convite } = lido.data;
 
     const teto = await checkRateLimit(
       `webchat:sessao:${ip}:${chave}`,
@@ -82,15 +88,25 @@ export async function POST(req: Request) {
     const anterior = token ? lerTokenDeVisitante(token, agora) : null;
     // Visitante só é reaproveitado com token VÁLIDO desta conexão. Outra conexão, token
     // vencido ou adulterado: começa um visitante novo.
+    const visitanteAtual =
+      anterior && anterior.ok && anterior.channelSessionId === conexao.id ? anterior.visitanteId : null;
+    const resgate = convite
+      ? await resgatarConvite(admin, {
+          organizationId: conexao.organizationId,
+          channelSessionId: conexao.id,
+          token: convite,
+          visitanteAtual,
+          agora,
+        })
+      : null;
     const visitanteId =
-      anterior && anterior.ok && anterior.channelSessionId === conexao.id
-        ? anterior.visitanteId
-        : randomUUID();
+      resgate && resgate.estado !== "invalido" ? resgate.visitanteId : (visitanteAtual ?? randomUUID());
 
     return ok({
       token: assinarTokenDeVisitante({ channelSessionId: conexao.id, visitanteId, agora }),
       visitante_id: visitanteId,
       configuracao: conexao.config,
+      ...(resgate ? { convite: resgate.estado } : {}),
       atendimento: {
         estado: atendimento.estado,
         abre_em: atendimento.abreEm,

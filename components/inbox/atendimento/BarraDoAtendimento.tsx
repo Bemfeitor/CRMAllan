@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { useT } from "@/hooks/i18n/useT";
@@ -9,7 +9,7 @@ import { tempoDecorrido } from "@/lib/inbox/quadro-de-atendimento";
 import { Clock, X } from "@/lib/ui/icons";
 
 /** O alto da janela de atendimento: há quanto tempo ele dura e a saída. */
-export function BarraDoAtendimento({ conversa, onFechar }: { conversa: ConversationWithContact | null; onFechar: () => void }) {
+export function BarraDoAtendimento({ conversa, onFechar, acoes }: { conversa: ConversationWithContact | null; onFechar: () => void; acoes?: ReactNode }) {
   const t = useT();
   // Nasce vazio: o relógio do servidor e o do navegador discordariam no segundo.
   const [agora, setAgora] = useState<Date | null>(null);
@@ -32,10 +32,13 @@ export function BarraDoAtendimento({ conversa, onFechar }: { conversa: Conversat
           </span>
         </p>
       )}
-      <Button variant="ghost" size="sm" className="ml-auto gap-1.5" onClick={onFechar} title={t("Fechar a janela não encerra o atendimento.")}>
+      <div className="ml-auto flex items-center gap-2">
+      {acoes}
+      <Button variant="ghost" size="sm" className="gap-1.5" onClick={onFechar} title={t("Fechar a janela não encerra o atendimento.")}>
         <X size={16} aria-hidden />
         {t("Fechar janela")}
       </Button>
+      </div>
     </div>
   );
 }

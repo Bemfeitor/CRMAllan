@@ -989,6 +989,11 @@ const HOSTS_DECLARADOS: Record<string, EntradaDeHost> = {
     motivo:
       "sufixo do JID do WhatsApp. Aparece em `lib/waha/resolve-contact-whatsapp-id.ts` desde antes desta régua existir, num `endsWith` que distingue `@lid`, `@c.us` e `@s.whatsapp.net` — é o protocolo do WhatsApp falando, não endereço que o produto chama nem palavra de interface. Trocar pela marca do revendedor faz o CRM deixar de reconhecer o identificador que o próprio WhatsApp manda.",
   },
+  "www.w3.org": {
+    categoria: "PROTOCOLO",
+    motivo:
+      "espaço de nomes do SVG (`xmlns`) no papel de parede da janela do chat (`lib/channels/webchat/mensageiro-estilo.ts`). SVG usado como imagem em `data:` só é desenhado com esse identificador; o navegador nunca faz pedido a ele, e ele não aparece na tela.",
+  },
   // ── destino de chamada: o código fala com eles, sempre foi assim ──────────
   "api.openai.com": {
     categoria: "FORNECEDOR",
@@ -1670,6 +1675,8 @@ describe("catraca de host de terceiro no código que embarca", () => {
       // AUTORIDADE, porque não é painel, amostra nem plataforma: é o endereço
       // a que a lei manda o titular ir. País novo com lei revisada traz a sua.
       "www.cnpd.pt",
+      // Decisão escrita: `xmlns` do SVG, identificador que o navegador lê e nunca chama.
+      "www.w3.org",
       // Decisão escrita (#5756): o leitor de comentários do YouTube aceita o
       // link do vídeo como a pessoa o copia, e estas são formas reais desse
       // link. O código só compara o host para extrair o id do vídeo; quem fala

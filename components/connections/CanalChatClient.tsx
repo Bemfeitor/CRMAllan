@@ -69,6 +69,8 @@ interface Config {
   avatar_url?: string;
   auto_abrir_segundos?: number;
   som?: boolean;
+  /** Aparência da janela. Ausente = "classico". */
+  visual?: "classico" | "mensageiro";
   respostas_rapidas?: string[];
   /** Teto de respostas da IA para visitante anônimo (`metadata.webchat.teto_anonimo`).
    * 1 a 200; ausente ou inválido cai no padrão 20. */
@@ -275,6 +277,8 @@ function ComConexao({ estado, aoMudar }: { estado: Estado; aoMudar: () => Promis
   const [avatarUrl, setAvatarUrl] = useState(avatarInicial);
   const [autoAbrirSegundos, setAutoAbrirSegundos] = useState(String(autoAbrirInicial));
   const [som, setSom] = useState(somInicial);
+  const mensageiroInicial = estado.config.visual === "mensageiro";
+  const [mensageiro, setMensageiro] = useState(mensageiroInicial);
   const [respostasRapidas, setRespostasRapidas] = useState(respostasInicial);
 
   // Uma resposta rápida por linha, aparadas e sem linha vazia. A validação de verdade é do servidor.
@@ -339,12 +343,14 @@ function ComConexao({ estado, aoMudar }: { estado: Estado; aoMudar: () => Promis
     ajustes.auto_abrir_segundos = autoAbrirParaEnviar;
   }
   if (som !== somInicial) ajustes.som = som;
+  if (mensageiro !== mensageiroInicial) ajustes.visual = mensageiro ? "mensageiro" : "classico";
   if (respostasRapidas.trim() !== respostasInicial) ajustes.respostas_rapidas = respostasLinhas;
 
   const ajustesMudou =
     avatarUrl.trim() !== avatarInicial ||
     autoAbrirAtual !== String(autoAbrirInicial) ||
     som !== somInicial ||
+    mensageiro !== mensageiroInicial ||
     respostasRapidas.trim() !== respostasInicial;
 
   const ajustesValidos = avatarValida && autoAbrirValido && respostasValidas;
@@ -726,6 +732,19 @@ function ComConexao({ estado, aoMudar }: { estado: Estado; aoMudar: () => Promis
           )}
         </div>
         <div className="flex flex-col gap-1.5">
+          <Label htmlFor="canal-chat-mensageiro">{t("Aparência de aplicativo de mensagens")}</Label>
+          <input
+            id="canal-chat-mensageiro"
+            type="checkbox"
+            checked={mensageiro}
+            onChange={(e) => setMensageiro(e.target.checked)}
+            className="h-4 w-4 rounded-sm border-input"
+          />
+          <p className="text-xs text-muted-foreground">
+            {t("O cliente grava áudio, envia fotos e documentos, e a tela acompanha o aparelho: Android ou iPhone.")}
+          </p>
+        </div>
+        <div className="flex flex-col gap-1.5">
           <Label htmlFor="canal-chat-som">{t("Tocar som ao chegar resposta")}</Label>
           <input
             id="canal-chat-som"
@@ -761,6 +780,7 @@ function ComConexao({ estado, aoMudar }: { estado: Estado; aoMudar: () => Promis
                 setAvatarUrl(atualizado.config.avatar_url ?? "");
                 setAutoAbrirSegundos(String(atualizado.config.auto_abrir_segundos ?? 0));
                 setSom(atualizado.config.som ?? false);
+                setMensageiro(atualizado.config.visual === "mensageiro");
                 setRespostasRapidas((atualizado.config.respostas_rapidas ?? []).join("\n"));
               })
             }

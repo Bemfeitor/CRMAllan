@@ -29,6 +29,7 @@
   var ROTA_SESSAO = "/api/v1/webchat/sessao";
   var ROTA_MENSAGENS = "/api/v1/webchat/mensagens";
   var ROTA_EVENTOS = "/api/v1/webchat/eventos";
+  var ROTA_MIDIA = "/api/v1/webchat/midia";
   var TELEFONE_INTERNACIONAL = /^\+[0-9]{8,15}$/;
   /** DDD (dois dígitos, sem zero) e celular de 9 dígitos com 9 na frente, ou fixo de 8. */
   var TELEFONE_BR = /^[1-9][1-9](9[0-9]{8}|[2-5][0-9]{7})$/;
@@ -1044,8 +1045,39 @@
       enviarMensagem(m);
     }
 
+    /** O arquivo que o atendente mandou. Desce com o token no cabeçalho, nunca por link direto. */
+    function botaoDeBaixar(dados) {
+      var nome = (dados.midia && dados.midia.nome) || t("Arquivo");
+      var botao = botaoPrimario(doc, t("Baixar") + ": " + nome);
+      botao.addEventListener("click", function () {
+        requisitar(ROTA_MIDIA + "/" + dados.id, "GET", null, estado.token)
+          .then(function (resp) {
+            if (!resp.ok) throw new Error("midia");
+            return resp.blob();
+          })
+          .then(function (blob) {
+            var url = window.URL.createObjectURL(blob);
+            var link = criar(doc, "a", null, null);
+            link.href = url;
+            link.download = nome;
+            doc.body.appendChild(link);
+            link.click();
+            link.remove();
+            agendarDepois(function () {
+              window.URL.revokeObjectURL(url);
+            }, ESPERA_PADRAO_MS);
+          })
+          .catch(function () {
+            mostrarStatus(t("Não consegui abrir o arquivo. Tente de novo."));
+          });
+      });
+      return botao;
+    }
+
     function mostrarResposta(dados) {
-      adicionarLinha(criarLinha(doc, "atendente", dados.texto, horaLocal(dados.em)));
+      var linha = criarLinha(doc, "atendente", dados.texto, horaLocal(dados.em));
+      if (dados.midia) linha.appendChild(botaoDeBaixar(dados));
+      adicionarLinha(linha);
       if (pai && typeof pai.postMessage === "function") pai.postMessage({ tipo: "resposta" }, "*");
     }
 
@@ -1213,17 +1245,41 @@
 
   /* ---------- exposição para teste, ou início no navegador ---------- */
 
+  var FUNCOES = {
+    aceitarMensagemDoPai: aceitarMensagemDoPai,
+    montarMensagem: montarMensagem,
+    lerEventos: lerEventos,
+    validarColeta: validarColeta,
+    mascararTelefoneBR: mascararTelefoneBR,
+    normalizarContexto: normalizarContexto,
+    contextoParaEnvio: contextoParaEnvio,
+    lerAtendimento: lerAtendimento,
+    textoDaVolta: textoDaVolta,
+    gerarUuid: gerarUuid,
+    modoDaColeta: modoDaColeta,
+    rotuloDoCampo: rotuloDoCampo,
+    aplicarMascara: aplicarMascara,
+    chaveDoCaminho: chaveDoCaminho,
+    esperaDoRetryAfter: esperaDoRetryAfter,
+    lerTokenGuardado: lerTokenGuardado,
+    guardarTokenNo: guardarTokenNo,
+    apagarTokenNo: apagarTokenNo,
+    armazenamentoDoNavegador: armazenamentoDoNavegador,
+    lerFlagIniciada: lerFlagIniciada,
+    gravarFlagIniciada: gravarFlagIniciada,
+    apagarFlagIniciada: apagarFlagIniciada,
+    lerConfig: lerConfig,
+    definirIdioma: definirIdioma,
+    t: t,
+    horaLocal: horaLocal,
+    iniciar: iniciar,
+  };
+
   if (typeof module !== "undefined" && module.exports) {
-    module.exports = {
-      aceitarMensagemDoPai: aceitarMensagemDoPai,
-      montarMensagem: montarMensagem,
-      lerEventos: lerEventos,
-      validarColeta: validarColeta,
-      mascararTelefoneBR: mascararTelefoneBR,
-      normalizarContexto: normalizarContexto,
-      iniciar: iniciar,
-    };
+    module.exports = FUNCOES;
   } else if (typeof document !== "undefined") {
-    iniciar();
+    // A aparência de mensageiro (`webchat-mensageiro.js`) usa estas funções e monta a própria tela.
+    if (document.documentElement.getAttribute("data-visual") === "mensageiro") window.webchatBase = FUNCOES;
+    else iniciar();
   }
 })();

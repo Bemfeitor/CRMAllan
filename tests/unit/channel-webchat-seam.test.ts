@@ -29,7 +29,7 @@ describe("capability do chat no site", () => {
       canManageTemplates: false,
       banRisk: false,
       minIntervalMs: 0,
-      voiceNote: "none",
+      voiceNote: "opus-only",
       groups: "none",
       costPerMessage: false,
       alteraMensagemEnviada: false,

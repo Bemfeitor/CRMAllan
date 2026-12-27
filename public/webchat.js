@@ -222,7 +222,8 @@
     iframe.title = "Chat de atendimento";
     iframe.setAttribute("data-webchat", "iframe");
     iframe.setAttribute("src", origem + "/chat/" + chave);
-    iframe.setAttribute("allow", "");
+    // Voz e "copiar código Pix" da janela. O navegador ainda pergunta antes de abrir o microfone.
+    iframe.setAttribute("allow", "microphone; clipboard-write");
     iframe.setAttribute("loading", "lazy");
     iframe.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
     iframe.setAttribute(

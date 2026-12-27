@@ -346,6 +346,18 @@ export const NAV_CATALOG = [
     section: "O dia a dia da venda",
   },
   {
+    // Conversa entre colegas (migration 9811). É de uso diário e pediria a barra lateral, mas ela
+    // está no limite medido em 900px (`tests/e2e/navegacao.spec.ts`): uma linha a mais corta o menu,
+    // e apertar a densidade para caber é proibido. Entra pelo hub do CRM e pelo ⌘K, como Prospecção.
+    // Sem `minRole`: quem só lê também participa de grupo.
+    href: "/app/team-chat",
+    label: "Chat da equipe",
+    description: "Conversas diretas e grupos entre colegas, com arquivo e áudio, sem o cliente ver.",
+    icon: "UsersThree",
+    group: "crm",
+    section: "O dia a dia da venda",
+  },
+  {
     // Módulo VoIP (migration 0347). No grupo do CRM pelo mesmo critério de
     // Tarefas: quem atende confere ligações perdidas e transcrições no dia a
     // dia, não como revisão deliberada.

@@ -29,6 +29,7 @@ Hub: "Ver tudo em CRM" → `/app/crm`
 | Pessoas | CRM → Hub "Ver tudo em CRM" → Pessoas `/app/people` | Decisores e contatos ligados a empresas, com vários telefones. | todos | Só aparece se o módulo `crm_b2b` estiver ligado. |
 | Tarefas | CRM → Tarefas `/app/tasks` | O que ficou combinado, com prazo — e o que já venceu sem ninguém fazer. | todos |  |
 | Planos de tarefa | CRM → Hub "Ver tudo em CRM" → Planos de tarefa `/app/tasks/planos` | Sequências reutilizáveis de tarefas — montar uma vez e aplicar a cada negócio. | todos |  |
+| Chat da equipe | CRM → Hub "Ver tudo em CRM" → Chat da equipe `/app/team-chat` | Conversas diretas e grupos entre colegas, com arquivo e áudio, sem o cliente ver. | todos |  |
 | Chamadas | CRM → Hub "Ver tudo em CRM" → Chamadas `/app/calls` | Histórico de ligações (voz por IA) com transcrição. | gerente ou acima |  |
 | Comandas | CRM → Hub "Ver tudo em CRM" → Comandas `/app/comandas` | O que foi feito, por quem, e quanto o cliente paga. | todos | Só aparece se o módulo `financeiro` estiver ligado. |
 

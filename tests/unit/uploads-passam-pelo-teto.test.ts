@@ -24,6 +24,7 @@ const ROTAS = [
   "leads/[id]/attachments",
   "leads/import",
   "marca/logo",
+  "team-chat/[id]/files",
   "products/import",
   "settings/proposal-templates/importar",
   "message-templates/importar",

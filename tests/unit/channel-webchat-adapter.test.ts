@@ -9,7 +9,7 @@ import type { OutboundEnvelope } from "@/lib/channels/types";
  * 1. o `send` de texto NÃO fala com nenhum terceiro: o handler já gravou a
  *    mensagem, e o adapter só devolve o id próprio do canal;
  * 2. o `externalId` segue `wc:out:<uuid>`, e a chave da sessão nunca entra nele;
- * 3. mídia e corpo vazio são recusados nomeando o motivo, como no Telegram.
+ * 3. tipo que a janela não mostra e corpo vazio são recusados nomeando o motivo, como no Telegram.
  */
 
 const CHAVE = "wck_C0nhecidaPeloWidget-abcDEF123_xyz";
@@ -42,8 +42,15 @@ describe("webchatAdapter.send", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("mídia é recusada nomeando o tipo, como o Telegram", async () => {
-    await expect(webchatAdapter.send({ ...ENVELOPE, kind: "image" })).rejects.toThrow(
+  it("arquivo sai sem corpo: a legenda é opcional, e os bytes a janela busca no CRM", async () => {
+    for (const kind of ["image", "audio", "video", "document", "contact"] as const) {
+      const r = await webchatAdapter.send({ ...ENVELOPE, kind, body: "" });
+      expect(r.externalId).toMatch(/^wc:out:[0-9a-f-]{36}$/);
+    }
+  });
+
+  it("o tipo que a janela não mostra é recusado nomeando o tipo, como o Telegram", async () => {
+    await expect(webchatAdapter.send({ ...ENVELOPE, kind: "template" as never })).rejects.toThrow(
       /webchat_media_not_supported/,
     );
   });

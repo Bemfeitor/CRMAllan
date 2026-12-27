@@ -26,7 +26,7 @@
     { "id": "ingest", "lane": "servidor", "col": 2, "type": "service", "label": "ingerirMensagemDoChat: contato por social_identity, conversa do canal webchat, mensagem idempotente pelo 23505" },
     { "id": "contato_banco", "lane": "banco", "col": 3, "type": "database", "label": "contacts.social_identity webchat:<sessão>:<visitante>; conversations channel webchat; messages wc:<sessão>:<visitante>:<mensagem>" },
     { "id": "posentrada", "lane": "servidor", "col": 2, "type": "service", "label": "Pós-entrada comum (opt-out, lead, agente), o mesmo caminho dos outros canais" },
-    { "id": "resposta", "lane": "servidor", "col": 2, "type": "service", "label": "Handler de envio com o adaptador webchat: só texto, externalId wc:out:<uuid>, sem falar com terceiro" },
+    { "id": "resposta", "lane": "servidor", "col": 2, "type": "service", "label": "Handler de envio com o adaptador webchat: texto, arquivo, áudio e contato, externalId wc:out:<uuid>, sem falar com terceiro" },
     { "id": "eventos_rota", "lane": "servidor", "col": 2, "type": "route", "label": "GET /api/v1/webchat/eventos: stream text/event-stream, lê o estado sent a cada 2 s, marca delivered; sem cursor, abre 6 vezes por minuto por visitante" },
     { "id": "anonimizar", "lane": "operador", "col": 1, "type": "frontend", "label": "Anonimizar o contato (pedido LGPD ou botão da ficha)" },
     { "id": "redact", "lane": "banco", "col": 3, "type": "database", "label": "trg_redigir_conversas_ao_anonimizar: ao virar is_anonymized, zera contacts.social_identity e redige as mensagens" },
@@ -37,7 +37,11 @@
     { "id": "atendimento", "lane": "servidor", "col": 2, "type": "service", "label": "decidirAtendimento (pura) e carregarAtendimento: estado sem_agente, aberto ou fechado, com abre_em e aviso; erro de leitura vira aberto" },
     { "id": "origem_pagina", "lane": "servidor", "col": 2, "type": "service", "label": "estamparOrigemDaPagina, a mesma da landing com wa.me: só na primeira mensagem, com UTM normalizada por normalizarUtm; o primeiro toque é guardado pelo banco; falha vira aviso e a mensagem entra" },
     { "id": "gate", "lane": "servidor", "col": 2, "type": "service", "label": "Gate de elegibilidade: teto de respostas da IA para visitante anônimo (motivo teto_do_visitante_anonimo); nega quando respostasDaIa >= limite; lê contagem em messages e configuração da aba" },
-    { "id": "teto_cfg", "lane": "banco", "col": 3, "type": "database", "label": "Configuração do teto: metadata.webchat.teto_anonimo (inteiro 1 a 200, padrão 20), vem da aba Chat no site" }
+    { "id": "teto_cfg", "lane": "banco", "col": 3, "type": "database", "label": "Configuração do teto: metadata.webchat.teto_anonimo (inteiro 1 a 200, padrão 20), vem da aba Chat no site" },
+    {"id": "midia_rota", "lane": "servidor", "col": 2, "type": "route", "label": "POST /api/v1/webchat/midia (até 10 MB, tipo pelos bytes) e GET .../midia/<id>, só da conversa do token"},
+    {"id": "historico_rota", "lane": "servidor", "col": 2, "type": "route", "label": "GET /api/v1/webchat/historico: as 60 últimas da conversa do token"},
+    {"id": "link_rota", "lane": "servidor", "col": 2, "type": "route", "label": "POST /api/v1/conversations/<id>/webchat-link: link pessoal, segredo no fragmento da URL"},
+    {"id": "convites_banco", "lane": "banco", "col": 3, "type": "database", "label": "webchat_convites: só o hash, uso único, sete dias; sem leitura para o navegador"}
   ],
   "edges": [
     { "id": "e1", "from": "admin", "to": "conexao_rota", "label": "cria, muda domínios, gira a chave" },
@@ -78,6 +82,12 @@
     { "id": "e36", "from": "ingest", "to": "origem_pagina", "label": "chama só na primeira mensagem, depois de gravar a mensagem" },
     { "id": "e37", "from": "aba", "to": "gate", "label": "configuração do teto: metadata.webchat.teto_anonimo" },
     { "id": "e38", "from": "gate", "to": "contato_banco", "label": "conta respostas da IA: direction=outbound, sent_via=ai, status<>failed" },
-    { "id": "e39", "from": "teto_cfg", "to": "gate", "label": "limite do teto (1 a 200, padrão 20)" }
+    { "id": "e39", "from": "teto_cfg", "to": "gate", "label": "limite do teto (1 a 200, padrão 20)" },
+    {"id": "e40", "from": "visitante", "to": "midia_rota", "label": "manda foto, documento e áudio; baixa o que a equipe enviou"},
+    {"id": "e41", "from": "midia_rota", "to": "ingest", "label": "entra como mensagem, com o arquivo já conferido"},
+    {"id": "e42", "from": "visitante", "to": "historico_rota", "label": "reabre a janela"},
+    {"id": "e43", "from": "conexao_rota", "to": "link_rota", "label": "o link usa a chave da conexão ativa"},
+    {"id": "e44", "from": "link_rota", "to": "convites_banco", "label": "grava o hash; auditoria channel.webchat_link_created"},
+    {"id": "e45", "from": "visitante", "to": "convites_banco", "label": "resgata na sessão: abre a conversa do mesmo contato"}
   ]
 }

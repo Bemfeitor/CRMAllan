@@ -96,6 +96,10 @@ export interface ComposerHandle {
   focus: () => void;
   estaEditando?: () => boolean;
   guardarRascunho?: () => RascunhoDoComposer;
+  /** Põe um texto pronto na resposta, sem enviar. `sozinho` troca o que havia no campo. `false` = a resposta está barrada. */
+  colocarNaResposta?: (texto: string, sozinho?: boolean) => boolean;
+  /** Abre a prévia de envio com estes arquivos. `false` = a resposta está barrada. */
+  anexarNaResposta?: (arquivos: File[]) => boolean;
 }
 
 /**
@@ -492,6 +496,19 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
       cursor: caret,
       sugestaoUsada: rascunhoUsado,
     }),
+    colocarNaResposta: (texto, sozinho = false) => {
+      if (isDisabled || janelaFechada) return false;
+      setMode("reply");
+      escreverNoCampo(sozinho || text.trim() === "" || mode === "note" ? texto : `${text.trimEnd()}\n${texto}`);
+      return true;
+    },
+    anexarNaResposta: (arquivos) => {
+      if (isDisabled || janelaFechada || pendingFiles.length > 0) return false;
+      setMode("reply");
+      escolherArquivos(arquivos);
+      setPendingEm("reply");
+      return true;
+    },
   }));
 
   // send/createNote fora do disable: o texto some na hora do envio; travar o campo

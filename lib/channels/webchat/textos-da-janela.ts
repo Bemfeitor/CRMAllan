@@ -59,6 +59,9 @@ const FRASES = {
   enviando: "enviando",
   naoEnviada: "não enviada — tentar de novo",
   responsavel: "o responsável por este site",
+  arquivo: "Arquivo",
+  baixar: "Baixar",
+  falhaNoArquivo: "Não consegui abrir o arquivo. Tente de novo.",
 } as const;
 
 export const FRASES_DO_SCRIPT_DA_JANELA: readonly string[] = Object.values(FRASES);
@@ -72,6 +75,47 @@ export function textosDoScriptDaJanela(idioma: Idioma): Record<string, string> {
   for (const id of Object.keys(FRASES) as (keyof typeof FRASES)[]) {
     const traduzida = traduzir(FRASES[id], idioma);
     if (traduzida !== FRASES[id]) textos[FRASES[id]] = traduzida;
+  }
+  return textos;
+}
+
+/** As frases que só `public/webchat-mensageiro.js` usa, na ordem alfabética. O teste confere com o script. */
+const FRASES_DO_MENSAGEIRO = {
+  m1: "Abrir imagem",
+  m3: "Atendimento aberto",
+  m5: "Copiar código Pix",
+  m6: "Código Pix",
+  m7: "Código copiado. Cole no aplicativo do seu banco.",
+  m8: "Documento",
+  m9: "Este link já foi usado ou venceu. Peça outro ao atendente ou continue por aqui.",
+  m10: "Este tipo de arquivo não é aceito aqui.",
+  m11: "Fora do horário de atendimento",
+  m12: "Hoje",
+  m13: "Imagem",
+  m15: "Não consegui copiar. Toque e segure no código para copiar.",
+  m16: "Não consegui tocar o áudio. Tente de novo.",
+  m17: "Não enviada. Toque para tentar de novo.",
+  m18: "O arquivo passa de 10 MB. Escolha um menor.",
+  m19: "Ontem",
+  m20: "Pausar áudio",
+  m21: "Posição do áudio",
+  m22: "Sem acesso ao microfone. Libere o microfone para esta página nas configurações do navegador.",
+  m23: "Tocar vídeo",
+  m24: "Tocar áudio",
+  m25: "Velocidade",
+  m26: "Você:",
+  m27: "Vídeo",
+  m28: "não enviada",
+  m29: "Áudio muito curto. Grave de novo.",
+} as const;
+
+export const FRASES_DO_SCRIPT_DO_MENSAGEIRO: readonly string[] = Object.values(FRASES_DO_MENSAGEIRO);
+
+export function textosDoMensageiro(idioma: Idioma): Record<string, string> {
+  const textos: Record<string, string> = {};
+  for (const id of Object.keys(FRASES_DO_MENSAGEIRO) as (keyof typeof FRASES_DO_MENSAGEIRO)[]) {
+    const traduzida = traduzir(FRASES_DO_MENSAGEIRO[id], idioma);
+    if (traduzida !== FRASES_DO_MENSAGEIRO[id]) textos[FRASES_DO_MENSAGEIRO[id]] = traduzida;
   }
   return textos;
 }

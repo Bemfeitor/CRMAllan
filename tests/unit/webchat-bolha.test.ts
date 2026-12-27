@@ -316,7 +316,7 @@ describe("montagem no DOM", () => {
     expect(iframe).not.toBeNull();
     expect(iframe?.getAttribute("src")).toBe("https://crm.exemplo.com.br/chat/wck_abc");
     expect(iframe?.getAttribute("title")).toBeTruthy();
-    expect(iframe?.getAttribute("allow")).toBe("");
+    expect(iframe?.getAttribute("allow")).toBe("microphone; clipboard-write");
     expect(iframe?.getAttribute("loading")).toBe("lazy");
     expect(iframe?.getAttribute("referrerpolicy")).toBe("strict-origin-when-cross-origin");
     expect(iframe?.getAttribute("sandbox")).toBe(

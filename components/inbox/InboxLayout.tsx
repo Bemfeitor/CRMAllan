@@ -41,6 +41,8 @@ import { VagaDoAssistente } from "@/components/assistente-gerencial/VagaDoAssist
 import { CRMSidePanel } from "./CRMSidePanel";
 import { ColunaDaInbox } from "./ColunaDaInbox";
 import { BarraDoAtendimento } from "./atendimento/BarraDoAtendimento";
+import { EnviarCobranca } from "./atendimento/EnviarCobranca";
+import { LinkDoChatWeb } from "./atendimento/LinkDoChatWeb";
 import { QuadroDeAtendimento } from "./atendimento/QuadroDeAtendimento";
 import type { FormatoDeAtendimento } from "@/lib/aparencia/catalogo";
 import { gradeDoDesktop } from "@/lib/inbox/hierarquia-da-inbox";
@@ -972,6 +974,23 @@ function InboxNoEscopo({
    * quando um menu/diálogo de cima já usou a tecla (o Radix marca o evento).
    */
   const janelaAberta = emJanela && selectedId !== null;
+  // Quem só lê não gera link nem envia cobrança; grupo não tem um cliente para receber o link.
+  const podeEnviarNaJanela = janelaAberta && podeAgirEmLote && !!conversaDoComposer && !!selectedConversation;
+  const linkDoChatWeb =
+    podeEnviarNaJanela && !selectedConversation.is_group && activeOrg?.modulos_ligados?.includes("canal_webchat") ? (
+      <LinkDoChatWeb
+        key={selectedConversation.id}
+        conversaId={selectedConversation.id}
+        onColocarNaMensagem={(texto) => composerRef.current?.colocarNaResposta?.(texto) ?? false}
+      />
+    ) : null;
+  const cobrancaDaJanela = podeEnviarNaJanela ? (
+    <EnviarCobranca
+      key={selectedConversation.id}
+      onPix={(codigo) => composerRef.current?.colocarNaResposta?.(codigo, true) ?? false}
+      onFatura={(arquivos) => composerRef.current?.anexarNaResposta?.(arquivos) ?? false}
+    />
+  ) : null;
   const ultimaNaJanela = useRef<string | null>(null);
   useEffect(() => {
     if (!emJanela || !window.matchMedia("(min-width: 768px)").matches) return;
@@ -1338,7 +1357,7 @@ function InboxNoEscopo({
         classe condicional é resolvida pelo CSS, na primeira pintura, e some no
         `md` — onde as duas colunas cabem juntas e a regra não se aplica.
       */}
-      {janelaAberta && <BarraDoAtendimento conversa={selectedConversation ?? null} onFechar={() => handleSelect(null)} />}
+      {janelaAberta && <BarraDoAtendimento conversa={selectedConversation ?? null} onFechar={() => handleSelect(null)} acoes={linkDoChatWeb} />}
       <ColunaDaInbox
         ref={listaRef}
         coluna="lista"
@@ -1761,6 +1780,7 @@ function InboxNoEscopo({
           onAlternarRecolhido={alternarPainelDoContato}
           modulosIniciais={modulosDaLateral}
           formato={emJanela ? "janela" : null}
+          cobranca={cobrancaDaJanela}
         />}
       </ColunaDaInbox>
 

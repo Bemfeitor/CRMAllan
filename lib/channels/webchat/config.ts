@@ -121,6 +121,11 @@ export const configuracaoDoChatSchema = z
      */
     respostas_rapidas: z.array(z.string().trim().min(1).max(80)).max(5).optional(),
     /**
+     * Aparência da janela. "classico" (o que já existe) ou "mensageiro": a tela de conversa de um
+     * aplicativo de mensagens, com voz, anexos e a versão do sistema do aparelho. Ausente = "classico".
+     */
+    visual: z.enum(["classico", "mensageiro"]).optional(),
+    /**
      * Teto de respostas da IA para visitante anônimo (F4). Inteiro de 1 a 200; a entrada fora
      * disso é recusada (422). Ausente = padrão 20, aplicado por `tetoDoAnonimoDoCanal`, que também
      * trata um valor já gravado e inválido como 20: nunca "sem teto". Quem deixa telefone ou

@@ -403,11 +403,33 @@ Status: **F5 entregue** (código das tarefas 1 e 2 da fatia; sem migration e sem
   - Relatório por página de origem. O relatório agrupa por canal; por página fica para quando um pedido for medido.
   - Não medido: o filtro de canal da Inbox pela conexão do chat, e o rótulo de origem do chat na ficha do contato pela tela.
 
+### F6 — Arquivo, áudio, aparência de aplicativo e link pessoal
+
+Pedido medido: um provedor de internet que passa o atendimento do WhatsApp para o chat web, para não
+pagar por mensagem, e precisa de áudio, documento e fatura dos dois lados.
+
+- **Arquivo do visitante:** `POST /api/v1/webchat/midia` (multipart `arquivo` + `dados`, até 10 MB). O
+  tipo é decidido pelos bytes (`lib/messaging/media/tipo-pelos-bytes.ts`), nunca pelo que o navegador
+  declara. A conversa sai do token. O áudio pede transcrição como em qualquer canal.
+- **Arquivo da equipe:** o adaptador `webchat` aceita texto, imagem, áudio, vídeo, documento e contato.
+  O visitante lê por `GET /api/v1/webchat/midia/<id>`, só da própria conversa; `?formato=aac` converte a
+  voz para o iPhone que não toca ogg ou webm.
+- **Histórico:** `GET /api/v1/webchat/historico` devolve as 60 últimas da conversa do token.
+- **Aparência:** `metadata.webchat.visual` é `classico` (padrão) ou `mensageiro`. A segunda usa
+  `mensageiro-html.ts`, `mensageiro-estilo.ts` e `public/webchat-mensageiro.js`, e escolhe entre
+  Android e iOS pelo aparelho. Não usa marca, ícone nem arte de terceiros.
+- **Link pessoal:** `POST /api/v1/conversations/<id>/webchat-link` cria um convite
+  (`webchat_convites`, migration 9810). O segredo vai no fragmento da URL (`#c=`), que não chega ao
+  servidor nem a registro de acesso; o banco guarda só o SHA-256. Uso único, sete dias, preso à
+  organização, à conexão e ao contato. Resgatar abre a conversa do mesmo contato, com o mesmo
+  atendente. O visitante convidado ainda aceita o aviso de dados, mas não preenche nome nem telefone.
+- **O que o link não faz:** não mostra ao cliente o histórico do outro canal, e não envia nada sozinho.
+  Quem envia é o atendente.
+
 ## Fora desta spec (de propósito)
 
 - **Anti-robô de serviço externo** (Turnstile e parecidos): ele manda dado do visitante para fora.
   Pode vir depois, desligado de fábrica. O limite por IP e por visitante fica sempre ligado.
-- **Arquivo, foto e áudio do visitante:** só texto, até haver um pedido medido.
 - **Mais de uma conexão por organização.**
 - **Chamada de voz pelo chat.**
 - **Integração específica com um construtor de sites.** O script serve a qualquer página, e um

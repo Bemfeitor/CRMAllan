@@ -5,8 +5,8 @@
  * a conversa é a de `channel = 'webchat'`, da conexão, com `provider_conversation_id` igual ao
  * visitante. Nada disso vem de parâmetro do pedido.
  *
- * A entrega é pelo ESTADO da mensagem, sem cursor: a cada leitura saem as mensagens de saída de
- * texto com `status = 'sent'` (ainda não entregues), em ordem de `created_at` e `id`. Depois de
+ * A entrega é pelo ESTADO da mensagem, sem cursor: a cada leitura saem as mensagens de saída
+ * (texto, arquivo ou contato) com `status = 'sent'` (ainda não entregues), em ordem de `created_at` e `id`. Depois de
  * escrever cada uma no stream, ela vira `delivered`, e só onde ainda está `sent`. Assim uma
  * mensagem que chega `sent` atrasada, depois de outra mais nova, sai na leitura seguinte, e
  * nada que está `sending` ou `queued` é tocado (é do worker de envio).
@@ -29,6 +29,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
+import { nomeOriginalDaMensagem } from "@/lib/messaging/media/nome-de-arquivo";
+import { previaDaMensagem } from "@/lib/messaging/previa-da-mensagem";
 
 import {
   canalAoVivo,
@@ -75,10 +77,51 @@ export async function conversaDoVisitante(
   return linhas[0]?.id ?? null;
 }
 
+/** Os tipos que a janela sabe mostrar. `system` e o resto ficam de fora. */
+export const TIPOS_DA_JANELA = ["text", "image", "audio", "video", "document", "contact"] as const;
+
+/** O arquivo de uma mensagem. Os bytes saem de `GET /api/v1/webchat/midia/<id da mensagem>`. */
+export interface MidiaNaJanela {
+  nome: string | null;
+  mime: string | null;
+  tamanho: number | null;
+}
+
 export interface SaidaParaEntregar {
   id: string;
   texto: string;
   em: string;
+  /** Ausente = texto. */
+  tipo?: string;
+  midia?: MidiaNaJanela;
+}
+
+export interface LinhaDaMensagem {
+  id: string;
+  body: string | null;
+  created_at: string;
+  type?: string | null;
+  media_mime?: string | null;
+  media_size_bytes?: number | null;
+  metadata?: unknown;
+}
+
+export const COLUNAS_DA_JANELA = "id, body, created_at, type, media_mime, media_size_bytes, metadata";
+
+/** A mensagem no formato da janela: contato compartilhado vira texto, arquivo leva nome e tipo. */
+export function paraAJanela(l: LinhaDaMensagem): SaidaParaEntregar {
+  const base = { id: l.id, texto: l.body ?? "", em: l.created_at };
+  if (!l.type || l.type === "text") return base;
+  if (l.type === "contact") return { ...base, texto: previaDaMensagem(l.body, "contact") };
+  return {
+    ...base,
+    tipo: l.type,
+    midia: {
+      nome: nomeOriginalDaMensagem(l.metadata),
+      mime: l.media_mime ?? null,
+      tamanho: l.media_size_bytes ?? null,
+    },
+  };
 }
 
 export interface LerSaidasNovasParams {
@@ -88,7 +131,7 @@ export interface LerSaidasNovasParams {
 }
 
 /**
- * As saídas de texto ainda não entregues (`status = 'sent'`), em ordem de `created_at` e `id`.
+ * As saídas ainda não entregues (`status = 'sent'`), em ordem de `created_at` e `id`.
  * Sending e queued ficam de fora: ainda estão com o worker de envio. Delivered também: já saíram.
  */
 export async function lerSaidasNovas(
@@ -97,19 +140,18 @@ export async function lerSaidasNovas(
 ): Promise<SaidaParaEntregar[]> {
   const { data, error } = await admin
     .from("messages")
-    .select("id, body, created_at")
+    .select(COLUNAS_DA_JANELA)
     .eq("organization_id", p.organizationId)
     .eq("conversation_id", p.conversationId)
     .eq("direction", "outbound")
-    .eq("type", "text")
+    .in("type", [...TIPOS_DA_JANELA])
     .eq("status", "sent")
     .order("created_at", { ascending: true })
     .order("id", { ascending: true })
     .limit(p.limite);
   if (error) throw new Error("webchat_leitura_de_saidas_falhou");
 
-  const linhas = (data ?? []) as Array<{ id: string; body: string | null; created_at: string }>;
-  return linhas.map((l) => ({ id: l.id, texto: l.body ?? "", em: l.created_at }));
+  return ((data ?? []) as LinhaDaMensagem[]).map(paraAJanela);
 }
 
 export interface MarcarEntregueParams {
@@ -259,7 +301,7 @@ export function abrirFluxoDeEventos(p: AbrirFluxoParams): ReadableStream<Uint8Ar
         for (const m of novas) {
           if (entregues.has(m.id)) continue;
           entregues.add(m.id);
-          if (!emitir(`event: mensagem\ndata: ${JSON.stringify({ id: m.id, texto: m.texto, em: m.em })}\n\n`)) {
+          if (!emitir(`event: mensagem\ndata: ${JSON.stringify(m)}\n\n`)) {
             break;
           }
           await marcarEntregue(p.admin, {

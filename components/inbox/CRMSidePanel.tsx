@@ -105,6 +105,8 @@ interface Props {
    * abas. Ausente = as quatro abas de sempre (e sempre assim na gaveta do celular).
    */
   formato?: FormatoDeAtendimento | null;
+  /** O que a aba Financeiro da janela mostra no alto: os envios de cobrança. */
+  cobranca?: ReactNode;
 }
 
 interface LeadRow {
@@ -1267,6 +1269,7 @@ export function CRMSidePanel({
   onAlternarRecolhido,
   modulosIniciais,
   formato = null,
+  cobranca,
 }: Props) {
   const { user, activeOrg } = useAuth();
   // As capacidades da organização decidem os blocos de módulo opcional
@@ -2211,6 +2214,7 @@ export function CRMSidePanel({
           destaques={{
             inicio: <DadosDoAtendimento conversation={conversation} />,
             cliente: negocioEmDestaque,
+            financeiro: cobranca,
           }}
         />
       ) : (

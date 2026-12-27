@@ -28,6 +28,16 @@ import type { ChannelAdapter, ChannelHealth, OutboundEnvelope } from "../types";
  */
 const DESTINO_PELA_THREAD = "provider-chat";
 
+/** O que a janela do visitante sabe mostrar. O arquivo sai do bucket, pela rota do visitante. */
+const TIPOS_QUE_A_JANELA_MOSTRA: ReadonlySet<string> = new Set([
+  "text",
+  "image",
+  "audio",
+  "video",
+  "document",
+  "contact",
+]);
+
 export const webchatAdapter: ChannelAdapter = {
   provider: "webchat",
 
@@ -45,14 +55,11 @@ export const webchatAdapter: ChannelAdapter = {
   },
 
   async send(envelope: OutboundEnvelope): Promise<{ externalId: string | null }> {
-    if (envelope.kind !== "text") {
-      // Mídia do chat não existe na F1. Recusar nomeando o motivo é melhor que
-      // mandar a legenda e perder o anexo em silêncio.
-      throw new Error(
-        `webchat_media_not_supported: este canal ainda não envia ${envelope.kind} (fora da F1 do chat no site).`,
-      );
+    if (!TIPOS_QUE_A_JANELA_MOSTRA.has(envelope.kind)) {
+      // Recusar nomeando o motivo é melhor que dar por enviado o que a janela não mostra.
+      throw new Error(`webchat_media_not_supported: este canal não envia ${envelope.kind}.`);
     }
-    if (!envelope.body || envelope.body.trim().length === 0) {
+    if (envelope.kind === "text" && (!envelope.body || envelope.body.trim().length === 0)) {
       throw new Error("webchat_empty_body: mensagem de texto sem corpo.");
     }
     return { externalId: `wc:out:${randomId()}` };

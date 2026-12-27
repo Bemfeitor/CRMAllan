@@ -14690,6 +14690,146 @@ export type Database = {
         };
         Relationships: [];
       };
+      team_chat_members: {
+        Row: {
+          chat_id: string;
+          joined_at: string;
+          last_read_at: string;
+          organization_id: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          chat_id: string;
+          joined_at?: string;
+          last_read_at?: string;
+          organization_id: string;
+          user_id: string;
+        };
+        Update: {
+          chat_id?: string;
+          joined_at?: string;
+          last_read_at?: string;
+          organization_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "team_chat_members_chat_fkey";
+            columns: ["organization_id", "chat_id"];
+            isOneToOne: false;
+            referencedRelation: "team_chats";
+            referencedColumns: ["organization_id", "id"];
+          },
+          {
+            foreignKeyName: "team_chat_members_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      team_chat_messages: {
+        Row: {
+          author_user_id: string | null;
+          body: string | null;
+          chat_id: string;
+          created_at: string;
+          deleted_at: string | null;
+          id: string;
+          media_mime: string | null;
+          media_name: string | null;
+          media_size_bytes: number | null;
+          media_storage_path: string | null;
+          organization_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          author_user_id?: string | null;
+          body?: string | null;
+          chat_id: string;
+          created_at?: string;
+          deleted_at?: string | null;
+          id?: string;
+          media_mime?: string | null;
+          media_name?: string | null;
+          media_size_bytes?: number | null;
+          media_storage_path?: string | null;
+          organization_id: string;
+        };
+        Update: {
+          author_user_id?: string | null;
+          body?: string | null;
+          chat_id?: string;
+          created_at?: string;
+          deleted_at?: string | null;
+          id?: string;
+          media_mime?: string | null;
+          media_name?: string | null;
+          media_size_bytes?: number | null;
+          media_storage_path?: string | null;
+          organization_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "team_chat_messages_chat_fkey";
+            columns: ["organization_id", "chat_id"];
+            isOneToOne: false;
+            referencedRelation: "team_chats";
+            referencedColumns: ["organization_id", "id"];
+          },
+          {
+            foreignKeyName: "team_chat_messages_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      team_chats: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          direct_key: string | null;
+          id: string;
+          kind: string;
+          name: string | null;
+          organization_id: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          direct_key?: string | null;
+          id?: string;
+          kind: string;
+          name?: string | null;
+          organization_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          direct_key?: string | null;
+          id?: string;
+          kind?: string;
+          name?: string | null;
+          organization_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "team_chats_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       team_invites: {
         Row: {
           accepted_at: string | null;
@@ -15186,6 +15326,48 @@ export type Database = {
           last_created_at?: string;
           last_event_id?: string;
           updated_at?: string;
+        };
+        Relationships: [];
+      };
+      webchat_convites: {
+        Row: {
+          channel_session_id: string;
+          contact_id: string;
+          created_at: string;
+          created_by: string | null;
+          expires_at: string;
+          id: string;
+          organization_id: string;
+          origin_conversation_id: string | null;
+          token_hash: string;
+          used_at: string | null;
+          visitante_id: string | null;
+        };
+        Insert: {
+          channel_session_id: string;
+          contact_id: string;
+          created_at?: string;
+          created_by?: string | null;
+          expires_at: string;
+          id?: string;
+          organization_id: string;
+          origin_conversation_id?: string | null;
+          token_hash: string;
+          used_at?: string | null;
+          visitante_id?: string | null;
+        };
+        Update: {
+          channel_session_id?: string;
+          contact_id?: string;
+          created_at?: string;
+          created_by?: string | null;
+          expires_at?: string;
+          id?: string;
+          organization_id?: string;
+          origin_conversation_id?: string | null;
+          token_hash?: string;
+          used_at?: string | null;
+          visitante_id?: string | null;
         };
         Relationships: [];
       };
@@ -17848,6 +18030,23 @@ export type Database = {
       fn_tags_normalizar: {
         Args: { p_de: string; p_para: string; p_remover: boolean; p_tags: string[] };
         Returns: string[];
+      };
+      fn_team_chat_lista: {
+        Args: { p_org: string; p_user: string };
+        Returns: {
+          chat_id: string;
+          created_at: string;
+          created_by: string | null;
+          kind: string;
+          last_at: string | null;
+          last_author_user_id: string | null;
+          last_body: string | null;
+          last_deleted: boolean;
+          last_media_mime: string | null;
+          member_ids: string[];
+          name: string | null;
+          unread: number;
+        }[];
       };
       fn_telefone_variantes: { Args: { p_telefone: string }; Returns: string[] };
       fn_titular_apagado_a_pedido: {

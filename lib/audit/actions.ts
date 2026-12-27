@@ -1931,6 +1931,8 @@ export const AUDIT_ACTIONS = [
   "channel.webchat_key_rotated",
   // Pausa do chat: emitida só quando o valor MUDA. Metadata leva o canal e o novo valor.
   "channel.webchat_paused",
+  // Link pessoal do chat web gerado numa conversa. Metadata leva o id do convite e a validade, nunca o token.
+  "channel.webchat_link_created",
   // Destino da venda Google por conta: cadastro/pausa, sem tokens nem dados do contato.
   "google_ads_purchase_destinations.updated",
   // O convite em aberto mandado pelo WhatsApp de um número conectado (#5714).
@@ -2023,6 +2025,14 @@ export const AUDIT_ACTIONS = [
   // destino recebe o id do pedido de origem, nem a origem vê os ids dos
   // derivados.
   "lgpd.derived_requests_created",
+  // Chat da equipe (migration 9811): conversa entre colegas, nunca com cliente. Em todas,
+  // `resource_id` é a conversa. O texto e o nome do arquivo NUNCA entram: `message_sent` e
+  // `message_deleted` levam só `message_id` e o tipo; `updated` leva os ids que entraram e saíram.
+  "team_chat.created",
+  "team_chat.updated",
+  "team_chat.left",
+  "team_chat.message_sent",
+  "team_chat.message_deleted",
 ] as const;
 
 /** Um código de auditoria. Derivado de `AUDIT_ACTIONS` — não redigite a lista. */
