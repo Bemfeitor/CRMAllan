@@ -24,6 +24,8 @@ export {
   ShieldWarning,
   Gear,
   House,
+  // suporte ao assinante (janela de atendimento)
+  Headset,
   // admin platform
   Buildings,
   FlowArrow,

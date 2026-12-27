@@ -51,23 +51,27 @@ export function situacaoColetiva(data: Ficha, agora: number): SituacaoColetiva {
   return c && recente(c.consulta, agora, VALIDADE_COLETIVO_MIN) ? c.estado : "indisponivel";
 }
 
-export function orientacao(data: Ficha, agora: number): string {
+// Em partes para a tela traduzir cada frase; `orientacao` as junta para o resumo.
+export function partesDaOrientacao(data: Ficha, agora: number): string[] {
   const rede = data.leitura;
   const linha = data.contratos.find(c => c.id === rede?.contrato);
-  if (!rede || !linha) return "Selecione o contrato.";
+  if (!rede || !linha) return ["Selecione o contrato."];
   const coletiva = situacaoColetiva(data, agora);
   // O bloqueio é do contrato e continua valendo durante um incidente.
-  const bloqueio = linha.internet === "bloqueada" ? " Há também bloqueio no ERP para conferir." : "";
+  const bloqueio = linha.internet === "bloqueada" ? ["Há também bloqueio no ERP para conferir."] : [];
   if (coletiva === "suspeita")
-    return "Suspeita de falha coletiva na porta deste acesso. Não proponha manutenção individual. Acione a operação de rede." + bloqueio;
+    return ["Suspeita de falha coletiva na porta deste acesso. Não proponha manutenção individual. Acione a operação de rede.", ...bloqueio];
   if (coletiva === "recuperacao")
-    return "Porta em recuperação após suspeita de falha coletiva. Aguarde a confirmação antes de propor manutenção individual." + bloqueio;
-  if (rede.vinculo === "ambiguo") return "Mais de um equipamento possível. Encaminhe para conferência.";
-  if (linha.internet === "bloqueada") return "Confira o motivo do bloqueio no ERP.";
+    return ["Porta em recuperação após suspeita de falha coletiva. Aguarde a confirmação antes de propor manutenção individual.", ...bloqueio];
+  if (rede.vinculo === "ambiguo") return ["Mais de um equipamento possível. Encaminhe para conferência."];
+  if (linha.internet === "bloqueada") return ["Confira o motivo do bloqueio no ERP."];
   if (!recente(rede.atualizacao, agora) || !recente(rede.sinal_em, agora) || rede.rx === null || rede.sessao === "indefinida")
-    return "Diagnóstico parcial. Verifique as fontes antes de concluir.";
-  return rede.sessao === "offline" ? "Sessão ausente no cadastro. Confira incidentes na região."
-    : "Sessão ativa no cadastro. Verifique se o sintoma ocorre também por cabo.";
+    return ["Diagnóstico parcial. Verifique as fontes antes de concluir."];
+  return [rede.sessao === "offline" ? "Sessão ausente no cadastro. Confira incidentes na região."
+    : "Sessão ativa no cadastro. Verifique se o sintoma ocorre também por cabo."];
+}
+export function orientacao(data: Ficha, agora: number): string {
+  return partesDaOrientacao(data, agora).join(" ");
 }
 
 const ROTULO_COLETIVO: Record<SituacaoColetiva, string> = {
@@ -81,11 +85,11 @@ export function rotuloColetivo(data: Ficha, agora: number) {
 const TETO_DO_MOTIVO = 500; // transferConversationSchema.reason
 
 // Texto para o motivo da transferência. Leitura vencida sai como desconhecida.
-export function resumoParaTransferencia(data: Ficha, agora: number): string | null {
+export function resumoParaTransferencia(data: Ficha, agora: number, idioma: string): string | null {
   const rede = data.leitura;
   const linha = data.contratos.find(c => c.id === rede?.contrato);
   if (!rede || !linha) return null;
-  const hora = new Date(data.consulta).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+  const hora = new Date(data.consulta).toLocaleString(idioma, { dateStyle: "short", timeStyle: "short" });
   return [
     `Contrato #${linha.id} (${linha.local}), ${linha.status}, acesso no ERP: ${linha.internet}.`,
     `Sessão: ${recente(rede.atualizacao, agora) ? rede.sessao : "sem leitura recente"}.`,

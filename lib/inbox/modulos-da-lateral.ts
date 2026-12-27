@@ -65,6 +65,8 @@ import type { CapacidadeDaOrganizacao } from "@/lib/organizacao/capacidades";
  */
 export const MODULOS_DA_LATERAL = [
   "contato",
+  // A ficha do assinante (capacidade `provedor`), ao lado de quem é o contato.
+  "instalacao",
   "anotacoes",
   // As duas fontes de etiqueta num bloco só (#5212, item 3), na posição em que
   // as do contato já estavam: agrupar não reordena a lateral.
@@ -86,7 +88,6 @@ export const MODULOS_DA_LATERAL = [
   "pedidos",
   "atividade",
   "acervo",
-  "instalacao",
 ] as const;
 
 export type IdModuloDaLateral = (typeof MODULOS_DA_LATERAL)[number];

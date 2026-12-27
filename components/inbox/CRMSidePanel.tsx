@@ -18,6 +18,7 @@ import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
 import type { Locale } from "date-fns";
 import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
+import { rotuloDoCanalDaConversa } from "@/lib/channels/estado";
 import { useT } from "@/hooks/i18n/useT";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { format } from "date-fns";
@@ -48,7 +49,9 @@ import { FollowupDoContato } from "./FollowupDoContato";
 import { FichaAssinante } from "./FichaAssinante";
 import type { Ficha } from "@/lib/isp/ficha";
 import { DialogoDosModulos } from "./DialogoDosModulos";
+import { TrilhoDoContato } from "./atendimento/TrilhoDoContato";
 import { PainelDoContatoAbas } from "./painel-do-contato-abas";
+import type { FormatoDeAtendimento } from "@/lib/aparencia/catalogo";
 import {
   modulosPadrao,
   type IdModuloDaLateral,
@@ -97,6 +100,11 @@ interface Props {
    * abriu o diálogo não pode ver a tela mudar por causa desta feature.
    */
   modulosIniciais?: ModuloDaLateral[];
+  /**
+   * `janela` = o painel dentro da janela de atendimento, com o menu vertical de
+   * abas. Ausente = as quatro abas de sempre (e sempre assim na gaveta do celular).
+   */
+  formato?: FormatoDeAtendimento | null;
 }
 
 interface LeadRow {
@@ -1230,11 +1238,35 @@ function BotaoDeRecolherDoPainel({
   );
 }
 
+/** Quando começou, por onde veio e com quem está: o cartão da aba Início. */
+function DadosDoAtendimento({ conversation }: { conversation: ConversationWithContact }) {
+  const t = useT();
+  const locale = useLocaleDeData();
+  const canal = conversation.channel_sessions;
+  const inicio = conversation.service_started_at;
+  return (
+    <section data-testid="dados-do-atendimento">
+      <h3 className="text-xs font-semibold text-text">{t("Atendimento")}</h3>
+      <Card className="mt-2 p-3">
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 text-xs">
+          <dt className="text-muted-foreground">{t("Iniciado em")}</dt>
+          <dd>{inicio ? shortDate(inicio, locale) : t("Sem registro")}</dd>
+          <dt className="text-muted-foreground">{t("Canal")}</dt>
+          <dd className="truncate">{rotuloDoCanalDaConversa(canal, t) ?? t("Sem registro")}</dd>
+          <dt className="text-muted-foreground">{t("Atendente")}</dt>
+          <dd className="truncate">{conversation.assigned_to_user_name ?? t("Sem responsável")}</dd>
+        </dl>
+      </Card>
+    </section>
+  );
+}
+
 export function CRMSidePanel({
   conversation,
   recolhido = false,
   onAlternarRecolhido,
   modulosIniciais,
+  formato = null,
 }: Props) {
   const { user, activeOrg } = useAuth();
   // As capacidades da organização decidem os blocos de módulo opcional
@@ -1536,7 +1568,7 @@ export function CRMSidePanel({
    * controle — o caso do `Sheet` do celular — o trilho não teria porta de volta,
    * então nesse caso o painel desenha inteiro, como sempre desenhou.
    */
-  if (recolhido && onAlternarRecolhido) {
+  if (recolhido && onAlternarRecolhido && formato !== "janela") {
     return (
       <aside
         className="flex h-full flex-col items-center border-l border-border bg-background py-2"
@@ -2084,8 +2116,71 @@ export function CRMSidePanel({
     ),
   };
 
+  const negocioEmDestaque = negocioAtivo ? (
+    <NegocioEmDestaque
+      lead={negocioAtivo}
+      moeda={activeOrg?.currency ?? MOEDA_PADRAO}
+      onMovido={recarregar}
+    />
+  ) : null;
+  const identidade = (
+    <div data-testid="inbox-identidade-do-contato" className="flex items-center gap-2">
+      {/*
+        Avatar de INICIAIS: o painel não tem foto de contato (o CRM não
+        guarda uma) e o mockup pede o círculo do avatar. Ele é decoração —
+        `aria-hidden` —, e o nome ao lado é o texto que o leitor de tela lê.
+      */}
+      <span
+        data-testid="inbox-avatar-do-contato"
+        aria-hidden
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground"
+      >
+        {iniciaisDoNome(displayName)}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-semibold" title={displayName}>
+          {displayName}
+        </p>
+        {contact?.phone_number && (
+          <p className="truncate text-xs text-muted-foreground">
+            {phoneForDisplay(contact.phone_number)}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+  const avisoDaLeitura =
+    /*
+      O AVISO DA RELEITURA QUE FALHOU (#4508) — `role="status"` e não
+      `alert`, pelo mesmo critério da faixa da lista (`ConversationList`):
+      ele CONVIVE com o conteúdo, não substitui a tela. Aqui ele fica
+      FORA do topo fixo, logo abaixo das abas: aviso que rola junto é
+      aviso que some.
+    */
+    desatualizado ? (
+      <div
+        data-testid="painel-desatualizado"
+        role="status"
+        aria-live="polite"
+        className="flex shrink-0 flex-col gap-1 rounded-md border border-warning-border bg-warning-bg/40 p-2 text-xs"
+      >
+        <p className="text-foreground">
+          {t("A última leitura deste contato falhou. Os dados abaixo são da leitura anterior.")}
+        </p>
+        <Button size="sm" variant="outline" className="mt-1 self-start" onClick={recarregar}>
+          {t("Tentar de novo")}
+        </Button>
+      </div>
+    ) : null;
+
   return (
-    <aside className="flex h-full min-w-0 flex-col gap-4 overflow-x-hidden overflow-y-auto border-l border-border bg-background p-4">
+    <aside
+      className={
+        formato === "janela"
+          ? "flex h-full min-w-0 overflow-hidden border-l border-border bg-background"
+          : "flex h-full min-w-0 flex-col gap-4 overflow-x-hidden overflow-y-auto border-l border-border bg-background p-4"
+      }
+    >
       {/* A FAIXA DO ALTO (#3004/#3008): o recolher do painel, no mesmo lugar do
           recolher do menu da esquerda, e o botão que abre a personalização da
           lateral. `sticky` para não rolar para fora com o conteúdo, e o
@@ -2103,6 +2198,22 @@ export function CRMSidePanel({
         `components/inbox/painel-do-contato-abas.tsx` e o mapa em
         `lib/inbox/abas-do-contato.ts`.
       */}
+      {formato === "janela" ? (
+        <TrilhoDoContato
+          identidade={identidade}
+          topo={<DialogoDosModulos modulos={modulos} capacidades={capacidades} onSalvos={setModulos} />}
+          aviso={avisoDaLeitura}
+          modulos={modulos}
+          conteudo={conteudo}
+          provedor={capacidades.includes("provedor")}
+          recolhido={recolhido}
+          onAlternarRecolhido={onAlternarRecolhido}
+          destaques={{
+            inicio: <DadosDoAtendimento conversation={conversation} />,
+            cliente: negocioEmDestaque,
+          }}
+        />
+      ) : (
       <PainelDoContatoAbas
         topo={
           <div
@@ -2117,68 +2228,15 @@ export function CRMSidePanel({
             )}
           </div>
         }
-        identidade={
-          <div data-testid="inbox-identidade-do-contato" className="flex items-center gap-2">
-            {/*
-              Avatar de INICIAIS: o painel não tem foto de contato (o CRM não
-              guarda uma) e o mockup pede o círculo do avatar. Ele é decoração —
-              `aria-hidden` —, e o nome ao lado é o texto que o leitor de tela lê.
-            */}
-            <span
-              data-testid="inbox-avatar-do-contato"
-              aria-hidden
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground"
-            >
-              {iniciaisDoNome(displayName)}
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold" title={displayName}>
-                {displayName}
-              </p>
-              {contact?.phone_number && (
-                <p className="truncate text-xs text-muted-foreground">
-                  {phoneForDisplay(contact.phone_number)}
-                </p>
-              )}
-            </div>
-          </div>
-        }
-        aviso={
-          /*
-            O AVISO DA RELEITURA QUE FALHOU (#4508) — `role="status"` e não
-            `alert`, pelo mesmo critério da faixa da lista (`ConversationList`):
-            ele CONVIVE com o conteúdo, não substitui a tela. Aqui ele fica
-            FORA do topo fixo, logo abaixo das abas: aviso que rola junto é
-            aviso que some.
-          */
-          desatualizado ? (
-            <div
-              data-testid="painel-desatualizado"
-              role="status"
-              aria-live="polite"
-              className="flex shrink-0 flex-col gap-1 rounded-md border border-warning-border bg-warning-bg/40 p-2 text-xs"
-            >
-              <p className="text-foreground">
-                {t("A última leitura deste contato falhou. Os dados abaixo são da leitura anterior.")}
-              </p>
-              <Button size="sm" variant="outline" className="mt-1 self-start" onClick={recarregar}>
-                {t("Tentar de novo")}
-              </Button>
-            </div>
-          ) : null
-        }
+        identidade={identidade}
+        aviso={avisoDaLeitura}
         modulos={modulos}
         conteudo={conteudo}
         destaques={{
-          resumo: negocioAtivo ? (
-            <NegocioEmDestaque
-              lead={negocioAtivo}
-              moeda={activeOrg?.currency ?? MOEDA_PADRAO}
-              onMovido={recarregar}
-            />
-          ) : null,
+          resumo: negocioEmDestaque,
         }}
       />
+      )}
 
       {/* Montado sempre, fora da ordem: o botão que o abre mora no módulo
           Contato, e ele não pode depender de outro módulo estar visível. */}

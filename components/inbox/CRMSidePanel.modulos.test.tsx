@@ -42,6 +42,8 @@ const CONVERSA = "cv-1";
 /** A lateral de HOJE, escrita à mão: é o controle do "usuário novo". */
 const LATERAL_DE_HOJE = [
   "contato",
+  // A ficha do assinante: só desenha com a capacidade `provedor` ligada.
+  "instalacao",
   // O bloco de notas da equipe: logo abaixo do contato, à mão.
   "anotacoes",
   // Um bloco para as duas fontes de etiqueta (#5212, item 3).
@@ -72,7 +74,7 @@ const LATERAL_DE_HOJE = [
  * (é o contrato de `lib/inbox/abas-do-contato.ts`): agrupar não reordena.
  */
 /** O que o diálogo oferece a uma empresa SEM a capacidade `hotelaria`. */
-const OFERECIDOS_SEM_HOTELARIA = LATERAL_DE_HOJE.filter((id) => id !== "hospedagem");
+const OFERECIDOS_SEM_HOTELARIA = LATERAL_DE_HOJE.filter((id) => id !== "hospedagem" && id !== "instalacao");
 
 const DESENHO_NO_DOM = ["carteira", ...LATERAL_DE_HOJE.filter((id) => id !== "carteira")];
 

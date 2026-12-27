@@ -10,6 +10,8 @@ import { carregarModulosDaLateral } from "@/app/actions/inbox/modulosDaLateral";
 import { carregarAbasDaInbox } from "@/app/actions/inbox/abasDaInbox";
 import { lerLayoutDaExtensaoDaOrganizacao } from "@/lib/extensions/layout-da-organizacao";
 import { configAssinatura } from "@/lib/messaging/assinatura";
+import { aparenciaDeSettings } from "@/lib/aparencia/ajustes";
+import { formatoDeAtendimento } from "@/lib/aparencia/catalogo";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Inbox" };
@@ -51,7 +53,7 @@ export default async function InboxPage({
   // AS ABAS DESTA PESSOA (#3313): a ordem da faixa e as que ficam no menu
   // "Mais" — a mesma casa e a mesma razão da lateral. As duas leituras correm
   // juntas: são independentes, e em série a Inbox esperaria a soma das duas.
-  const [{ modulos: modulosDaLateral }, { abas: abasDaInbox }, layoutDeExtensao, assinaHumanos] = await Promise.all([
+  const [{ modulos: modulosDaLateral }, { abas: abasDaInbox }, layoutDeExtensao, { assinaHumanos, formato }] = await Promise.all([
     carregarModulosDaLateral(),
     carregarAbasDaInbox(),
     // A disposição de layout escolhida pela organização (#5977) — lida no
@@ -63,7 +65,11 @@ export default async function InboxPage({
     // mesma que o envio usa; sem linha ou com erro, o menu não aparece.
     createClient()
       .then((db) => db.from("organizations").select("settings").eq("id", activeOrg.orgId).maybeSingle())
-      .then(({ data }) => configAssinatura(data?.settings).humanos),
+      .then(({ data }) => ({
+        assinaHumanos: configAssinatura(data?.settings).humanos,
+        // O template da Aparência decide se a Inbox abre em quadro e janela.
+        formato: formatoDeAtendimento(aparenciaDeSettings(data?.settings).template),
+      })),
   ]);
   // ?rascunho= é a ponta da caixa de entrada da issue #1611: o texto mora no
   // servidor, e a URL só carrega o ID. Aqui a leitura acontece com a SESSÃO do
@@ -95,6 +101,7 @@ export default async function InboxPage({
       modulosDaLateral={modulosDaLateral}
       abasDaInbox={abasDaInbox}
       assinaHumanos={assinaHumanos}
+      formatoDeAtendimento={formato}
       agoraInicial={agoraInicial}
     />
   );

@@ -32,6 +32,8 @@ const JUSTIFICADAS: Record<string, string> = {
     "a resposta é o resumo da importação (contagens e erro por linha), sem dado de contato lido do banco.",
   "GET /api/v1/leads/import":
     "devolve o modelo de CSV com duas linhas de exemplo fixas no código; não lê contato.",
+  "GET /api/v1/conversations/[id]/instalacao":
+    "recusa todo pedido com `Authorization` (só sessão humana); a resposta é contrato e rede, sem dado de contato.",
   "GET /api/v1/conversations/[id]/participants":
     "lê só o indicador `is_personal` do contato para decidir a regra; a resposta lista pessoas da equipe (`user_id`).",
   "POST /api/v1/conversations/[id]/participants":

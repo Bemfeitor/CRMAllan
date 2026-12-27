@@ -1,25 +1,20 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 
-import { useAutomaticoAtivo } from "@/hooks/ai/useAutomaticoAtivo";
 import { useT } from "@/hooks/i18n/useT";
 import { useAuth } from "@/hooks/auth/AuthProvider";
+import { useConversasDoPainel } from "@/hooks/inbox/useConversasDoPainel";
 import { channelLabel, useChannelSessions } from "@/hooks/channels/useChannelSessions";
 import { apiClient } from "@/lib/api/client";
 import { rotuloDoContato, type ContatoNomeavel } from "@/lib/contacts/rotulo-do-contato";
-import { automaticoNoComando, consultasDoPainel, haQuantoTempo, montarColunas, type ConversaDoPainel } from "@/lib/inbox/painel-de-atendimento";
+import { automaticoNoComando, haQuantoTempo, montarColunas, type ConversaDoPainel } from "@/lib/inbox/painel-de-atendimento";
 import { Robot } from "@/lib/ui/icons";
 
 interface Conversa extends ConversaDoPainel {
   last_message_preview: string | null;
   contacts?: (ContatoNomeavel & NonNullable<ConversaDoPainel["contacts"]>) | null;
-}
-
-interface RespostaDaLista {
-  data: Conversa[];
-  meta?: { has_more?: boolean };
 }
 
 function Coluna<C extends Conversa>({
@@ -83,35 +78,7 @@ export function PainelDeAtendimento() {
   const { data: numeros } = useChannelSessions();
   const [numero, setNumero] = useState<string>("");
 
-  const { data: automaticoDaOrg } = useAutomaticoAtivo();
-  const fuso = activeOrg?.timezone;
-  // Identical poll responses keep their reference, but elapsed time and the local day still change.
-  const [agora, setAgora] = useState(() => new Date());
-  useEffect(() => {
-    const timer = setInterval(() => setAgora(new Date()), 60_000);
-    return () => clearInterval(timer);
-  }, []);
-  const consultas = consultasDoPainel({ numero, automaticoDaOrg, fuso });
-
-  const abertas = useQuery({
-    queryKey: ["painel-de-atendimento", consultas.abertas],
-    queryFn: () => apiClient.get<RespostaDaLista>(consultas.abertas),
-    refetchInterval: 15_000,
-    enabled: !!orgId,
-  });
-  const fila = useQuery({
-    queryKey: ["painel-de-atendimento", consultas.fila],
-    queryFn: () => apiClient.get<RespostaDaLista>(consultas.fila),
-    refetchInterval: 15_000,
-    enabled: !!orgId,
-  });
-  const encerradas = useQuery({
-    // Recompute midnight on each poll without fetching both yesterday and today at rollover.
-    queryKey: ["painel-de-atendimento", "encerradas", orgId, numero, fuso],
-    queryFn: () => apiClient.get<RespostaDaLista>(consultasDoPainel({ numero, automaticoDaOrg, fuso }).encerradas),
-    refetchInterval: 60_000,
-    enabled: !!orgId,
-  });
+  const { conversas, agora, fuso, automaticoDaOrg, erro, truncado } = useConversasDoPainel<Conversa>(numero);
   const casos = useQuery({
     queryKey: ["painel-de-atendimento", "casos"],
     queryFn: () => apiClient.get<{ data: { open_count?: number } }>("/api/v1/ai/cases?status=open"),
@@ -120,15 +87,13 @@ export function PainelDeAtendimento() {
   });
 
   const colunas = useMemo(
-    () => montarColunas([...(abertas.data?.data ?? []), ...(fila.data?.data ?? []), ...(encerradas.data?.data ?? [])], fuso, agora),
-    [abertas.data, fila.data, encerradas.data, fuso, agora],
+    () => montarColunas(conversas, fuso, agora),
+    [conversas, fuso, agora],
   );
   const casosAbertos = casos.data?.data?.open_count ?? 0;
   const rotulo = (c: Conversa) => rotuloDoContato(c.contacts, t);
   const rotuloIA = t("Automático atendendo");
   const haTempo = (iso: string) => t("há {tempo}").replace("{tempo}", haQuantoTempo(iso, agora));
-  // Cada consulta devolve no máximo 100: se há mais, a coluna não é a lista inteira.
-  const truncado = [abertas, fila, encerradas].some((lista) => lista.data?.meta?.has_more === true);
 
   return (
     <div className="flex h-full flex-col gap-4 overflow-y-auto p-4 md:h-[calc(100dvh-var(--faixas-de-cima,0px)-3.5rem-var(--space-6)-max(var(--space-6),var(--rodape-ocupado,0px)))] md:overflow-visible md:p-6">
@@ -159,7 +124,7 @@ export function PainelDeAtendimento() {
           </Link>
         )}
       </header>
-      {(abertas.isError || fila.isError || encerradas.isError) && (
+      {erro && (
         <p className="text-sm text-red-500">{t("Não deu para carregar as conversas agora.")}</p>
       )}
       {truncado && (

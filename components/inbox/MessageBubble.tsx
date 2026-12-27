@@ -588,7 +588,7 @@ export function MessageBubble({
                 temMenu && cartaoDeDocumentoVisivel && "pointer-coarse:pr-12 pointer-coarse:max-w-[85%]",
                 isOutbound
                   ? "rounded-br-sm bg-primary text-primary-foreground"
-                  : "rounded-bl-sm bg-muted text-foreground",
+                  : cn("rounded-bl-sm bg-muted text-foreground", !apagada && "group-data-[em-janela]/conversa:md:bg-surface"),
               ),
           // O pulo da agenda não é falha: o selo diz isso, e a moldura de erro
           // diria o contrário (#3850).

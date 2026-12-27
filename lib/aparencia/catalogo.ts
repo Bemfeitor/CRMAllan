@@ -6,8 +6,13 @@
  * Um template é um conjunto fechado de valores para os tokens que o produto já
  * consome (`--color-*`, `--radius-*`, `--shadow-*`) mais os tokens da casca
  * (`--aparencia-*`: fundo da casca, menu lateral, painel de conteúdo). Nada
- * aqui decide rota, permissão, dado ou comportamento: trocar o template de uma
- * organização muda pixels, e só pixels.
+ * aqui decide rota, permissão ou dado: trocar o template de uma organização muda
+ * a apresentação, e só ela.
+ *
+ * Um template pode declarar também o `atendimento`: a FORMA em que a Inbox se
+ * apresenta no computador (quadro em colunas e conversa numa janela com menu
+ * lateral). São os mesmos dados, as mesmas ações e a mesma rota; quem não
+ * declara fica com a Inbox de sempre.
  *
  * ── Por que os valores moram em TS, e não num `.css` ────────────────────────
  *
@@ -98,6 +103,9 @@ export type FormaDoTemplate = {
   readonly tituloEspaco: string;
 };
 
+/** `janela`: quadro em colunas, e a conversa aberta numa janela por cima dele. */
+export type FormatoDeAtendimento = "janela";
+
 export type Template = {
   readonly id: string;
   readonly nome: string;
@@ -106,6 +114,8 @@ export type Template = {
   readonly fonteTexto: ChaveDeFonte;
   readonly fonteTitulo: ChaveDeFonte;
   readonly forma: FormaDoTemplate;
+  /** Ausente = a Inbox em três colunas, a de todos os outros templates. */
+  readonly atendimento?: FormatoDeAtendimento;
   readonly cores: { readonly claro: CoresDoModo; readonly escuro: CoresDoModo };
 };
 
@@ -739,6 +749,54 @@ export const TEMPLATES: readonly Template[] = [
       },
     },
   },
+  {
+    id: "prata-telecom",
+    nome: "Prata Telecom",
+    categoria: "Provedor de internet",
+    descricao:
+      "Azul e laranja da Prata Telecom, com o atendimento em quadro: colunas de conversas e cada atendimento aberto numa janela com menu lateral.",
+    fonteTexto: "jakarta",
+    fonteTitulo: "jakarta",
+    atendimento: "janela",
+    forma: {
+      ...SEM_RESPIRO,
+      raios: ["6px", "10px", "14px", "18px"],
+      menuRaioItem: "10px", menuDesfoque: "0px", indicadorLargura: "0px",
+      tituloPeso: "700", tituloEspaco: "-0.02em",
+    },
+    cores: {
+      claro: {
+        fundo: "#f1f6fa", superficie: "#ffffff", elevada: "#e6f0f8",
+        texto: "#0f2231", textoSuave: "#465a6a", textoSutil: "#667988", borda: "#d5e2ec", bordaForte: "#b7cbda",
+        acento: "#0275b6",
+        casca: `radial-gradient(820px 320px at 96% -16%, ${tinta(sec("#ff8a28"), 20)}, transparent 64%), #f1f6fa`,
+        cascaSutil: `radial-gradient(820px 320px at 96% -16%, ${tinta(sec("#ff8a28"), 9)}, transparent 64%), #f1f6fa`,
+        conteudo: "transparent", conteudoSombra: "none", topo: "rgb(255 255 255 / 0.92)",
+        sombras: sombras("1 28 49", 1.5),
+        menu: {
+          fundo: "linear-gradient(180deg, #02375c 0%, #011c31 100%)", fundoSolido: "#02375c",
+          texto: "#e4f0f9", textoSuave: "#a5c3d8", borda: "transparent",
+          ativoFundo: "#b84a18", ativoFundoSolido: "#b84a18", ativoTexto: "#ffffff",
+          brilho: "0 6px 18px -8px rgb(232 101 42 / 0.7)", indicador: "transparent",
+        },
+      },
+      escuro: {
+        fundo: "#05121d", superficie: "#0c1f2e", elevada: "#132b3e",
+        texto: "#e6f0f7", textoSuave: "#a2b8c8", textoSutil: "#7f97a8", borda: "#1b364a", bordaForte: "#294b64",
+        acento: "#5cc3f7",
+        casca: `radial-gradient(820px 340px at 96% -16%, ${tinta(sec("#ff8a28"), 16)}, transparent 62%), #05121d`,
+        cascaSutil: `radial-gradient(820px 340px at 96% -16%, ${tinta(sec("#ff8a28"), 7)}, transparent 62%), #05121d`,
+        conteudo: "transparent", conteudoSombra: "none", topo: "rgb(5 18 29 / 0.85)",
+        sombras: sombras("0 0 0", 4),
+        menu: {
+          fundo: "linear-gradient(180deg, #03243c 0%, #020e19 100%)", fundoSolido: "#03243c",
+          texto: "#dcebf6", textoSuave: "#8fafc5", borda: "rgb(255 255 255 / 0.06)",
+          ativoFundo: "#b84a18", ativoFundoSolido: "#b84a18", ativoTexto: "#ffffff",
+          brilho: "0 6px 20px -8px rgb(255 138 40 / 0.6)", indicador: "transparent",
+        },
+      },
+    },
+  },
 ];
 
 const POR_ID: ReadonlyMap<string, Template> = new Map(TEMPLATES.map((t) => [t.id, t]));
@@ -746,4 +804,9 @@ const POR_ID: ReadonlyMap<string, Template> = new Map(TEMPLATES.map((t) => [t.id
 /** O template do catálogo, ou `null` — nunca um objeto vindo de fora. */
 export function templatePorId(id: unknown): Template | null {
   return typeof id === "string" ? (POR_ID.get(id) ?? null) : null;
+}
+
+/** Como a Inbox se apresenta no computador; `null` = as três colunas de sempre. */
+export function formatoDeAtendimento(id: unknown): FormatoDeAtendimento | null {
+  return templatePorId(id)?.atendimento ?? null;
 }

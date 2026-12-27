@@ -157,6 +157,11 @@ describe("a sétima cópia não nasce", () => {
    * último caso), para não sobrar autorização em nome de código que sumiu.
    */
   const LEITURAS_LEGITIMAS: ReadonlyArray<{ arquivo: string; trecho: string; motivo: string }> = [
+    {
+      arquivo: "lib/isp/operacao.ts",
+      trecho: "c.display_name?.trim() || `canal ${i + 1}`",
+      motivo: "nome do CANAL no relatório de conferência do provedor, não de contato",
+    },
     // ── prospecção (PR #963): nenhuma destas é nome de CONTATO ──────────────
     {
       arquivo: "components/connections/CanalBotClient.tsx",

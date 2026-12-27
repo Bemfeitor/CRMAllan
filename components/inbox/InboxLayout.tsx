@@ -40,6 +40,9 @@ import { AvisoDeRitmo } from "./AvisoDeRitmo";
 import { VagaDoAssistente } from "@/components/assistente-gerencial/VagaDoAssistente";
 import { CRMSidePanel } from "./CRMSidePanel";
 import { ColunaDaInbox } from "./ColunaDaInbox";
+import { BarraDoAtendimento } from "./atendimento/BarraDoAtendimento";
+import { QuadroDeAtendimento } from "./atendimento/QuadroDeAtendimento";
+import type { FormatoDeAtendimento } from "@/lib/aparencia/catalogo";
 import { gradeDoDesktop } from "@/lib/inbox/hierarquia-da-inbox";
 import { disposicaoDaTela, type LayoutDeExtensao } from "@/lib/extensions/layout";
 import type { ModuloDaLateral } from "@/lib/inbox/modulos-da-lateral";
@@ -353,6 +356,13 @@ interface InboxLayoutProps {
    * a cada 30 s. Ausente = uso isolado/teste, começa do relógio local.
    */
   agoraInicial?: string | null;
+  /**
+   * `janela` (template da Aparência): no computador a Inbox abre como quadro em
+   * colunas, e a conversa numa janela por cima. `null` = as três colunas.
+   * Quem chega com `?filter=`, `?tag=` ou `?ver=lista` pediu a LISTA, e a recebe:
+   * o quadro não aplica esses filtros. No celular nada muda.
+   */
+  formatoDeAtendimento?: FormatoDeAtendimento | null;
 }
 
 export function InboxLayout(props: InboxLayoutProps = {}) {
@@ -369,6 +379,7 @@ function InboxNoEscopo({
   abasDaInbox,
   assinaHumanos = false,
   agoraInicial = null,
+  formatoDeAtendimento = null,
 }: InboxLayoutProps = {}) {
   const t = useT();
   const { activeOrg, user } = useAuth();
@@ -390,6 +401,8 @@ function InboxNoEscopo({
   const searchParams = useSearchParams();
   const tab = parseFilterParam(searchParams.get("filter"));
   const idNaUrl = searchParams.get("id");
+  const pediuLista = searchParams.has("filter") || searchParams.has("tag") || searchParams.get("ver") === "lista";
+  const emJanela = formatoDeAtendimento === "janela" && !pediuLista;
   /**
    * `?tag=` é o destino do link de cada linha do relatório Por etiqueta
    * (#1891): a lista nasce filtrada pelo marcador escolhido lá. Sem esta
@@ -953,6 +966,33 @@ function InboxNoEscopo({
       trocarSelecao(id);
     }
   }, [selectedId, searchParams, pathname, linhaPermitida, trocarSelecao, conversasDaLista, filters.search]);
+  /**
+   * A JANELA DE ATENDIMENTO: abrir leva o foco para dentro dela, fechar devolve
+   * ao cartão de onde a pessoa saiu. Esc fecha, menos enquanto alguém digita ou
+   * quando um menu/diálogo de cima já usou a tecla (o Radix marca o evento).
+   */
+  const janelaAberta = emJanela && selectedId !== null;
+  const ultimaNaJanela = useRef<string | null>(null);
+  useEffect(() => {
+    if (!emJanela || !window.matchMedia("(min-width: 768px)").matches) return;
+    if (selectedId) {
+      ultimaNaJanela.current = selectedId;
+      if (document.activeElement === document.body || document.activeElement?.closest("[inert]")) gradeRef.current?.focus();
+    } else if (ultimaNaJanela.current) {
+      document.querySelector<HTMLElement>(`[data-cartao-do-quadro="${CSS.escape(ultimaNaJanela.current)}"]`)?.focus();
+      ultimaNaJanela.current = null;
+    }
+  }, [emJanela, selectedId]);
+  useEffect(() => {
+    if (!janelaAberta) return;
+    const aoTeclar = (e: KeyboardEvent) => {
+      const alvo = e.target instanceof HTMLElement ? e.target : null;
+      if (e.key !== "Escape" || e.defaultPrevented || alvo?.closest("input, textarea, select, [contenteditable=true], [role=dialog]:not([data-janela-de-atendimento])")) return;
+      handleSelect(null);
+    };
+    window.addEventListener("keydown", aoTeclar);
+    return () => window.removeEventListener("keydown", aoTeclar);
+  }, [janelaAberta, handleSelect]);
   const handleVisibleChange = useCallback((ids: string[]) => setVisibleIds(ids), []);
   const marcarLeitura = useCallback(
     (id: string, naoLida: boolean) => {
@@ -1099,11 +1139,11 @@ function InboxNoEscopo({
     );
   }, [faixa, fichaOcupaEspaco, aplicarLarguras]);
 
-  /** O que vale AGORA na tela: o ajuste salvo, ou o padrão da faixa. */
-  const efetivas: LargurasDoInbox | null = larguras ?? (faixa ? largurasPadrao(faixa) : null);
+  /** O que vale AGORA na tela: o ajuste salvo, ou o padrão da faixa. Na janela não há divisória. */
+  const efetivas: LargurasDoInbox | null = emJanela ? null : larguras ?? (faixa ? largurasPadrao(faixa) : null);
 
   const estiloDaGrade: CSSProperties | undefined =
-    faixa && larguras
+    faixa && larguras && !emJanela
       ? {
           // A regra das trilhas mora em `hierarquia-da-inbox.ts` (#5472):
           // recolhido, a ficha sai da conta e o trilho do painel entra no lugar
@@ -1224,9 +1264,33 @@ function InboxNoEscopo({
     {/* #5469: a cor de cada número nasce UMA vez por tela (aqui) e desce por
         contexto para a lista, o cabeçalho e os filtros. */}
     <CoresDosCanaisProvider>
+    {emJanela && (
+      <QuadroDeAtendimento selecionada={selectedId} onAbrir={handleSelect} filas={filasDaOrganizacao?.data ?? []} />
+    )}
+    {janelaAberta && (
+      <div
+        aria-hidden
+        data-testid="fundo-da-janela"
+        className="fixed inset-0 z-[44] hidden bg-black/45 backdrop-blur-[3px] md:block"
+        onClick={() => handleSelect(null)}
+      />
+    )}
     <div
       ref={gradeRef}
-      className={cn(
+      {...(janelaAberta
+        ? { role: "dialog", "aria-label": t("Janela de atendimento"), tabIndex: -1, "data-janela-de-atendimento": "" }
+        : {})}
+      className={emJanela ? cn(
+        // Celular: a mesma lista e a mesma camada da conversa de sempre.
+        "grid w-full grid-cols-1 max-md:relative max-md:h-[calc(100dvh-var(--faixas-de-cima,0px)-3.5rem-var(--space-6)-max(var(--space-6),var(--rodape-ocupado,0px)))]",
+        selectedId
+          ? [
+              "md:fixed md:inset-x-4 md:top-[calc(var(--faixas-de-cima,0px)+1rem)] md:bottom-4 md:z-[45] md:mx-auto md:w-auto md:max-w-[88rem]",
+              "md:grid-rows-[auto_minmax(0,1fr)] md:overflow-hidden md:rounded-xl md:border md:border-border md:bg-background md:shadow-xl md:outline-hidden",
+              painelRecolhido ? "xl:grid-cols-[minmax(0,1fr)_5rem]" : "xl:grid-cols-[minmax(0,1fr)_26rem]",
+            ]
+          : "md:hidden",
+      ) : cn(
         "grid relative h-[calc(100dvh-var(--faixas-de-cima,0px)-3.5rem-var(--space-6)-max(var(--space-6),var(--rodape-ocupado,0px)))] w-full grid-cols-1 md:grid-cols-[300px_1fr]",
         // Recolhido (issue #3004), a terceira trilha vira o trilho estreito do
         // botão de expandir e a conversa fica com o que era da ficha. Duas
@@ -1274,6 +1338,7 @@ function InboxNoEscopo({
         classe condicional é resolvida pelo CSS, na primeira pintura, e some no
         `md` — onde as duas colunas cabem juntas e a regra não se aplica.
       */}
+      {janelaAberta && <BarraDoAtendimento conversa={selectedConversation ?? null} onFechar={() => handleSelect(null)} />}
       <ColunaDaInbox
         ref={listaRef}
         coluna="lista"
@@ -1282,6 +1347,7 @@ function InboxNoEscopo({
              da rolagem (ConversationList), no fim do conteúdo. Aqui ela virava
              uma faixa fixa em branco acima da barra de baixo (#5583). */
           "h-full min-h-0 flex-col border-r border-border md:flex",
+          emJanela && "md:hidden",
           colunas.lista,
         )}
       >
@@ -1295,6 +1361,14 @@ function InboxNoEscopo({
             cabeçalho da conversa, `(max-height: 600px) and (pointer: coarse)`.
             Com ponteiro fino (notebook de janela baixa) nada muda. */}
         <div className="shrink-0 [@media(max-height:600px)_and_(pointer:coarse)]:max-h-[45%] [@media(max-height:600px)_and_(pointer:coarse)]:overflow-y-auto">
+        {formatoDeAtendimento === "janela" && !emJanela && (
+          <Link
+            href="/app/inbox"
+            className="hidden border-b border-border px-3 py-2 text-xs font-medium text-accent hover:underline md:block"
+          >
+            {t("Ver em quadro")}
+          </Link>
+        )}
         <InboxFilters
           acaoDaBusca={<BotaoIniciarConversa />}
           value={filterValue}
@@ -1433,7 +1507,8 @@ function InboxNoEscopo({
            `tests/unit/inbox-texto-longo-nao-empurra-a-coluna.test.ts` lê este
            arquivo. `cn`/`twMerge` descarta a repetição com a base do
            componente — o DOM sai com a classe uma vez só. */
-        className={cn("h-full min-h-0 min-w-0 flex-col md:flex group/conversa", colunas.conversa)}
+        data-em-janela={emJanela ? "" : undefined}
+        className={cn("h-full min-h-0 min-w-0 flex-col md:flex group/conversa", emJanela && "md:bg-surface-elevated", colunas.conversa)}
       >
         {/*
           A barra do celular vive FORA do ramo da conversa carregada: o caminho
@@ -1685,6 +1760,7 @@ function InboxNoEscopo({
           recolhido={painelRecolhido}
           onAlternarRecolhido={alternarPainelDoContato}
           modulosIniciais={modulosDaLateral}
+          formato={emJanela ? "janela" : null}
         />}
       </ColunaDaInbox>
 

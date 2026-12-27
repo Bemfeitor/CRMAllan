@@ -62,14 +62,14 @@ describe("incidente coletivo e resumo",()=>{
     expect(orientacao(base({}),t+16*60_000)).not.toMatch(/coletiva/);
   });
   it("resumo cabe no motivo da transferência e não apresenta leitura vencida como atual",()=>{
-    expect(resumoParaTransferencia({...base(),leitura:null},t)).toBeNull();
-    expect(resumoParaTransferencia(base({}),t)).toMatch(/#11 .*Sessão: offline.*RX: -22 dBm.*suspeita de falha coletiva/);
-    const velho = resumoParaTransferencia(base({}),t+31*60_000)!;
+    expect(resumoParaTransferencia({...base(),leitura:null},t,"pt-BR")).toBeNull();
+    expect(resumoParaTransferencia(base({}),t,"pt-BR")).toMatch(/#11 .*Sessão: offline.*RX: -22 dBm.*suspeita de falha coletiva/);
+    const velho = resumoParaTransferencia(base({}),t+31*60_000,"pt-BR")!;
     expect(velho).not.toMatch(/-22|offline/);
     expect(velho).toMatch(/Sessão: sem leitura recente/);
     const longo = base({},"bloqueada");
     longo.contratos[0]!.local = "L".repeat(80);
-    const texto = resumoParaTransferencia(longo,t)!;
+    const texto = resumoParaTransferencia(longo,t,"pt-BR")!;
     expect(texto.length).toBeLessThan(500);
     expect(texto).toMatch(/Leitura IXC em/);
   });
