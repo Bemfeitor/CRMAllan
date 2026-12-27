@@ -217,6 +217,12 @@ const SITES: { arquivo: string; fronteira: string; papel?: "gerador" | "validado
   // O anexo da nota interna (#1863, F3): MESMO molde de chave da rota irmã
   // (`{org}/{conversa}/note-{uuid}.{ext}`), bucket próprio `internal-media`.
   { arquivo: "app/api/v1/conversations/[id]/notes/media/route.ts", fronteira: "storage.chave-de-objeto" },
+  // Arquivo do chat da equipe: `{org}/team-chat/{chat}/{uuid}.{ext}` no bucket `internal-media`, com o
+  // chat já conferido como da pessoa e a extensão vinda da allowlist de mime.
+  { arquivo: "app/api/v1/team-chat/[id]/files/route.ts", fronteira: "storage.chave-de-objeto" },
+  // Arquivo que o visitante manda pelo chat web: `{org}/{conversa}/in-{uuid}.{ext}`. A conversa sai do
+  // token assinado e a extensão, dos bytes; o nome que o navegador mandou não entra na chave.
+  { arquivo: "app/api/v1/webchat/midia/route.ts", fronteira: "storage.chave-de-objeto" },
   // O anexo de lead (#2829): anexo em campo customizado do lead, bucket `internal-media`.
   { arquivo: "app/api/v1/leads/[id]/attachments/route.ts", fronteira: "storage.chave-de-objeto" },
   // O material da empresa (#5326): bucket próprio `crm-materiais` e o MESMO molde
