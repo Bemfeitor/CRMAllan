@@ -86,9 +86,10 @@ describe("matriz — quem entrega nota de voz da IA", () => {
     ).rejects.toThrow(/telegram_media_not_supported/);
   });
 
-  it("os canais de WhatsApp seguem falando — o conserto não cala quem entrega", () => {
+  it("os canais de WhatsApp e o chat web falam — o conserto não cala quem entrega", () => {
+    // O chat web entrega: a janela toca ogg/opus e, onde o aparelho não toca, pede `?formato=aac`.
     const quemFala = PROVIDERS_DE_MENSAGEM.filter((p) => CHANNEL_CAPABILITIES[p].voiceNote !== "none");
-    expect([...quemFala].sort()).toEqual(["datafy", "meta_cloud", "waha", "zernio"]);
+    expect([...quemFala].sort()).toEqual(["datafy", "meta_cloud", "waha", "webchat", "zernio"]);
   });
 });
 
