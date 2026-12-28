@@ -107,7 +107,7 @@ function LinhaDaFatura({ f, dinheiro, dia, hoje, ocupada, envios, onPedir }: {
           <p className="text-base font-semibold tabular-nums">{dinheiro(f.valor_cents)}</p>
           <p className="text-xs text-text-muted">{t("Vencimento")} {dia(f.vencimento)}{f.contrato ? ` · ${t("Contrato")} #${f.contrato}` : ""}</p>
         </div>
-        <Badge variant={atrasada ? "destructive" : "secondary"}>{atrasada ? t("Vencida") : t("Em aberto")}</Badge>
+        <Badge variant={atrasada ? "destructive" : "secondary"} className="shrink-0 whitespace-nowrap">{atrasada ? t("Vencida") : t("Em aberto")}</Badge>
       </div>
       <div className="flex flex-wrap gap-2">
         {envios && f.boleto && (
@@ -306,7 +306,7 @@ export function AssinanteDoProvedor({ conversationId, contactId, revisao, envios
             <p className="break-words font-semibold">{a.cliente.nome || t("Sem nome no cadastro")}</p>
             <p className="text-xs text-text-muted">{a.cliente.documento}</p>
           </div>
-          <Badge variant="secondary">{t("Identificado")}</Badge>
+          <Badge variant="secondary" className="shrink-0 whitespace-nowrap">{t("Identificado")}</Badge>
         </div>
         {mostra("cliente") && (
           <Button size="sm" variant="outline" className="self-start" disabled={alterar.isPending} onClick={() => alterar.mutate()}>
@@ -349,7 +349,7 @@ export function AssinanteDoProvedor({ conversationId, contactId, revisao, envios
                       <p className="break-words font-medium">{c.titulo || `#${c.id}`}</p>
                       <p className="text-text-muted">{c.protocolo || `#${c.id}`} · {hora(c.aberto_em)}</p>
                     </div>
-                    <Badge variant="secondary">{t(CHAMADO[c.status]!)}</Badge>
+                    <Badge variant="secondary" className="shrink-0 whitespace-nowrap">{t(CHAMADO[c.status]!)}</Badge>
                   </li>
                 ))}
               </ul>
@@ -364,7 +364,7 @@ export function AssinanteDoProvedor({ conversationId, contactId, revisao, envios
                       <p className="font-medium">#{o.id}</p>
                       <p className="text-text-muted">{t("Aberta em")} {hora(o.aberta_em)}{o.agenda ? ` · ${t("Visita em")} ${hora(o.agenda)}` : ""}</p>
                     </div>
-                    <Badge variant="secondary">{t(ORDEM[o.status]!)}</Badge>
+                    <Badge variant="secondary" className="shrink-0 whitespace-nowrap">{t(ORDEM[o.status]!)}</Badge>
                   </li>
                 ))}
               </ul>
