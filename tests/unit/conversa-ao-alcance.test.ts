@@ -142,7 +142,9 @@ describe("censo das rotas", () => {
   const EM_OUTRO_LUGAR: Record<string, string> = {
     "messages/route.ts": "listMessagesHandler aplica marcaPermite",
     "reply-address/route.ts": "a rota aplica podeVerPessoal",
-    "instalacao/route.ts": "a rota aplica marcaPermite antes e depois da consulta ao leitor (contexto)",
+    "assinante/cobranca/route.ts": "contextoIsp (lib/isp/contexto.ts) aplica marcaPermite antes e depois da consulta ao leitor",
+    "assinante/route.ts": "contextoIsp (lib/isp/contexto.ts) aplica marcaPermite antes e depois da consulta ao leitor",
+    "instalacao/route.ts": "contextoIsp (lib/isp/contexto.ts) aplica marcaPermite antes e depois da consulta ao leitor",
     "participants/route.ts": "contato pessoal não tem participante, em nenhum papel",
     "claim/route.ts": "fn_conversation_assign: a conversa nova ainda não está à vista de quem a assume",
     "close/route.ts": "lerConversa (_handler)",
