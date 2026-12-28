@@ -39,7 +39,7 @@ beforeEach(()=>{
 afterEach(()=>{vi.unstubAllEnvs();vi.unstubAllGlobals();vi.clearAllMocks()});
 
 it("não aceita token, organização trocada, contato errado ou revisão antiga",async()=>{
-  for(const h of [{authorization:"Bearer fake"},{"x-isp-contato":id},{"x-isp-revisao":"8"},{"x-isp-contrato":"../a"}]){
+  for(const h of [{authorization:"Bearer fake"},{"x-isp-contato":id},{"x-isp-revisao":"8"},{"x-isp-contrato":"../a"}] as Record<string,string>[]){
     expect((await call(h)).status).toBe(404);
   }
   vi.mocked(requireRole).mockResolvedValue({...ok,org:{...ok.org,orgId:id}} as never);

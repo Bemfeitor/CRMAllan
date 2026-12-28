@@ -14,7 +14,7 @@ import { traduzir } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { cobranca } from "@/lib/isp/assinante";
 import { contextoIsp, semCache } from "@/lib/isp/contexto";
-import { NadaNoLeitor, perguntarAoLeitor } from "@/lib/isp/leitor";
+import { motivoDaFalha, NadaNoLeitor, perguntarAoLeitor } from "@/lib/isp/leitor";
 import { lerVinculo } from "@/lib/isp/vinculo";
 import { ehCodigoPix } from "@/lib/messaging/codigo-pix";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -53,6 +53,6 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   } catch (causa) {
     return causa instanceof NadaNoLeitor
       ? fail("state_conflict", traduzir("Esta fatura não tem mais segunda via. Atualize a consulta.", c.idioma), 409, { requestId: c.requestId })
-      : fail("isp_unavailable", traduzir("O sistema do provedor não respondeu. Tente de novo em instantes.", c.idioma), 503, { requestId: c.requestId });
+      : fail("isp_unavailable", traduzir("O sistema do provedor não respondeu. Tente de novo em instantes.", c.idioma), 503, { requestId: c.requestId, causa: motivoDaFalha(causa) });
   }
 }

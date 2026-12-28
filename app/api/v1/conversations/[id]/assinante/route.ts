@@ -19,7 +19,7 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import { achados, assinante, type Achado, type Candidato, type EstadoDoAssinante } from "@/lib/isp/assinante";
 import { contextoIsp, semCache, type ContextoIsp } from "@/lib/isp/contexto";
 import { fichaEspelhada, sugestoesEspelhadas } from "@/lib/isp/espelho";
-import { NadaNoLeitor, perguntarAoLeitor } from "@/lib/isp/leitor";
+import { motivoDaFalha, NadaNoLeitor, perguntarAoLeitor } from "@/lib/isp/leitor";
 import { abrirRecibo, apagarVinculo, emitirRecibo, gravarVinculo, lerVinculo } from "@/lib/isp/vinculo";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -29,8 +29,8 @@ export const runtime = "nodejs";
 type Rota = { params: Promise<{ id: string }> };
 const BUSCAS_POR_MINUTO = 20;
 
-const semResposta = (c: ContextoIsp) =>
-  fail("isp_unavailable", traduzir("O sistema do provedor não respondeu. Tente de novo em instantes.", c.idioma), 503, { requestId: c.requestId });
+const semResposta = (c: ContextoIsp, causa: unknown) =>
+  fail("isp_unavailable", traduzir("O sistema do provedor não respondeu. Tente de novo em instantes.", c.idioma), 503, { requestId: c.requestId, causa: motivoDaFalha(causa) });
 
 function candidatos(c: ContextoIsp, lista: Achado[]): Candidato[] {
   return lista.map(({ id, ...resto }) => ({ ...resto, recibo: emitirRecibo(c.acesso, c, id) }));
@@ -51,11 +51,11 @@ export async function GET(req: Request, ctx: Rota): Promise<Response> {
   try {
     const cliente = await lerVinculo(admin, c.orgId, c.contactId);
     if (cliente) {
-      const lido = new URL(req.url).searchParams.get("ao_vivo") === "1"
-        ? await perguntarAoLeitor(c.acesso, "assinante", { "X-Customer": cliente }, assinante, req.signal)
-        : await fichaEspelhada(admin, c.orgId, cliente)
-          ?? await perguntarAoLeitor(c.acesso, "assinante", { "X-Customer": cliente }, assinante, req.signal);
-      estado = { estado: "identificado", assinante: lido };
+      const copia = new URL(req.url).searchParams.get("ao_vivo") === "1" ? null : await fichaEspelhada(admin, c.orgId, cliente);
+      estado = copia
+        ? { estado: "identificado", origem: "espelho", assinante: copia }
+        : { estado: "identificado", origem: "provedor",
+          assinante: await perguntarAoLeitor(c.acesso, "assinante", { "X-Customer": cliente }, assinante, req.signal) };
     } else {
       const { data } = await admin.from("contacts").select("phone_number")
         .eq("organization_id", c.orgId).eq("id", c.contactId).maybeSingle();
@@ -78,7 +78,7 @@ export async function GET(req: Request, ctx: Rota): Promise<Response> {
   } catch (causa) {
     return causa instanceof NadaNoLeitor
       ? fail("isp_subscriber_not_found", traduzir("O cliente confirmado não existe mais no sistema do provedor. Identifique de novo.", c.idioma), 404, { requestId: c.requestId })
-      : semResposta(c);
+      : semResposta(c, causa);
   }
   if (!(await c.aindaVale())) return c.negar();
   return semCache(ok(estado, { requestId: c.requestId }));
@@ -105,8 +105,8 @@ export async function POST(req: Request, ctx: Rota): Promise<Response> {
     if (!(await c.aindaVale())) return c.negar();
     registrar(c, "isp.subscriber_searched", { encontrados: lido.clientes.length });
     return semCache(ok({ candidatos: candidatos(c, lido.clientes) }, { requestId: c.requestId }));
-  } catch {
-    return semResposta(c);
+  } catch (causa) {
+    return semResposta(c, causa);
   }
 }
 

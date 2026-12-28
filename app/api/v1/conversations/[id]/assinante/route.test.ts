@@ -4,11 +4,12 @@ import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
+import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
 import { POST as SEGUNDA_VIA } from "./cobranca/route";
 import { DELETE, GET, POST, PUT } from "./route";
 
-const banco = vi.hoisted(() => ({ vinculo: null as string | null, telefone: "+5521999990001" as string | null, gravado: vi.fn(), apagado: vi.fn() }));
+const banco = vi.hoisted(() => ({ vinculo: null as string | null, telefone: "+5521999990001" as string | null, copia: null as unknown, gravado: vi.fn(), apagado: vi.fn() }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
@@ -21,9 +22,11 @@ vi.mock("@/lib/supabase/admin", () => ({
       const q = {
         select: () => q,
         eq: (k: string, v: string) => { filtros[k] = v; return q; },
+        contains: () => q,
+        limit: async () => ({ error: null, data: banco.copia ? [banco.copia] : [] }),
         maybeSingle: async () => {
           expect(filtros.organization_id).toBe(org);
-          return { error: null, data: tabela === "contacts" ? { phone_number: banco.telefone } : banco.vinculo && { customer_id: banco.vinculo } };
+          return { error: null, data: tabela === "isp_espelho" ? banco.copia : tabela === "contacts" ? { phone_number: banco.telefone } : banco.vinculo && { customer_id: banco.vinculo } };
         },
         upsert: async (linha: unknown) => { banco.gravado(linha); return { error: null }; },
         delete: () => q,
@@ -47,15 +50,15 @@ const leitor = vi.fn();
 let conversa: Record<string, unknown>;
 
 type Rota = (req: Request, ctx: { params: Promise<{ id: string }> }) => Promise<Response>;
-const chamar = (rota: Rota, corpo?: unknown, headers: Record<string, string> = {}) =>
-  rota(new Request("http://localhost/", {
+const chamar = (rota: Rota, corpo?: unknown, headers: Record<string, string> = {}, busca = "") =>
+  rota(new Request("http://localhost/" + busca, {
     method: corpo === undefined ? "GET" : "POST", ...(corpo === undefined ? {} : { body: JSON.stringify(corpo) }),
     headers: { "x-isp-contato": contact, "x-isp-revisao": "1", ...headers },
   }), { params: Promise.resolve({ id }) });
 const ultima = () => { const [url, init] = leitor.mock.calls.at(-1)!; return { url: url as string, h: (init as RequestInit).headers as Record<string, string> }; };
 
 beforeEach(() => {
-  Object.assign(banco, { vinculo: null, telefone: "+5521999990001" });
+  Object.assign(banco, { vinculo: null, telefone: "+5521999990001", copia: null });
   conversa = { contact_id: contact, status: "open", current_demanda_id: null, service_revision: 1, contato_pessoal: false };
   vi.stubEnv("ISP_LEITURA_JSON", JSON.stringify([{ organization_id: org, port: 18000, secret: "x".repeat(48) }]));
   vi.stubGlobal("fetch", leitor);
@@ -118,6 +121,34 @@ it("com vínculo, devolve a ficha do cliente confirmado e recusa campo que não 
   leitor.mockResolvedValueOnce(new Response(null, { status: 404 }));
   const sumiu = await chamar(GET);
   expect([sumiu.status, (await sumiu.json()).error.code]).toEqual([404, "isp_subscriber_not_found"]);
+});
+
+it("diz de onde veio a ficha: a cópia do CRM ou o provedor, que só é chamado quando pedido", async () => {
+  banco.vinculo = "7";
+  banco.copia = {
+    customer_id: "7", nome: "Maria Exemplo", documento_mascarado: "***.982.247-**", contratos: [],
+    financeiro: { titulos_abertos: 0, atualizado: Math.floor(Date.now() / 1000), faturas: [] },
+    rede: { logins_ativos: 0, online: 0, atualizado: 1 }, coletado_em: new Date(Date.now() - 1000).toISOString(),
+  };
+  expect((await (await chamar(GET)).json()).data).toMatchObject({ estado: "identificado", origem: "espelho" });
+  expect(leitor).not.toHaveBeenCalled();
+  expect((await (await chamar(GET, undefined, {}, "?ao_vivo=1")).json()).data).toMatchObject({ estado: "identificado", origem: "provedor" });
+  expect(ultima().url).toContain("/v1/assinante");
+});
+
+it("a falha do provedor deixa o motivo no log, sem dado do cliente", async () => {
+  const log = vi.spyOn(logger, "error").mockImplementation(() => undefined);
+  banco.vinculo = "7";
+  leitor.mockResolvedValueOnce(new Response(null, { status: 503 }));
+  await chamar(GET);
+  leitor.mockResolvedValueOnce(Response.json({ ...ficha, cliente: { nome: 5, documento: "Maria" }, "senha-vazada": 1 }));
+  await chamar(GET);
+  leitor.mockRejectedValueOnce(new DOMException("x", "TimeoutError"));
+  await chamar(GET);
+  expect(log.mock.calls.map((c) => (c[1] as { causa: string }).causa))
+    .toEqual(["leitor: status 503", "leitor: resposta fora do contrato", "leitor: prazo esgotado"]);
+  expect(JSON.stringify(log.mock.calls)).not.toMatch(/Maria|senha-vazada/);
+  log.mockRestore();
 });
 
 it("desfaz só o vínculo deste contato nesta organização", async () => {

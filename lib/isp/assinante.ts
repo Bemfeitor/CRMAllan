@@ -56,7 +56,11 @@ export const assinante = z.object({
 export type Assinante = z.infer<typeof assinante>;
 
 export type EstadoDoAssinante =
-  | { estado: "identificado"; assinante: Assinante }
+  /**
+   * `origem: "espelho"` = cópia periódica no banco do CRM. Ela não traz chamados, ordens, linha digitável
+   * nem diz se há Pix ou boleto: ali, `null` e `false` são "não copiado", e só a consulta ao provedor responde.
+   */
+  | { estado: "identificado"; origem: "espelho" | "provedor"; assinante: Assinante }
   /** `respondeu: false` = o ERP não atendeu à busca pelo telefone; o campo de documento continua valendo. */
   | { estado: "nao_identificado"; sugestoes: Candidato[]; respondeu: boolean };
 

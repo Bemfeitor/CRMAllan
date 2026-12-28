@@ -109,8 +109,10 @@ function Achado({ c, salvando, onSalvar }: { c: Candidato; salvando: boolean; on
   );
 }
 
-function LinhaDaFatura({ f, dinheiro, dia, hoje, ocupada, envios, onPedir }: {
+function LinhaDaFatura({ f, dinheiro, dia, hoje, ocupada, semMeio, envios, onPedir }: {
   f: Fatura; dinheiro: (cents: number) => string; dia: (iso: string | null) => string; hoje: string; ocupada: boolean;
+  /** O que dizer quando a fatura não traz Pix, boleto nem linha digitável. */
+  semMeio: string;
   envios?: EnviosDeCobranca; onPedir: (f: Fatura, forma: "boleto" | "pix") => void;
 }) {
   const t = useT();
@@ -150,7 +152,7 @@ function LinhaDaFatura({ f, dinheiro, dia, hoje, ocupada, envios, onPedir }: {
             <Barcode size={16} aria-hidden />{envios ? t("Enviar linha digitável") : t("Copiar linha digitável")}
           </Button>
         )}
-        {!f.boleto && !f.pix && !linha && <p className="text-xs text-text-muted">{t("Sem boleto nem Pix registrado no ERP.")}</p>}
+        {!f.boleto && !f.pix && !linha && <p className="text-xs text-text-muted">{semMeio}</p>}
       </div>
     </li>
   );
@@ -170,19 +172,38 @@ export function AssinanteDoProvedor({ conversationId, contactId, revisao, envios
 
   // Começa em segundo plano assim que a conversa é aberta.
   const [aberta, setAberta] = useState(true);
-  const [aoVivo, setAoVivo] = useState(false);
   const pedida = aberta || (secao !== "tudo" && secao !== "nenhuma");
   if (pedida && !aberta) setAberta(true);
 
   const chave = ["isp-assinante", conversationId, contactId, revisao];
   const consulta = useQuery({
-    queryKey: [...chave, aoVivo],
+    queryKey: chave,
     enabled: pedida,
     retry: false,
     staleTime: 2 * 60_000,
     gcTime: 0,
     refetchOnWindowFocus: false,
-    queryFn: async ({ signal }) => (await apiClient.get<{ data: EstadoDoAssinante }>(base + (aoVivo ? "?ao_vivo=1" : ""), { ...opcoes, signal })).data,
+    queryFn: async ({ signal }) => (await apiClient.get<{ data: EstadoDoAssinante }>(base, { ...opcoes, signal })).data,
+  });
+
+  // A cópia do CRM abre a ficha na hora, mas não traz Pix, boleto nem chamados. O provedor é consultado
+  // quando isso vai ser usado: há conta vencida (ou não dá para saber), a aba foi aberta ou alguém pediu.
+  const hoje = new Date().toLocaleDateString("en-CA", { timeZone: fuso });
+  const copia = consulta.data?.estado === "identificado" && consulta.data.origem === "espelho" ? consulta.data.assinante : null;
+  const podeDever = !!copia && (!copia.faturas || copia.faturas.total > copia.faturas.itens.length ||
+    copia.faturas.itens.some((f) => vencida(f.vencimento, hoje)));
+  const [atualizacaoPedida, setAtualizacaoPedida] = useState(false);
+  const querAoVivo = consulta.data?.estado === "identificado" &&
+    (atualizacaoPedida || podeDever || (!!copia && ["financeiro", "suporte", "tudo"].includes(secao)));
+  const aoVivo = useQuery({
+    // A leitura vale só para a ficha que a pediu: trocado o cliente, a do anterior não reaparece.
+    queryKey: [...chave, "ao-vivo", consulta.dataUpdatedAt],
+    enabled: querAoVivo,
+    retry: false,
+    staleTime: 2 * 60_000,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    queryFn: async ({ signal }) => (await apiClient.get<{ data: EstadoDoAssinante }>(`${base}?ao_vivo=1`, { ...opcoes, signal })).data,
   });
 
   const [documento, setDocumento] = useState("");
@@ -197,13 +218,13 @@ export function AssinanteDoProvedor({ conversationId, contactId, revisao, envios
       setDocumento("");
       busca.reset();
       toast.success(t("Identificação salva."));
-      await cache.invalidateQueries({ queryKey: chave });
+      await cache.invalidateQueries({ queryKey: chave, exact: true });
     },
     onError: (e) => toast.error(mensagemDe(e, t("Não foi possível salvar. Tente de novo."))),
   });
   const alterar = useMutation({
     mutationFn: () => apiClient.delete(base, undefined, opcoes),
-    onSuccess: () => cache.invalidateQueries({ queryKey: chave }),
+    onSuccess: () => cache.invalidateQueries({ queryKey: chave, exact: true }),
     onError: (e) => toast.error(mensagemDe(e, t("Não foi possível salvar. Tente de novo."))),
   });
   const segundaVia = useMutation({
@@ -247,13 +268,14 @@ export function AssinanteDoProvedor({ conversationId, contactId, revisao, envios
   }
   if (consulta.isPending) return <p role="status" className={CARTAO}>{t("Consultando o sistema do provedor…")}</p>;
 
-  const estado = consulta.data;
+  // O vínculo aponta para um cadastro que saiu do ERP: a cópia ainda o conhece, e só a consulta ao vivo descobre.
+  const sumiu = [consulta.error, aoVivo.error].some((e) => e instanceof ApiError && e.code === "isp_subscriber_not_found");
+  const estado = sumiu ? undefined : aoVivo.data ?? consulta.data;
   if (estado?.estado !== "identificado") {
     const sugestoes = estado?.sugestoes ?? [];
     const achadosPeloDocumento = busca.data;
     const lista = achadosPeloDocumento ?? sugestoes;
     // O vínculo existe, mas o ERP não respondeu: pedir o CPF de novo trocaria um cliente já confirmado.
-    const sumiu = consulta.error instanceof ApiError && consulta.error.code === "isp_subscriber_not_found";
     if (consulta.isError && !sumiu) {
       return (
         <Cartao titulo={t("Cliente")}>
@@ -313,12 +335,16 @@ export function AssinanteDoProvedor({ conversationId, contactId, revisao, envios
   }
 
   const a: Assinante = estado.assinante;
-  const hoje = new Date().toLocaleDateString("en-CA", { timeZone: fuso });
+  const daCopia = estado.origem === "espelho";
+  const buscando = daCopia && aoVivo.isFetching;
   const vencidas = a.faturas?.itens.filter((f) => vencida(f.vencimento, hoje)).length ?? 0;
-  const falhou = <p role="alert" className="text-xs">{t("O provedor não devolveu esta parte. Atualize a consulta antes de informar o cliente.")}</p>;
+  const falhou = buscando
+    ? <p role="status" className="text-xs text-text-muted">{t("Buscando no sistema do provedor…")}</p>
+    : <p role="alert" className="text-xs">{t("O provedor não devolveu esta parte. Atualize a consulta antes de informar o cliente.")}</p>;
+  const semMeio = t(!daCopia ? "Sem boleto nem Pix registrado no ERP." : buscando ? "Buscando Pix e boleto…" : "Atualize para buscar o Pix e o boleto.");
   const atualizar = (
-    <Button size="sm" variant="ghost" disabled={consulta.isFetching} onClick={() => { setAoVivo(true); if (aoVivo) void consulta.refetch(); }}>
-      {consulta.isFetching ? t("Atualizando…") : t("Atualizar")}
+    <Button size="sm" variant="ghost" disabled={aoVivo.isFetching} onClick={() => { if (querAoVivo) void aoVivo.refetch(); else setAtualizacaoPedida(true); }}>
+      {aoVivo.isFetching ? t("Atualizando…") : t("Atualizar")}
     </Button>
   );
 
@@ -340,6 +366,12 @@ export function AssinanteDoProvedor({ conversationId, contactId, revisao, envios
         )}
       </section>
 
+      {aoVivo.isError && (
+        <p role="alert" className="rounded-md border border-warning/40 bg-warning-bg p-2 text-xs text-warning-fg">
+          {t("O sistema do provedor não respondeu agora. Os dados abaixo são de")} {hora(a.consulta)}.
+        </p>
+      )}
+
       {mostra("financeiro") && (
         <Cartao titulo={t("Faturas em aberto")} acao={atualizar}>
           {!a.faturas ? falhou : a.faturas.itens.length === 0 ? (
@@ -350,7 +382,7 @@ export function AssinanteDoProvedor({ conversationId, contactId, revisao, envios
               <ul className="flex flex-col gap-3">
                 {a.faturas.itens.map((f) => (
                   <LinhaDaFatura
-                    key={f.id} f={f} dinheiro={dinheiro} dia={dia} hoje={hoje} ocupada={segundaVia.isPending} envios={envios}
+                    key={f.id} f={f} dinheiro={dinheiro} dia={dia} hoje={hoje} ocupada={segundaVia.isPending} semMeio={semMeio} envios={envios}
                     onPedir={pedirSegundaVia}
                   />
                 ))}

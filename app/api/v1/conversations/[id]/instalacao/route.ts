@@ -1,7 +1,7 @@
 import { fail, ok } from "@/lib/api/wrappers";
 import { contextoIsp, semCache } from "@/lib/isp/contexto";
 import { ficha, validarFicha } from "@/lib/isp/ficha";
-import { NadaNoLeitor, perguntarAoLeitor } from "@/lib/isp/leitor";
+import { motivoDaFalha, NadaNoLeitor, perguntarAoLeitor } from "@/lib/isp/leitor";
 import { lerVinculo } from "@/lib/isp/vinculo";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -26,6 +26,6 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     return semCache(ok(data, { requestId: c.requestId }));
   } catch (causa) {
     if (causa instanceof NadaNoLeitor) return c.negar();
-    return fail("isp_unavailable", "Consulta indisponível. Tente novamente.", 503, { requestId: c.requestId });
+    return fail("isp_unavailable", "Consulta indisponível. Tente novamente.", 503, { requestId: c.requestId, causa: motivoDaFalha(causa) });
   }
 }

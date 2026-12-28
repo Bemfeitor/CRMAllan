@@ -17,7 +17,7 @@ const instante = new Date().toISOString();
 const contrato = { id: "70", local: "Centro", plano: "Fibra 500", status: "ativo", internet: "ativa" };
 const candidato = { recibo: "r1", nome: "Maria Exemplo", documento: "***.982.247-**", contratos: [contrato] };
 const identificado = {
-  estado: "identificado",
+  estado: "identificado", origem: "provedor",
   assinante: {
     cliente: { nome: "Maria Exemplo", documento: "***.982.247-**" }, contratos: [contrato],
     faturas: { total: 2, itens: [
@@ -126,6 +126,72 @@ it("cada aba mostra o seu recorte da mesma consulta", async () => {
   expect(screen.queryByText("Faturas em aberto")).toBeNull();
   trocar("rede");
   await waitFor(() => expect(vi.mocked(apiClient.get).mock.calls.filter(([u]) => u.endsWith("/assinante"))).toHaveLength(1));
+});
+
+const daCopia = (vencimento = "2999-01-10", total = 1) => ({
+  estado: "identificado", origem: "espelho",
+  assinante: { ...identificado.assinante, chamados: null, ordens: null, faturas: { total, itens: [
+    { id: "1", contrato: "70", vencimento, valor_cents: 9990, linha_digitavel: null, boleto: false, pix: false },
+  ] } },
+});
+const responder = (copia: unknown, aoVivo: () => Promise<unknown>) =>
+  vi.mocked(apiClient.get).mockImplementation(async (url: string) =>
+    ({ data: url.endsWith("/instalacao") ? { contratos: [contrato], leitura: null, consulta: instante }
+      : url.endsWith("?ao_vivo=1") ? await aoVivo() : copia }) as never);
+const aoVivo = () => vi.mocked(apiClient.get).mock.calls.filter(([u]) => u.endsWith("?ao_vivo=1")).length;
+
+it("em dia, a cópia basta; abrir o Financeiro busca Pix e boleto no provedor", async () => {
+  let entregar!: (v: unknown) => void;
+  responder(daCopia(), () => new Promise((ok) => { entregar = ok; }));
+  const trocar = montar("cliente", { onPix: vi.fn(), onFatura: vi.fn(), onTexto: vi.fn() });
+  expect(await screen.findByText("Identificado")).toBeTruthy();
+  expect(aoVivo()).toBe(0);
+  trocar("financeiro");
+  expect(await screen.findByText("Buscando Pix e boleto…")).toBeTruthy();
+  expect(screen.queryByText("Sem boleto nem Pix registrado no ERP.")).toBeNull();
+  entregar(identificado);
+  expect(await screen.findByRole("button", { name: "Enviar Pix" })).toBeTruthy();
+  trocar("suporte");
+  expect(screen.getByText("Sem sinal")).toBeTruthy();
+  expect(aoVivo()).toBe(1);
+});
+
+it("com fatura vencida, ou sem saber se há, consulta o provedor ao abrir a conversa", async () => {
+  for (const copia of [daCopia("2020-01-10"), daCopia("2999-01-10", 30)]) {
+    responder(copia, async () => identificado);
+    montar("cliente");
+    await waitFor(() => expect(aoVivo()).toBe(1));
+    cleanup();
+    vi.mocked(apiClient.get).mockClear();
+  }
+});
+
+it("provedor mudo: mantém a cópia, diz de quando é e não afirma que falta Pix", async () => {
+  responder(daCopia("2020-01-10"), async () => { throw new ApiError(503, "isp_unavailable", undefined, "r", "mudo"); });
+  montar("financeiro");
+  expect(await screen.findByText(/O sistema do provedor não respondeu agora/)).toBeTruthy();
+  expect(screen.getByText("1 fatura vencida")).toBeTruthy();
+  expect(screen.getByText("Atualize para buscar o Pix e o boleto.")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Atualizar" }));
+  await waitFor(() => expect(aoVivo()).toBe(2));
+});
+
+it("trocado o cliente, a consulta do anterior não reaparece", async () => {
+  const outro = daCopia();
+  outro.assinante = { ...outro.assinante, cliente: { nome: "João Outro", documento: "***.111.222-**" } };
+  let copia: unknown = daCopia("2020-01-10");
+  vi.mocked(apiClient.get).mockImplementation(async (url: string) =>
+    ({ data: url.endsWith("/instalacao") ? { contratos: [contrato], leitura: null, consulta: instante }
+      : url.endsWith("?ao_vivo=1") ? identificado : copia }) as never);
+  vi.mocked(apiClient.delete).mockImplementation(async () => { copia = semVinculo({ sugestoes: [candidato] }); return {} as never; });
+  vi.mocked(apiClient.put).mockImplementation(async () => { copia = outro; return {} as never; });
+  montar("cliente");
+  await waitFor(() => expect(aoVivo()).toBe(1));
+  fireEvent.click(screen.getByRole("button", { name: "Alterar cliente" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Confirmar cliente e abrir ficha" }));
+  expect(await screen.findByText("João Outro")).toBeTruthy();
+  expect(screen.queryByText("Maria Exemplo")).toBeNull();
+  expect(aoVivo()).toBe(1);
 });
 
 it("a segunda via vai para a mensagem; nada sai sozinho", async () => {
