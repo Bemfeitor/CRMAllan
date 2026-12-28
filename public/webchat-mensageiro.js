@@ -102,6 +102,14 @@
     return data.toLocaleDateString(idioma, { day: "numeric", month: "long", year: "numeric" });
   }
 
+  /**
+   * Há conversa a mostrar ao abrir? Quem veio por link pessoal tem, mesmo sem ter escrito nada ainda:
+   * o link abre uma vez só, então ao voltar é o aparelho que precisa lembrar.
+   */
+  function temConversaAnterior(aceito, convidado, convite) {
+    return aceito || convidado || convite === "aceito" || convite === "ja_e_seu";
+  }
+
   /** O token do link pessoal, que vem no fragmento (`#c=…`) e por isso não chega a log nenhum. */
   function conviteDoFragmento(fragmento) {
     const achado = /^#c=([A-Za-z0-9_-]{43})$/.exec(String(fragmento || ""));
@@ -122,6 +130,7 @@
     tamanhoLegivel,
     rotuloDoDia,
     conviteDoFragmento,
+    temConversaAnterior,
     tipoDoArquivo,
   };
 
@@ -1016,7 +1025,7 @@
       atendimento = base.lerAtendimento(dados.atendimento);
       situar();
 
-      if (aceito || dados.convite === "aceito" || dados.convite === "ja_e_seu") {
+      if (temConversaAnterior(aceito, convidado, dados.convite)) {
         const resp = await requisitar("/api/v1/webchat/historico").catch(() => null);
         const lido = resp && resp.ok ? await resp.json().catch(() => null) : null;
         for (const m of (lido && lido.data) || []) {

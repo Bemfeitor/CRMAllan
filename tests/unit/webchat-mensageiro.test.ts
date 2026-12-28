@@ -81,6 +81,17 @@ describe("regras do script", () => {
     expect(m.conviteDoFragmento(`#c=${"a".repeat(43)}`)).toBe("a".repeat(43));
     expect(m.conviteDoFragmento("#c=curto")).toBeNull();
   });
+
+  it("quem veio pelo link pessoal e saiu sem escrever revê a conversa ao voltar", () => {
+    expect(m.temConversaAnterior(false, true, undefined)).toBe(true);
+    expect(m.temConversaAnterior(true, false, undefined)).toBe(true);
+    expect(m.temConversaAnterior(false, false, "ja_e_seu")).toBe(true);
+    // Visitante novo, ou link vencido: nada a buscar.
+    expect(m.temConversaAnterior(false, false, undefined)).toBe(false);
+    expect(m.temConversaAnterior(false, false, "invalido")).toBe(false);
+    // A regra é a que a abertura usa, com o que o aparelho lembrou.
+    expect(FONTE).toContain("if (temConversaAnterior(aceito, convidado, dados.convite)) {");
+  });
 });
 
 describe("textos", () => {
