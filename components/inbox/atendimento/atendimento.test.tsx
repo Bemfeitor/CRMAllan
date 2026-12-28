@@ -101,22 +101,22 @@ describe("TrilhoDoContato", () => {
     expect(consultar).toHaveBeenCalledTimes(2);
   });
 
-  it("diz que faturas e chamados do ERP não estão conectados, e a identidade não sai da tela", () => {
+  it("sem atendimento aberto, toda aba do provedor diz por que está vazia, e a identidade não sai da tela", () => {
     montar();
-    aba("Financeiro");
-    expect(screen.getByRole("note").textContent).toContain("faturas do ERP não estão conectadas");
-    aba("Suporte");
-    expect(screen.getByRole("note").textContent).toContain("chamados do ERP não estão conectados");
-    aba("Rede");
-    expect(screen.getByText(/só pode ser consultada com o atendimento aberto/)).toBeTruthy();
-    expect(screen.getByText("Cliente fictício")).toBeTruthy();
+    for (const nome of ["Cliente", "Financeiro", "Suporte", "Incidentes", "Rede"]) {
+      aba(nome);
+      expect(screen.getByText(/só pode ser consultada com o atendimento aberto/), nome).toBeTruthy();
+      expect(screen.getByText("Cliente fictício")).toBeTruthy();
+    }
+    aba("Agendar");
+    expect(screen.queryByText(/só pode ser consultada com o atendimento aberto/)).toBeNull();
   });
 
-  it("fora de provedor não há Rede, Incidentes nem aviso de ERP", () => {
+  it("fora de provedor não há Rede, Incidentes nem aviso da ficha", () => {
     montar({ provedor: false });
     expect(screen.queryByRole("button", { name: "Rede" })).toBeNull();
     aba("Financeiro");
-    expect(screen.queryByRole("note")).toBeNull();
+    expect(screen.queryByText(/só pode ser consultada com o atendimento aberto/)).toBeNull();
   });
 
   it("recolhido, escolher uma aba reabre o painel", () => {

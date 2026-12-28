@@ -46,8 +46,7 @@ import { ChecklistDoCard } from "./ChecklistDoCard";
 import { TarefasDaDemanda } from "./TarefasDaDemanda";
 import { NovaTarefaDaConversa } from "./NovaTarefaDaConversa";
 import { FollowupDoContato } from "./FollowupDoContato";
-import { FichaAssinante } from "./FichaAssinante";
-import type { Ficha } from "@/lib/isp/ficha";
+import { AssinanteDoProvedor, type EnviosDeCobranca } from "@/components/inbox/atendimento/AssinanteDoProvedor";
 import { DialogoDosModulos } from "./DialogoDosModulos";
 import { TrilhoDoContato } from "./atendimento/TrilhoDoContato";
 import { PainelDoContatoAbas } from "./painel-do-contato-abas";
@@ -107,6 +106,8 @@ interface Props {
   formato?: FormatoDeAtendimento | null;
   /** O que a aba Financeiro da janela mostra no alto: os envios de cobrança. */
   cobranca?: ReactNode;
+  /** Leva a segunda via do ERP ao compositor. Ausente = esta pessoa ou esta tela não envia. */
+  enviosDeCobranca?: EnviosDeCobranca;
 }
 
 interface LeadRow {
@@ -1273,6 +1274,7 @@ export function CRMSidePanel({
   modulosIniciais,
   formato = null,
   cobranca,
+  enviosDeCobranca,
 }: Props) {
   const { user, activeOrg } = useAuth();
   // As capacidades da organização decidem os blocos de módulo opcional
@@ -1616,20 +1618,12 @@ export function CRMSidePanel({
     instalacao: contactId && !contact?.is_anonymized && capacidades.includes("provedor") &&
       activeOrg?.orgId === conversation.organization_id && conversation.service_revision != null &&
       !["closed","resolved","archived"].includes(conversation.status) ? (
-        <FichaAssinante
+        <AssinanteDoProvedor
           key={[user.id, activeOrg?.orgId, conversation.id, contactId, conversation.service_revision, conversation.current_demanda_id, conversation.status].join(":")}
-          consultar={async (id, signal) => {
-            const result = await apiClient.get<{ data: Ficha }>(
-              `/api/v1/conversations/${conversation.id}/instalacao`, {
-                signal, timeoutMs: 14000,
-                headers: {
-                  "x-isp-contato": contactId,
-                  "x-isp-revisao": String(conversation.service_revision),
-                  ...(id ? { "x-isp-contrato": id } : {}),
-                },
-              });
-            return result.data;
-          }}
+          conversationId={conversation.id}
+          contactId={contactId}
+          revisao={conversation.service_revision}
+          envios={enviosDeCobranca}
         />
       ) : null,
     contato: (

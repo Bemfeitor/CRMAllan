@@ -984,12 +984,11 @@ function InboxNoEscopo({
         onColocarNaMensagem={(texto) => composerRef.current?.colocarNaResposta?.(texto) ?? false}
       />
     ) : null;
+  const levarPix = (codigo: string) => composerRef.current?.colocarNaResposta?.(codigo, true) ?? false;
+  const levarFatura = (arquivos: File[]) => composerRef.current?.anexarNaResposta?.(arquivos) ?? false;
+  const levarTexto = (texto: string) => composerRef.current?.colocarNaResposta?.(texto) ?? false;
   const cobrancaDaJanela = podeEnviarNaJanela ? (
-    <EnviarCobranca
-      key={selectedConversation.id}
-      onPix={(codigo) => composerRef.current?.colocarNaResposta?.(codigo, true) ?? false}
-      onFatura={(arquivos) => composerRef.current?.anexarNaResposta?.(arquivos) ?? false}
-    />
+    <EnviarCobranca key={selectedConversation?.id} onPix={levarPix} onFatura={levarFatura} />
   ) : null;
   const ultimaNaJanela = useRef<string | null>(null);
   useEffect(() => {
@@ -1781,6 +1780,7 @@ function InboxNoEscopo({
           modulosIniciais={modulosDaLateral}
           formato={emJanela ? "janela" : null}
           cobranca={cobrancaDaJanela}
+          enviosDeCobranca={podeEnviarNaJanela ? { onPix: levarPix, onFatura: levarFatura, onTexto: levarTexto } : undefined}
         />}
       </ColunaDaInbox>
 

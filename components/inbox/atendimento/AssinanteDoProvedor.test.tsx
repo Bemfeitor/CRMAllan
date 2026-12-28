@@ -1,0 +1,153 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+import { apiClient } from "@/lib/api/client";
+import { ApiError } from "@/lib/api/types";
+import { AssinanteDoProvedor, type EnviosDeCobranca } from "./AssinanteDoProvedor";
+import { SecaoDaFichaContext } from "./TrilhoDoContato";
+
+vi.mock("@/lib/api/client", () => ({ apiClient: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() } }));
+vi.mock("@/hooks/auth/AuthProvider", () => ({ useAuth: () => ({ activeOrg: { timezone: "America/Sao_Paulo" } }) }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
+vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useTagDeIdioma: () => "pt-BR" }));
+
+const instante = new Date().toISOString();
+const contrato = { id: "70", local: "Centro", plano: "Fibra 500", status: "ativo", internet: "ativa" };
+const candidato = { recibo: "r1", nome: "Maria Exemplo", documento: "***.982.247-**", contratos: [contrato] };
+const identificado = {
+  estado: "identificado",
+  assinante: {
+    cliente: { nome: "Maria Exemplo", documento: "***.982.247-**" }, contratos: [contrato],
+    faturas: { total: 2, itens: [
+      { id: "1", contrato: "70", vencimento: "2020-01-10", valor_cents: 9990, linha_digitavel: "1".repeat(47), boleto: true, pix: true },
+      { id: "2", contrato: null, vencimento: "2999-01-10", valor_cents: 9990, linha_digitavel: null, boleto: false, pix: false },
+    ] },
+    chamados: [{ id: "5", protocolo: "P1", titulo: "Sem sinal", status: "em_andamento", aberto_em: instante }],
+    ordens: null, consulta: instante,
+  },
+};
+const semVinculo = (extra = {}) => ({ estado: "nao_identificado", sugestoes: [], respondeu: true, ...extra });
+let estado: unknown;
+
+beforeEach(() => {
+  estado = semVinculo();
+  vi.mocked(apiClient.get).mockImplementation(async (url: string) =>
+    ({ data: url.endsWith("/instalacao") ? { contratos: [contrato], leitura: null, consulta: instante } : estado }) as never);
+});
+afterEach(() => { cleanup(); vi.clearAllMocks(); });
+
+const montar = (secao: React.ContextType<typeof SecaoDaFichaContext>, envios?: EnviosDeCobranca) => {
+  const cache = new QueryClient();
+  const tela = (s: typeof secao) => (
+    <QueryClientProvider client={cache}>
+      <SecaoDaFichaContext.Provider value={s}>
+        <AssinanteDoProvedor conversationId="c" contactId="k" revisao={1} envios={envios} />
+      </SecaoDaFichaContext.Provider>
+    </QueryClientProvider>
+  );
+  const { rerender } = render(tela(secao));
+  return (s: typeof secao) => rerender(tela(s));
+};
+
+it("sem achar pelo número pede o CPF, confere quem é e salva", async () => {
+  vi.mocked(apiClient.post).mockResolvedValue({ data: { candidatos: [candidato] } });
+  vi.mocked(apiClient.put).mockImplementation(async () => { estado = identificado; return {} as never; });
+  montar("financeiro");
+  expect(await screen.findByText("Cliente não identificado")).toBeTruthy();
+  const campo = screen.getByLabelText("Informe o CPF ou CNPJ") as HTMLInputElement;
+  fireEvent.change(campo, { target: { value: "11111111111" } });
+  fireEvent.click(screen.getByRole("button", { name: "Identificar cliente" }));
+  expect(screen.getByText("CPF ou CNPJ inválido. Confira os números.")).toBeTruthy();
+  expect(apiClient.post).not.toHaveBeenCalled();
+  fireEvent.change(campo, { target: { value: "52998224725" } });
+  expect(campo.value).toBe("529.982.247-25");
+  fireEvent.click(screen.getByRole("button", { name: "Identificar cliente" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Salvar identificação" }));
+  expect(await screen.findByText("Faturas em aberto")).toBeTruthy();
+  expect(vi.mocked(apiClient.put).mock.calls[0]![1]).toEqual({ recibo: "r1" });
+});
+
+it("o número achado é sugestão: não abre fatura sem confirmação", async () => {
+  estado = semVinculo({ sugestoes: [candidato] });
+  montar("financeiro");
+  expect(await screen.findByText("Confirme o cliente")).toBeTruthy();
+  expect(screen.queryByText("Faturas em aberto")).toBeNull();
+  expect(screen.getByLabelText("Informe o CPF ou CNPJ")).toBeTruthy();
+});
+
+it("documento sem cadastro e provedor mudo são avisos diferentes", async () => {
+  vi.mocked(apiClient.post).mockResolvedValueOnce({ data: { candidatos: [] } });
+  estado = semVinculo({ respondeu: false });
+  montar("cliente");
+  expect(await screen.findByText(/O sistema do provedor \(IXC\) não respondeu/)).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Informe o CPF ou CNPJ"), { target: { value: "52998224725" } });
+  fireEvent.click(screen.getByRole("button", { name: "Identificar cliente" }));
+  expect(await screen.findByText(/Nenhum assinante com este documento/)).toBeTruthy();
+});
+
+it("com o cliente salvo, falha do ERP oferece tentar de novo e não pede o CPF outra vez", async () => {
+  vi.mocked(apiClient.get).mockRejectedValue(new ApiError(503, "isp_unavailable", undefined, "r", "Provedor mudo."));
+  montar("financeiro");
+  expect(await screen.findByText("Provedor mudo.")).toBeTruthy();
+  expect(screen.queryByLabelText("Informe o CPF ou CNPJ")).toBeNull();
+  expect(screen.getByRole("button", { name: "Tentar de novo" })).toBeTruthy();
+});
+
+it("cada aba mostra o seu recorte da mesma consulta", async () => {
+  estado = identificado;
+  const trocar = montar("nenhuma");
+  expect(apiClient.get).not.toHaveBeenCalled();
+  trocar("financeiro");
+  expect(await screen.findByText("1 fatura vencida")).toBeTruthy();
+  expect(screen.getByText("Vencida")).toBeTruthy();
+  expect(screen.getByText("Sem boleto nem Pix registrado no ERP.")).toBeTruthy();
+  trocar("suporte");
+  expect(screen.getByText("Sem sinal")).toBeTruthy();
+  expect(screen.getByText(/O provedor não devolveu esta parte/)).toBeTruthy();
+  expect(screen.queryByText("Faturas em aberto")).toBeNull();
+  trocar("rede");
+  await waitFor(() => expect(vi.mocked(apiClient.get).mock.calls.filter(([u]) => u.endsWith("/assinante"))).toHaveLength(1));
+});
+
+it("a segunda via vai para a mensagem; nada sai sozinho", async () => {
+  estado = identificado;
+  const envios = { onPix: vi.fn(() => true), onFatura: vi.fn(() => true), onTexto: vi.fn(() => true) };
+  montar("financeiro", envios);
+  vi.mocked(apiClient.post).mockResolvedValueOnce({ data: { forma: "pix", codigo: "PIX-FICTICIO" } });
+  fireEvent.click(await screen.findByRole("button", { name: "Enviar Pix" }));
+  await waitFor(() => expect(envios.onPix).toHaveBeenCalledWith("PIX-FICTICIO"));
+  vi.mocked(apiClient.post).mockResolvedValueOnce({ data: { forma: "boleto", nome: "fatura-1.pdf", pdf: btoa("%PDF") } });
+  await waitFor(() => expect((screen.getByRole("button", { name: "Enviar boleto" }) as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(screen.getByRole("button", { name: "Enviar boleto" }));
+  await waitFor(() => expect(envios.onFatura).toHaveBeenCalled());
+  const [arquivo] = (envios.onFatura.mock.calls as unknown as [File[]][])[0]![0];
+  expect([arquivo!.name, arquivo!.type, arquivo!.size]).toEqual(["fatura-1.pdf", "application/pdf", 4]);
+  fireEvent.click(screen.getByRole("button", { name: "Enviar linha digitável" }));
+  expect(envios.onTexto).toHaveBeenCalledWith("1".repeat(47));
+});
+
+it("fatura que chega depois de trocar de conversa não cai na mensagem do outro cliente", async () => {
+  estado = identificado;
+  const envios = { onPix: vi.fn(() => true), onFatura: vi.fn(() => true), onTexto: vi.fn(() => true) };
+  let responder!: (v: unknown) => void;
+  vi.mocked(apiClient.post).mockReturnValueOnce(new Promise((ok) => { responder = ok; }) as never);
+  montar("financeiro", envios);
+  fireEvent.click(await screen.findByRole("button", { name: "Enviar Pix" }));
+  await waitFor(() => expect(apiClient.post).toHaveBeenCalled());
+  cleanup();
+  responder({ data: { forma: "pix", codigo: "PIX-FICTICIO" } });
+  await new Promise((r) => setTimeout(r, 20));
+  expect(envios.onPix).not.toHaveBeenCalled();
+});
+
+it("quem só lê não vê botão de envio, e fora da janela a consulta espera o pedido", async () => {
+  estado = identificado;
+  montar("tudo");
+  expect(apiClient.get).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Consultar assinante" }));
+  expect(await screen.findByText("Faturas em aberto")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Enviar boleto" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Copiar linha digitável" })).toBeTruthy();
+});

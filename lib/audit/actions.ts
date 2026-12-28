@@ -1933,6 +1933,12 @@ export const AUDIT_ACTIONS = [
   "channel.webchat_paused",
   // Link pessoal do chat web gerado numa conversa. Metadata leva o id do convite e a validade, nunca o token.
   "channel.webchat_link_created",
+  // Assinante do provedor (ERP): busca por documento, vínculo com o contato e segunda via lida.
+  // Metadata leva a conversa, a quantidade achada e o id da fatura; nunca o documento nem o nome.
+  "isp.subscriber_searched",
+  "isp.subscriber_linked",
+  "isp.subscriber_unlinked",
+  "isp.invoice_copy_read",
   // Destino da venda Google por conta: cadastro/pausa, sem tokens nem dados do contato.
   "google_ads_purchase_destinations.updated",
   // O convite em aberto mandado pelo WhatsApp de um número conectado (#5714).

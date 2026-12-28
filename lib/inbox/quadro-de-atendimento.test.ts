@@ -66,9 +66,9 @@ describe("o trilho", () => {
     }
   });
 
-  it("Incidentes e Rede só para provedor; a ficha aparece em três abas", () => {
+  it("Incidentes e Rede só para provedor; a ficha aparece em cinco abas", () => {
     expect(abasDoTrilho(true).map((a) => a.id)).toEqual(["inicio", "cliente", "financeiro", "suporte", "incidentes", "agendar", "rede"]);
     expect(abasDoTrilho(false).map((a) => a.id)).not.toContain("rede");
-    expect(abasDoTrilho(true).filter((a) => secaoDaFicha(a.id)).map((a) => a.id)).toEqual(["cliente", "incidentes", "rede"]);
+    expect(abasDoTrilho(true).filter((a) => secaoDaFicha(a.id) !== "nenhuma").map((a) => a.id)).toEqual(["cliente", "financeiro", "suporte", "incidentes", "rede"]);
   });
 });

@@ -8,7 +8,7 @@
  * e distribui pelas abas de `lib/inbox/trilho-do-contato.ts`.
  *
  * A ficha do assinante fica montada UMA vez, fora das abas. A consulta ao ERP
- * vale para Cliente, Incidentes e Rede, e trocar de aba não pode refazê-la nem
+ * vale para as abas do provedor, e trocar de aba não pode refazê-la nem
  * perder o contrato que a pessoa já escolheu.
  */
 
@@ -18,7 +18,6 @@ import { useT } from "@/hooks/i18n/useT";
 import type { IdModuloDaLateral, ModuloDaLateral } from "@/lib/inbox/modulos-da-lateral";
 import {
   ABA_DO_BLOCO_NO_TRILHO,
-  AVISO_SEM_ERP,
   abasDoTrilho,
   secaoDaFicha,
   type AbaDoTrilho,
@@ -127,13 +126,10 @@ export function TrilhoDoContato({
           {identidade}
         </div>
         {aviso}
-        {AVISO_SEM_ERP[atual.id] && provedor && (
-          <p role="note" className="rounded-md border border-border bg-surface p-3 text-xs text-text-muted">{t(AVISO_SEM_ERP[atual.id]!)}</p>
-        )}
-        <SecaoDaFichaContext.Provider value={secao ?? "tudo"}>
-          <div hidden={secao === null} className="rounded-lg bg-surface">{ficha}</div>
+        <SecaoDaFichaContext.Provider value={secao}>
+          <div hidden={secao === "nenhuma" || !ficha}>{ficha}</div>
         </SecaoDaFichaContext.Provider>
-        {provedor && secao !== null && !ficha && (
+        {provedor && secao !== "nenhuma" && !ficha && (
           <p className="rounded-md border border-border bg-surface p-3 text-xs text-text-muted">
             {t("A ficha do assinante só pode ser consultada com o atendimento aberto e o contato identificado.")}
           </p>

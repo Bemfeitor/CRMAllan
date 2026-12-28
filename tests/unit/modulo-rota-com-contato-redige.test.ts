@@ -34,6 +34,16 @@ const JUSTIFICADAS: Record<string, string> = {
     "devolve o modelo de CSV com duas linhas de exemplo fixas no código; não lê contato.",
   "GET /api/v1/conversations/[id]/instalacao":
     "recusa todo pedido com `Authorization` (só sessão humana); a resposta é contrato e rede, sem dado de contato.",
+  "GET /api/v1/conversations/[id]/assinante":
+    "recusa todo pedido com `Authorization` (só sessão humana, `lib/isp/contexto.ts`); o nome e o documento mascarado vêm do ERP, não do contato.",
+  "POST /api/v1/conversations/[id]/assinante":
+    "recusa todo pedido com `Authorization` (só sessão humana, `lib/isp/contexto.ts`); a resposta são os achados do ERP, com documento mascarado.",
+  "PUT /api/v1/conversations/[id]/assinante":
+    "recusa todo pedido com `Authorization` (só sessão humana, `lib/isp/contexto.ts`); a resposta é `{ salvo }`.",
+  "DELETE /api/v1/conversations/[id]/assinante":
+    "recusa todo pedido com `Authorization` (só sessão humana, `lib/isp/contexto.ts`); a resposta é `{ salvo }`.",
+  "POST /api/v1/conversations/[id]/assinante/cobranca":
+    "recusa todo pedido com `Authorization` (só sessão humana, `lib/isp/contexto.ts`); a resposta é a segunda via lida do ERP, sem dado de contato.",
   "POST /api/v1/conversations/[id]/webchat-link":
     "a rota só aceita sessão de pessoa (`requireRole`); a resposta é o link e a validade, sem dado de contato.",
   "GET /api/v1/conversations/[id]/participants":

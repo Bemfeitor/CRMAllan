@@ -916,6 +916,8 @@ export interface ExportPayload {
   cadencias_eventos?: { id: string; enrollment_id: string; tipo: string; created_at: string }[];
   /** Módulo `amigo` (#4227): o vínculo do titular com o cadastro de paciente no sistema da clínica. */
   amigo_vinculos?: { connection_id: string; patient_id: number; lead_id: string | null }[];
+  /** O cliente do ERP do provedor de internet ligado a este contato (migration 9812). Só aparece se houver. */
+  isp_vinculos?: { codigo_no_provedor: string; confirmado_em: string }[];
   feegow_cadastros?: { paciente_id: number | null }[];
   feegow_recibos?: {
     dia: string;
@@ -2548,6 +2550,18 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
     }
   }
 
+  // O vínculo com o cadastro no ERP do provedor: a 9812 o apaga na anonimização.
+  let isp_vinculos: NonNullable<ExportPayload["isp_vinculos"]> = [];
+  if (contactId) {
+    const { data, error } = await admin
+      .from("isp_vinculos")
+      .select("customer_id, confirmed_at")
+      .eq("organization_id", organizationId)
+      .eq("contact_id", contactId);
+    if (error) throw error;
+    isp_vinculos = (data ?? []).map((v) => ({ codigo_no_provedor: v.customer_id, confirmado_em: v.confirmed_at }));
+  }
+
   // O clique liga o titular ao anúncio. A 0806 o apaga na anonimização; no
   // acesso ele precisa aparecer, inclusive além da primeira página. A chave
   // id ordena empates sem entregar o identificador interno no arquivo.
@@ -3075,6 +3089,7 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
     // (inclusive suspenso), entrega suas seções, mesmo sem linhas do titular.
     ...(cadenciasInstaladas ? { cadencias_inscricoes, cadencias_eventos } : {}),
     ...(amigoInstalado ? { amigo_vinculos } : {}),
+    ...(isp_vinculos.length > 0 ? { isp_vinculos } : {}),
     ...feegow,
     ...(hotelariaInstalada ? { hotelaria_reservas, hotelaria_amostras } : {}),
     orders,

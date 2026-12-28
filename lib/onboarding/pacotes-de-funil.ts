@@ -113,6 +113,24 @@ export const PACOTES: readonly PacoteDeFunil[] = [
     },
   },
   {
+    id: "provedor",
+    comoSeApresenta: "Provedor de internet ou telecom",
+    proposta: {
+      nome: "Novas instalações",
+      etapas: [
+        { nome: "Novo contato", passo: "new" },
+        { nome: "Já respondi", passo: "contacted" },
+        { nome: "Consultando viabilidade", passo: "qualifying" },
+        { nome: "Plano escolhido", passo: "qualified" },
+        { nome: "Contrato e documentos", passo: "negotiating" },
+        // Quem marca a visita é a pessoa, com a agenda técnica na mão.
+        { nome: "Instalação agendada", passo: null },
+        { nome: "Cliente ativo", passo: "won" },
+        { nome: "Não instalou", passo: "lost" },
+      ],
+    },
+  },
+  {
     id: "generico",
     // Último de propósito: quem não se reconhece em nenhum dos outros já leu
     // todos antes de chegar aqui.

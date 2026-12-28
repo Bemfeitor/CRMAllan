@@ -10524,6 +10524,30 @@ export type Database = {
           },
         ];
       };
+      isp_vinculos: {
+        Row: {
+          confirmed_at: string;
+          confirmed_by: string | null;
+          contact_id: string;
+          customer_id: string;
+          organization_id: string;
+        };
+        Insert: {
+          confirmed_at?: string;
+          confirmed_by?: string | null;
+          contact_id: string;
+          customer_id: string;
+          organization_id: string;
+        };
+        Update: {
+          confirmed_at?: string;
+          confirmed_by?: string | null;
+          contact_id?: string;
+          customer_id?: string;
+          organization_id?: string;
+        };
+        Relationships: [];
+      };
       jev_observacoes: {
         Row: {
           concordou: boolean | null;

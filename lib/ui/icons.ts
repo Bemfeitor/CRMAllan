@@ -14,6 +14,7 @@ export {
   Plugs,
   PlugsConnected,
   QrCode,
+  Barcode,
   Kanban,
   Users,
   UsersThree,

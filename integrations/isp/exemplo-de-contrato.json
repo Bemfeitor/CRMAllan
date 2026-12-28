@@ -1,0 +1,91 @@
+{
+  "identificar": {
+    "clientes": [
+      {
+        "id": "7",
+        "nome": "Maria Exemplo",
+        "documento": "***.982.247-**",
+        "contratos": [
+          {
+            "id": "70",
+            "local": "Rua Teste, 10 - Centro",
+            "plano": "Fibra 500",
+            "status": "ativo",
+            "internet": "bloqueada"
+          }
+        ]
+      }
+    ],
+    "consulta": "2026-01-01T00:00:00Z"
+  },
+  "assinante": {
+    "cliente": {
+      "nome": "Maria Exemplo",
+      "documento": "***.982.247-**"
+    },
+    "contratos": [
+      {
+        "id": "70",
+        "local": "Rua Teste, 10 - Centro",
+        "plano": "Fibra 500",
+        "status": "ativo",
+        "internet": "bloqueada"
+      }
+    ],
+    "faturas": {
+      "total": 2,
+      "itens": [
+        {
+          "id": "1",
+          "contrato": null,
+          "vencimento": "2026-01-10",
+          "valor_cents": 109990,
+          "linha_digitavel": null,
+          "boleto": false,
+          "pix": false
+        },
+        {
+          "id": "2",
+          "contrato": "70",
+          "vencimento": "2026-02-10",
+          "valor_cents": 9990,
+          "linha_digitavel": "11111111111111111111111111111111111111111111111",
+          "boleto": true,
+          "pix": true
+        }
+      ]
+    },
+    "chamados": [
+      {
+        "id": "5",
+        "protocolo": "P1",
+        "titulo": "Sem sinal",
+        "status": "em_andamento",
+        "aberto_em": "2026-01-01T12:00:00Z"
+      }
+    ],
+    "ordens": [
+      {
+        "id": "6",
+        "status": "agendada",
+        "aberta_em": "2026-01-01T12:00:00Z",
+        "agenda": null
+      }
+    ],
+    "consulta": "2026-01-01T00:00:00Z"
+  },
+  "instalacao": {
+    "contratos": [
+      {
+        "id": "70",
+        "local": "Rua Teste, 10 - Centro",
+        "plano": "Fibra 500",
+        "status": "ativo",
+        "internet": "bloqueada"
+      }
+    ],
+    "leitura": null,
+    "coletivo": null,
+    "consulta": "2026-01-01T00:00:00Z"
+  }
+}

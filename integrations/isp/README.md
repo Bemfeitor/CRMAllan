@@ -4,16 +4,18 @@ Este módulo opcional liga a lateral de uma conversa a um leitor IXC. A instala�
 
 ## Dados e limites
 
-- É necessária uma sessão humana com papel de atendente, gerente ou administrador, autorização nominal e acesso à conversa via RLS. O módulo recusa suporte por representação, tokens e contatos anonimizados.
-- A consulta é manual. Antes de abrir os dados, confira a identidade do assinante conforme o procedimento do provedor. Apenas contatos e contratos vinculados explicitamente aparecem. Telefone e nome não autorizam uma busca.
-- A lista traz o status do contrato e do acesso no IXC. Local e plano são rótulos abreviados cadastrados pela equipe. Atualize-os quando mudar o plano ou o endereço. Não inclua documentos, endereço completo ou segredos.
+- É necessária uma sessão humana com papel de atendente, gerente ou administrador, acesso à conversa via RLS e organização configurada no servidor. `users` é opcional e limita a ficha às pessoas da lista. O módulo recusa suporte por representação, tokens e contatos anonimizados.
+- O CRM procura pelo telefone da conversa e pelo CPF ou CNPJ que o atendente digita. O achado é só sugestão: nada aparece nas abas antes de a pessoa conferir o titular e salvar. O CRM guarda o código do cliente no IXC (`isp_vinculos`), nunca o documento. Vínculo cadastrado em `links.json` continua valendo.
+- A lista traz o status do contrato e do acesso no IXC. Local e plano vêm do contrato; para vínculo em `links.json`, dos rótulos cadastrados ali.
+- Financeiro lista títulos em aberto (`fn_areceber`). A segunda via só é lida de título do próprio cliente que já tem boleto ou Pix registrado, então o pedido não gera cobrança nova. Suporte lista os dez últimos chamados e ordens de serviço, sem o texto livre da ordem.
+- Os nomes de campos e o formato de `get_boleto` e `get_pix` foram conferidos em clientes públicos da API, não no IXC do provedor. Confira um caso de cada antes de liberar para a equipe.
 - A seleção de um contrato dispara leitura de sessão e potência RX cadastradas no ERP. A ficha não consulta o roteador diretamente. Confirme a semântica de status, horários e unidades com a versão do ERP antes do uso. O leitor considera A ativo, CA e CM bloqueio da internet, S e N indicativos de sessão. Demais estados ficam indeterminados.
-- Com mais de um login ou ONU, a correlação não é automática. Leitura sem horário confiável ou com mais de 30 minutos não é exibida como atual. A ficha expira após dois minutos. O retorno da rede pode ser parcial.
-- Este piloto não inclui consulta financeira, alterações de equipamentos, gravação de OS, integração direta com ACS ou ferramentas de execução para IA. Não registra o corpo das consultas. Preveja auditoria de acesso sem dados sensíveis e controle de volume antes de ampliar o piloto.
+- Com mais de um login ou ONU, a correlação não é automática. Leitura sem horário confiável ou com mais de 30 minutos não é exibida como atual. A ficha expira após dois minutos, ou dez com o cliente confirmado. O retorno da rede pode ser parcial.
+- Fora do escopo: promessa de pagamento, abertura de chamado ou OS, reinício de equipamento, integração direta com ACS e ferramentas de execução para IA. Busca por documento, vínculo e segunda via entram na auditoria sem documento nem nome, com limite de 20 por minuto por pessoa.
 
 ## Homologação
 
-1. Use uma instalação de testes do CRM com Supabase e duas organizações de prova. No IXC, crie uma credencial exclusiva com permissão de listagem apenas para `cliente_contrato`, `radusuarios` e `radpop_radio_cliente_fibra`. O código usa GET com corpo, filtro de igualdade e cabeçalho ixcsoft listar. Confirme que nenhum intermediário descarta o corpo. A consulta recusa respostas truncadas ou mais de 100 linhas.
+1. Use uma instalação de testes do CRM com Supabase e duas organizações de prova. No IXC, crie uma credencial exclusiva com permissão de listagem apenas para `cliente`, `cliente_contrato`, `radusuarios`, `radpop_radio_cliente_fibra`, `fn_areceber`, `su_ticket` e `su_oss_chamado`, mais as ações `get_boleto` e `get_pix`. O código usa GET com corpo, filtro de igualdade e cabeçalho ixcsoft listar. Confirme que nenhum intermediário descarta o corpo. A consulta recusa respostas truncadas ou mais de 100 linhas.
 2. No host do leitor, execute como usuário sem privilégios e use Python 3.11 ou superior com base de fusos horários. Guarde fora do projeto um arquivo de configuração protegido, legível apenas pelo serviço. Use uma instância do leitor e um segredo independente por organização. Exemplo fictício de arquivo de vínculos.
 
 ```json
@@ -46,18 +48,19 @@ python3 -B reader.py /etc/isp/links.json 18240
 ```
 
 5. Reinicie somente a instância de homologação. Abra uma conversa vinculada e confira **Resumo → Ficha do assinante**. Use a organização dos blocos da lateral para mudar a posição. O rótulo do plano é local. Verifique contrato por contrato antes de autorizar uso. Repita com outro usuário e outra organização sem autorização. Confira que a rota não expõe os dados, inclusive após trocar de conversa.
-6. Para desabilitar, retire o acesso no servidor e recarregue a configuração. Pare o leitor e o túnel se necessário. A ausência de configuração fecha o acesso. Nenhuma migração de banco é necessária.
+6. Para desabilitar, retire o acesso no servidor e recarregue a configuração. Pare o leitor e o túnel se necessário. A ausência de configuração fecha o acesso. A tabela de vínculos (migration 9812) fica no banco e não é lida.
 
 ## CRM em contêiner
 
-`configurar-ixc.sh` pede o endereço e o token no próprio servidor, guarda os dois em `.runtime/isp/leitor.env` (modo 600) e testa a listagem nas três tabelas. A saída traz só contagens. O leitor roda com `docker-compose.yml` desta pasta, sem privilégios, no namespace de rede do app e sem porta publicada.
+`configurar-ixc.sh` pede o endereço e o token no próprio servidor, guarda os dois em `.runtime/isp/leitor.env` (modo 600), liga o CRM (`links.json` e `ISP_LEITURA_JSON`), testa a listagem em cada tabela e sobe o leitor. A saída traz só contagens. O leitor roda com `docker-compose.yml` desta pasta, sem privilégios, no namespace de rede do app e sem porta publicada.
 
 ```sh
-bash integrations/isp/configurar-ixc.sh            # grava e testa
-bash integrations/isp/configurar-ixc.sh --testar   # só testa de novo
+bash integrations/isp/configurar-ixc.sh             # pede o token, testa e sobe o leitor
+bash integrations/isp/configurar-ixc.sh --testar    # só testa de novo
+bash integrations/isp/configurar-ixc.sh --religar   # depois de recriar o contêiner do app
 ```
 
-O `links.json` fica em `.runtime/isp/` e precisa ser legível pelo usuário 10001. Quando o contêiner do app for recriado, recrie também o do leitor.
+O `links.json` fica em `.runtime/isp/` e precisa ser legível pelo usuário 10001. Quando o contêiner do app for recriado, rode `--religar`.
 
 ## Incidente coletivo na ficha
 
@@ -91,9 +94,9 @@ Com Node e pnpm do projeto, a partir da raiz, e com dados fictícios.
 ```sh
 pnpm exec vitest run lib/isp scripts/isp-conferir-operacao.test.ts components/inbox/FichaAssinante.test.tsx lib/inbox/modulos-da-lateral.test.ts lib/organizacao/capacidades.test.ts instalacao/route.test.ts
 cd integrations/isp
-python3 -B -m unittest -v test_reader test_incidentes test_conexao
+python3 -B -m unittest -v test_reader test_incidentes test_conexao test_assinante
 ```
 
 As pendências para produção estão em [homologacao.md](homologacao.md).
 
-Os testes isolam as dependências externas. A validação com sessões Supabase, políticas reais de banco, vínculo mantido pela operadora e equipamento de bancada continua necessária antes da produção. O servidor HTTP local atende uma requisição por vez e é destinado à homologação controlada.
+Os testes isolam as dependências externas. A validação com sessões Supabase, políticas reais de banco, vínculo mantido pela operadora e equipamento de bancada continua necessária antes da produção. O leitor atende até oito consultas ao mesmo tempo.

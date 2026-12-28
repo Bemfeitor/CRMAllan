@@ -9,7 +9,17 @@ import { partesDaOrientacao, recente, resumoParaTransferencia, rotuloColetivo, s
 
 export type ConsultaIsp = (id: string | null, signal: AbortSignal) => Promise<Ficha>;
 
-export function FichaAssinante({ consultar }: { consultar: ConsultaIsp }) {
+const VALIDADE_MANUAL_MS = 2 * 60_000;
+// Com o cliente confirmado, a ficha acompanha o atendimento. A idade de cada leitura segue conferida à parte.
+const VALIDADE_AUTOMATICA_MS = 10 * 60_000;
+
+interface Props {
+  consultar: ConsultaIsp;
+  /** O cliente já foi confirmado: consulta ao montar e abre sozinha o contrato único. */
+  automatico?: boolean;
+}
+
+export function FichaAssinante({ consultar, automatico = false }: Props) {
   const t = useT();
   const idioma = useTagDeIdioma();
   const hora = (iso: string | null) =>
@@ -31,9 +41,9 @@ export function FichaAssinante({ consultar }: { consultar: ConsultaIsp }) {
       setDados(null);
       setEscolha("");
       setFase("expirou");
-    }, 120000);
+    }, automatico ? VALIDADE_AUTOMATICA_MS : VALIDADE_MANUAL_MS);
     return () => { clearInterval(timer); clearTimeout(expira); };
-  }, [fase, dados]);
+  }, [fase, dados, automatico]);
 
   async function ler(id: string) {
     pendente.current?.abort();
@@ -46,6 +56,8 @@ export function FichaAssinante({ consultar }: { consultar: ConsultaIsp }) {
     try {
       const ficha = await consultar(id || null, atual.signal);
       if (atual.signal.aborted) return;
+      const unico = automatico && !id && ficha.contratos.length === 1 ? ficha.contratos[0]!.id : null;
+      if (unico) return void ler(unico);
       setDados(ficha);
       setAgora(Date.now());
       setFase("ok");
@@ -56,6 +68,13 @@ export function FichaAssinante({ consultar }: { consultar: ConsultaIsp }) {
       setFase("erro");
     }
   }
+
+  const aoMontar = useRef(ler);
+  useEffect(() => {
+    if (!automatico) return;
+    const inicio = setTimeout(() => void aoMontar.current(""), 0);
+    return () => clearTimeout(inicio);
+  }, [automatico]);
 
   async function copiar() {
     const texto = dados && resumoParaTransferencia(dados, Date.now(), idioma);
@@ -68,7 +87,7 @@ export function FichaAssinante({ consultar }: { consultar: ConsultaIsp }) {
   const sessaoAtual = rede && recente(rede.atualizacao, agora);
   const rxAtual = rede && recente(rede.sinal_em, agora) && rede.rx !== null;
   const botao = "rounded-md border border-border bg-surface px-3 py-1.5 font-medium hover:underline disabled:opacity-50";
-  return <section aria-label={t("Ficha do assinante")} className="space-y-3 rounded-lg border border-border p-3 text-xs text-text">
+  return <section aria-label={t("Ficha do assinante")} className="space-y-3 rounded-lg border border-border bg-surface p-3 text-xs text-text">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h3 className="font-semibold">{t("Ficha do assinante")}</h3>
       <span className="text-muted-foreground">{t("IXC · Somente leitura")}</span>

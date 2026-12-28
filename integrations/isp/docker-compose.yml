@@ -11,7 +11,7 @@ services:
     security_opt: ["no-new-privileges:true"]
     mem_limit: 128m
     cpus: 0.5
-    pids_limit: 32
+    pids_limit: 64
     restart: unless-stopped
     env_file: ["${ISP_DIR:?informe a pasta privada}/leitor.env"]
     working_dir: /isp

@@ -412,17 +412,17 @@ const DO_SERVIDOR: RecursoOpcional[] = [
     ler: peloServidor("voz_whatsapp"),
   },
   {
-    // Sem `href`: a autorização é nominal e só existe no servidor (`lib/isp/acesso.ts`).
+    // Sem `href`: a autorização só existe no servidor (`lib/isp/acesso.ts`).
     id: "ficha_do_assinante",
     nome: "Ficha do assinante (provedor de internet)",
-    oQueFaz: "Mostra na conversa os contratos e o acesso do assinante lidos do ERP do provedor, só para consulta.",
+    oQueFaz: "Na conversa, acha o assinante pelo CPF ou CNPJ e mostra contratos, faturas, chamados e conexão lidos do ERP do provedor, só para consulta.",
     nivel: "servidor",
     padrao: "desligado",
     quemDecide: "dono_do_servidor",
     href: null,
     capacidade: "provedor",
     comoLigar:
-      "No arquivo de ambiente, ISP_LEITURA_JSON com a empresa e as pessoas autorizadas. O passo a passo está em integrations/isp/README.md.",
+      "No servidor, rode integrations/isp/configurar-ixc.sh e informe o token de leitura do IXC. O passo a passo está em integrations/isp/README.md.",
     ler: peloServidor("ficha_do_assinante"),
   },
   {

@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 const id = z.string().regex(/^[1-9]\d{0,14}$/);
-const contrato = z.object({
+export const contrato = z.object({
   id, local: z.string().max(60), plano: z.string().max(80),
   status: z.enum(["ativo","inativo","outro"]),
   internet: z.enum(["ativa","bloqueada","indefinida"]),
