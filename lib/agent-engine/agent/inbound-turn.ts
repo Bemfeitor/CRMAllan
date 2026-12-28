@@ -292,6 +292,7 @@ import {
   montarBlocoDePassagemDoRoteador,
   textoDaPassagemAoCliente,
 } from './passagem-do-roteador';
+import { consultarDoTurno, papelDoTurno } from '@/lib/isp/agentes';
 import { ferramentaDePassagemEntreAgentes } from './transferir-agente';
 import {
   hasOpenCaseForContact,
@@ -7001,6 +7002,30 @@ async function executarTurnoDoAgente(
         }
       },
     });
+  }
+
+  // Somente o turno publicado de um dos dois agentes configurados recebe uma consulta.
+  if (!preview && routed.routerId && agentConfig && leadId && input.channelSessionId && process.env.ISP_AGENTES_JSON) {
+    const turnoIsp = {
+      org: tenantId, conversa: input.conversationId, contato: leadId, canal: input.channelSessionId,
+      agente: agentConfig.agentId, roteador: routed.routerId,
+    };
+    const papel = papelDoTurno(turnoIsp);
+    if (papel) {
+      const nome = papel === 'resumo' ? 'consultar_resumo_do_acesso' : 'diagnosticar_acesso_atual';
+      let solicitado = false;
+      rawTools[nome] = tool({
+        description: papel === 'resumo'
+          ? 'Consulta resumo recente do assinante confirmado. Para suporte, use transfer_to_agent. Título aberto não significa atraso.'
+          : 'Lê sessão e sinal do contrato confirmado após transferência. Dados incertos exigem atendimento humano. Sem alterações.',
+        inputSchema: z.object({}).strict(),
+        execute: async () => {
+          if (solicitado) return { resultado: 'ja_consultado' };
+          solicitado = true;
+          return consultarDoTurno(pool, turnoIsp, papel);
+        },
+      });
+    }
   }
 
   // #3770 — `transfer_to_agent`: o agente em turno passa a conversa a outro

@@ -1,0 +1,36 @@
+# Atendimento da Prata pelo Dell
+
+O canal de atendimento e o processo dos agentes ficam na VPS. Só o Dell inicia a conexão SSH. As portas no endereço de loopback de cada processo são isoladas. A aplicação e o processo dos agentes têm listas diferentes de consultas permitidas. O segredo interno do CRM autentica a chamada local. O token do IXC fica no Dell.
+
+## Operação
+
+- Não execute configurar-ixc.sh nesta instalação. O domínio crm.prata.allanturing.com usa o serviço prata-isp no lugar do leitor Docker da VPS.
+- Na VPS, confira systemctl is-active prata-isp. O supervisor observa os processos do CRM e dos agentes. A pasta de implantação é /opt/prata-isp. A chave restrita recebe apenas a sessão da ponte.
+- No Dell, a conta atual usa ~/.prata-isp com permissões privadas. O cron verifica o processo a cada minuto e dispara a carga a cada 15 minutos. O bloqueio por arquivo impede rodadas simultâneas. O diário coleta.log registra contagens ou o tipo de falha por fonte. O piloto existente continua com seus próprios critérios e periodicidade.
+- O arquivo de preparação local é prata-diagnostico/ponte/preparar_leitura.py no projeto privado Prata-Telecom. Ele lê a chave exclusiva no diretório SSH local, verifica a identidade do Dell, testa as listagens e inicia a carga. A chave não passa pelo CRM.
+- Autorizar listagem de cliente, cliente_contrato, radusuarios, radpop_radio_cliente_fibra, fn_areceber, su_ticket e su_oss_chamado. Não habilitar edição ou comandos de equipamento. Segunda via e Pix ficam separados até a homologação.
+- O espelho do Dell usa índices HMAC para CPF e telefone. As projeções contêm informações pessoais e financeiras, inclusive nome e endereço. O banco exige proteção de acesso e de disco. A VPS já mantém o telefone da conversa e, após confirmação, guarda o código IXC do contato. Uma ficha exibida em navegador externo necessariamente atravessa a rede. A ponte transporta só a consulta individual. Não garante que mensagens livres do próprio cliente fiquem restritas à rede do provedor.
+- Confira contagens por fonte, telefone único e compartilhado, mudança de titular, mais de um contrato, fatura já paga, falha do IXC e leitura antiga. O campo liberado em site.json abre a ficha humana após a conferência. Recarregar apenas o conector para aplicar a alteração. Os campos agentes e segunda_via têm liberação independente. Pausa imediata pela VPS com systemctl stop prata-isp. Para pausar somente a coleta, desabilitar a linha coleta marcada prata-isp-v1 na conta do Dell. Não mudar o cron do piloto.
+- Se houver indisponibilidade, não programe retorno automático ao IXC pela VPS. Indique que a consulta não está disponível e encaminhe para a equipe.
+- Na tela, o telefone apresenta candidatos com CPF mascarado. CPF ou telefone isolado não autoriza divulgação ao solicitante. O atendente valida o titular e confirma o vínculo. A primeira implantação mantém essa confirmação. Para assistência autônoma será necessário adicionar verificação por canal previamente cadastrado.
+- Verifique que o CPF digitado na ficha não caia em histórico de mensagens ou telemetria. O cliente pode enviar documentos no texto de uma conversa. Trate esse fluxo à parte antes de habilitar qualquer classificação externa.
+
+## Dois agentes
+
+O ramo feat/prata-dell-leitura contém as ferramentas do processo de IA. Para usá-las, distribuir a versão revisada do processo, cadastrar versões dos dois agentes e o roteador no mesmo canal. Configurar ISP_AGENTES_JSON no processo dos agentes com organization_id, atendimento e suporte preenchidos com os UUIDs da organização e dos dois agentes publicados. Deixar em branco durante a montagem. A versão atual da VPS não contém essa alteração do motor.
+
+**Atendimento** é o destino padrão. Exemplos de intenção incluem "quero minha fatura", "quais os contratos?" e "qual o vencimento?". Use consultar_resumo_do_acesso somente com identidade conferida. Nunca leia um título aberto como atraso ou informe baixa sem confirmação online. Não peça senhas. Para problemas técnicos, registre o sintoma e transfira a conversa pelo recurso nativo transfer_to_agent ao suporte. O agente de suporte assume no próximo turno. Em caso de falha, faça a transferência humana.
+
+**Suporte** recebe a conversa transferida e usa diagnosticar_acesso_atual. O CRM determina o contato e o Dell exige contrato ativo único. Não aceite do modelo IP, vínculo, dados de login, URL ou comando. A nova leitura do IXC pode conter uma amostra antiga. Se o horário não for confiável, evite inferir queda, peça confirmação do sintoma e encaminhe para o técnico. Reinicialização, alteração de canal e demais escritas ficam fora da lista permitida.
+
+**Roteador** deve manter o agente de destino na conversa com sticky. O suporte exige transferência explícita, portanto a classificação inicial deve manter o primeiro atendimento. Classifique pedidos de suporte como triagem. Faça a passagem explícita antes do diagnóstico. Use o responsável humano para exceções. Com dois agentes sem router ativo ou versão publicada não ocorre passagem.
+
+**Jev** é opcional. O cliente existente aceita a TypeSafe ou OpenRouter. A integração padrão pode enviar a mensagem higienizada e contexto comercial para fora da rede. Mantenha desligado com a exigência atual de privacidade. Para futura homologação use casos sintéticos em modo observação, avalie erros por classe e ambiguidade e revise o conjunto de dados enviados antes da ativação. O classificador não confere titularidade nem autoriza operações. A inferência generativa do próprio CRM também pode usar provedores externos.
+
+## Aceite da operação
+
+1. O atendimento testa uma conversa interna com telefone conhecido e examina o documento mascarado. Nada deve ser enviado automaticamente ao titular.
+2. A equipe confirma o titular e seleciona o contrato. Compare a ficha com o IXC na mesma hora. Uma lista ausente é diferente de uma lista vazia.
+3. Repita com telefone compartilhado e contrato múltiplo. Confirme que a IA recusa a escolha automática.
+4. O processo técnico deve rejeitar o acesso antes da transferência, após intervenção humana ou com a revisão alterada.
+5. Em caso de falha de comunicação, verifique se a ficha preserva a privacidade e informa indisponibilidade.

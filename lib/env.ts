@@ -141,6 +141,7 @@ const schema = z.object({
 
   // Ficha do assinante (integrations/isp). Vazio = recurso fechado. Contém segredo do
   // leitor local. Lido por `acessoIsp()` direto do process.env, que valida o JSON.
+  ISP_AGENTES_JSON: z.string().optional().default(""),
   ISP_LEITURA_JSON: z.string().optional().default(""),
 
   // Eco de IP do "Testar proxy" (#4916). Vazio = api.ipify.org (só IP). Lido
