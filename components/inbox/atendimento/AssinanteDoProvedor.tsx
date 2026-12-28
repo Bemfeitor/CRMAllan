@@ -151,20 +151,21 @@ export function AssinanteDoProvedor({ conversationId, contactId, revisao, envios
   const cabecalhos = { "x-isp-contato": contactId, "x-isp-revisao": String(revisao) };
   const opcoes = { headers: cabecalhos, timeoutMs: PRAZO_MS };
 
-  // Na lateral inteira ("tudo") o ERP só é consultado a pedido; na janela, ao abrir uma aba do provedor.
-  const [aberta, setAberta] = useState(false);
+  // Começa em segundo plano assim que a conversa é aberta.
+  const [aberta, setAberta] = useState(true);
+  const [aoVivo, setAoVivo] = useState(false);
   const pedida = aberta || (secao !== "tudo" && secao !== "nenhuma");
   if (pedida && !aberta) setAberta(true);
 
   const chave = ["isp-assinante", conversationId, contactId, revisao];
   const consulta = useQuery({
-    queryKey: chave,
+    queryKey: [...chave, aoVivo],
     enabled: pedida,
     retry: false,
     staleTime: 2 * 60_000,
     gcTime: 0,
     refetchOnWindowFocus: false,
-    queryFn: async ({ signal }) => (await apiClient.get<{ data: EstadoDoAssinante }>(base, { ...opcoes, signal })).data,
+    queryFn: async ({ signal }) => (await apiClient.get<{ data: EstadoDoAssinante }>(base + (aoVivo ? "?ao_vivo=1" : ""), { ...opcoes, signal })).data,
   });
 
   const [documento, setDocumento] = useState("");
@@ -292,7 +293,7 @@ export function AssinanteDoProvedor({ conversationId, contactId, revisao, envios
   const vencidas = a.faturas?.itens.filter((f) => vencida(f.vencimento, hoje)).length ?? 0;
   const falhou = <p role="alert" className="text-xs">{t("O provedor não devolveu esta parte. Atualize a consulta antes de informar o cliente.")}</p>;
   const atualizar = (
-    <Button size="sm" variant="ghost" disabled={consulta.isFetching} onClick={() => void consulta.refetch()}>
+    <Button size="sm" variant="ghost" disabled={consulta.isFetching} onClick={() => { setAoVivo(true); if (aoVivo) void consulta.refetch(); }}>
       {consulta.isFetching ? t("Atualizando…") : t("Atualizar")}
     </Button>
   );

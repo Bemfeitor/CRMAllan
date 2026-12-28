@@ -98,7 +98,7 @@ it("com o cliente salvo, falha do ERP oferece tentar de novo e não pede o CPF o
 it("cada aba mostra o seu recorte da mesma consulta", async () => {
   estado = identificado;
   const trocar = montar("nenhuma");
-  expect(apiClient.get).not.toHaveBeenCalled();
+  expect(apiClient.get).toHaveBeenCalledTimes(1);
   trocar("financeiro");
   expect(await screen.findByText("1 fatura vencida")).toBeTruthy();
   expect(screen.getByText("Vencida")).toBeTruthy();
@@ -142,11 +142,10 @@ it("fatura que chega depois de trocar de conversa não cai na mensagem do outro 
   expect(envios.onPix).not.toHaveBeenCalled();
 });
 
-it("quem só lê não vê botão de envio, e fora da janela a consulta espera o pedido", async () => {
+it("quem só lê vê a ficha carregada ao abrir a conversa, sem botão de envio", async () => {
   estado = identificado;
   montar("tudo");
-  expect(apiClient.get).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "Consultar assinante" }));
+  expect(apiClient.get).toHaveBeenCalledTimes(1);
   expect(await screen.findByText("Faturas em aberto")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Enviar boleto" })).toBeNull();
   expect(screen.getByRole("button", { name: "Copiar linha digitável" })).toBeTruthy();

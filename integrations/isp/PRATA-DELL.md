@@ -1,5 +1,13 @@
 # Atendimento da Prata pelo Dell
 
+## Espelho seletivo
+
+O Dell lê o IXC em ciclos de 15 minutos e guarda o cadastro completo na sua base privada. A VPS recebe somente nome, documento mascarado, telefones normalizados, contratos, títulos abertos resumidos e indicadores da sessão. Nenhuma senha, token, IP de gerência ou comando de equipamento entra em `isp_espelho`. A sincronização usa lotes de até 100 assinantes pela ponte já autenticada. Uma falha durante a varredura preserva os registros anteriores com horário visível.
+
+O atendimento abre a ficha automaticamente ao selecionar a conversa. A busca por telefone mostra candidatos. A confirmação do titular continua necessária para revelar a ficha financeira de um assinante. O botão Atualizar faz uma consulta nova ao Dell. Os horários do espelho e da sessão precisam ser tratados separadamente.
+
+Na VPS, `prata-espelho.timer` executa `/opt/prata-isp/sincronizar_vps.py` a cada 15 minutos. A tabela possui acesso exclusivo ao serviço do backend. Para conferir a carga, compare a contagem da tabela com o relatório da sincronização e teste contatos com número exclusivo e compartilhado. A instalação deve validar a migração 9813 antes de iniciar o temporizador.
+
 O canal de atendimento e o processo dos agentes ficam na VPS. Só o Dell inicia a conexão SSH. As portas no endereço de loopback de cada processo são isoladas. A aplicação e o processo dos agentes têm listas diferentes de consultas permitidas. O segredo interno do CRM autentica a chamada local. O token do IXC fica no Dell.
 
 ## Operação

@@ -18,6 +18,7 @@ import { traduzir } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { achados, assinante, type Achado, type Candidato, type EstadoDoAssinante } from "@/lib/isp/assinante";
 import { contextoIsp, semCache, type ContextoIsp } from "@/lib/isp/contexto";
+import { fichaEspelhada, sugestoesEspelhadas } from "@/lib/isp/espelho";
 import { NadaNoLeitor, perguntarAoLeitor } from "@/lib/isp/leitor";
 import { abrirRecibo, apagarVinculo, emitirRecibo, gravarVinculo, lerVinculo } from "@/lib/isp/vinculo";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -50,7 +51,10 @@ export async function GET(req: Request, ctx: Rota): Promise<Response> {
   try {
     const cliente = await lerVinculo(admin, c.orgId, c.contactId);
     if (cliente) {
-      const lido = await perguntarAoLeitor(c.acesso, "assinante", { "X-Customer": cliente }, assinante, req.signal);
+      const lido = new URL(req.url).searchParams.get("ao_vivo") === "1"
+        ? await perguntarAoLeitor(c.acesso, "assinante", { "X-Customer": cliente }, assinante, req.signal)
+        : await fichaEspelhada(admin, c.orgId, cliente)
+          ?? await perguntarAoLeitor(c.acesso, "assinante", { "X-Customer": cliente }, assinante, req.signal);
       estado = { estado: "identificado", assinante: lido };
     } else {
       const { data } = await admin.from("contacts").select("phone_number")
@@ -60,8 +64,12 @@ export async function GET(req: Request, ctx: Rota): Promise<Response> {
       // Só número do Brasil: o ERP guarda DDD e número, sem país.
       if (/^55\d{10,11}$/.test(telefone)) {
         try {
-          const lido = await perguntarAoLeitor(c.acesso, "identificar", { "X-Phone": telefone }, achados, req.signal);
-          estado.sugestoes = candidatos(c, lido.clientes);
+          const espelho = await sugestoesEspelhadas(admin, c.orgId, telefone);
+          if (espelho) estado.sugestoes = candidatos(c, espelho);
+          else {
+            const lido = await perguntarAoLeitor(c.acesso, "identificar", { "X-Phone": telefone }, achados, req.signal);
+            estado.sugestoes = candidatos(c, lido.clientes);
+          }
         } catch (causa) {
           if (!(causa instanceof NadaNoLeitor)) estado.respondeu = false;
         }
