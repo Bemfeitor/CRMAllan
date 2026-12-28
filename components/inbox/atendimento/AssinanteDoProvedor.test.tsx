@@ -64,9 +64,26 @@ it("sem achar pelo número pede o CPF, confere quem é e salva", async () => {
   fireEvent.change(campo, { target: { value: "52998224725" } });
   expect(campo.value).toBe("529.982.247-25");
   fireEvent.click(screen.getByRole("button", { name: "Identificar cliente" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Salvar identificação" }));
+  expect(await screen.findByRole("heading", { name: "Confirme o cliente" })).toBeTruthy();
+  expect(screen.queryByLabelText("Informe o CPF ou CNPJ")).toBeNull();
+  expect(screen.getByRole("button", { name: "Buscar outro documento" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Confirmar cliente e abrir ficha" }));
   expect(await screen.findByText("Faturas em aberto")).toBeTruthy();
   expect(vi.mocked(apiClient.put).mock.calls[0]![1]).toEqual({ recibo: "r1" });
+});
+
+it("mostra contratos distintos, prioriza os ativos e recolhe o histórico", async () => {
+  const contratos = [
+    contrato, { ...contrato, id: "71" },
+    ...Array.from({ length: 6 }, (_, i) => ({ ...contrato, id: String(72 + i), status: "inativo" })),
+  ];
+  estado = semVinculo({ sugestoes: [{ ...candidato, contratos }] });
+  montar("financeiro");
+  expect(await screen.findByText("Contratos ativos (2)")).toBeTruthy();
+  expect(screen.getByText("Outros contratos (6)")).toBeTruthy();
+  expect(screen.getByText("#70 · Fibra 500")).toBeTruthy();
+  expect(screen.getByText("#71 · Fibra 500")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Confirmar cliente e abrir ficha" })).toBeTruthy();
 });
 
 it("o número achado é sugestão: não abre fatura sem confirmação", async () => {

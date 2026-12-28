@@ -74,20 +74,37 @@ function Cartao({ titulo, acao, children }: { titulo: string; acao?: ReactNode; 
 
 function Achado({ c, salvando, onSalvar }: { c: Candidato; salvando: boolean; onSalvar: () => void }) {
   const t = useT();
+  const ativos = c.contratos.filter((k) => k.status === "ativo");
+  const outros = c.contratos.filter((k) => k.status !== "ativo");
   return (
     <li className="flex flex-col gap-2 rounded-md border border-border bg-background p-3">
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 break-words text-xs">
         <dt className="text-text-muted">{t("Titular")}</dt><dd className="font-semibold">{c.nome || t("Sem nome no cadastro")}</dd>
         <dt className="text-text-muted">{t("Documento")}</dt><dd>{c.documento || t("Não informado")}</dd>
-        {c.contratos.map((k) => (
-          <div key={k.id} className="contents">
-            <dt className="text-text-muted">{t("Plano")}</dt>
-            <dd>{k.plano || `#${k.id}`}<span className="block text-text-muted">{t(CONTRATO[k.status])} · {t(INTERNET[k.internet])}</span></dd>
-          </div>
-        ))}
-        {c.contratos.length === 0 && <><dt className="text-text-muted">{t("Plano")}</dt><dd>{t("Nenhum contrato no cadastro.")}</dd></>}
       </dl>
-      <Button size="sm" className="self-end" disabled={salvando} onClick={onSalvar}>{t("Salvar identificação")}</Button>
+      <div className="text-xs">
+        <p className="font-medium">{t("Contratos ativos")} ({ativos.length})</p>
+        {ativos.length > 0 ? (
+          <ul className="mt-1 flex flex-col gap-2">
+            {ativos.map((k) => <li key={k.id} className="border-l-2 border-accent pl-2">
+              <span className="block font-medium">#{k.id} · {k.plano || t("Plano não informado")}</span>
+              <span className="text-text-muted">{t(INTERNET[k.internet])}</span>
+            </li>)}
+          </ul>
+        ) : <p className="text-text-muted">{t("Nenhum contrato ativo neste cadastro.")}</p>}
+      </div>
+      {outros.length > 0 && <details className="text-xs">
+        <summary className="cursor-pointer font-medium">{t("Outros contratos")} ({outros.length})</summary>
+        <ul className="mt-2 flex flex-col gap-2">
+          {outros.map((k) => <li key={k.id} className="border-l-2 border-border pl-2">
+            <span className="block">#{k.id} · {k.plano || t("Plano não informado")}</span>
+            <span className="text-text-muted">{t(CONTRATO[k.status])}</span>
+          </li>)}
+        </ul>
+      </details>}
+      <Button size="sm" className="self-end" disabled={salvando} onClick={onSalvar}>
+        {salvando ? t("Confirmando…") : t("Confirmar cliente e abrir ficha")}
+      </Button>
     </li>
   );
 }
@@ -246,9 +263,12 @@ export function AssinanteDoProvedor({ conversationId, contactId, revisao, envios
       );
     }
     return (
-      <Cartao titulo={sugestoes.length > 0 ? t("Confirme o cliente") : t("Cliente não identificado")}>
+      <Cartao titulo={lista.length > 0 ? t("Confirme o cliente") : t("Cliente não identificado")}>
         {!achadosPeloDocumento && sugestoes.length > 0 && (
           <p className="text-xs text-text-muted">{t("Este número está no cadastro do provedor. Confira com o cliente antes de salvar.")}</p>
+        )}
+        {achadosPeloDocumento && achadosPeloDocumento.length > 0 && (
+          <p className="text-xs text-text-muted">{t("Documento localizado. Confirme o titular para abrir a ficha financeira e de suporte.")}</p>
         )}
         {sugestoes.length === 0 && !achadosPeloDocumento && (
           <p className="text-xs text-text-muted">
@@ -268,7 +288,11 @@ export function AssinanteDoProvedor({ conversationId, contactId, revisao, envios
         {achadosPeloDocumento?.length === 0 && (
           <p role="alert" className="text-xs text-destructive">{t("Nenhum assinante com este documento. Confira os números com o cliente.")}</p>
         )}
-        <form onSubmit={identificar} autoComplete="off" className="flex flex-col gap-2">
+        {achadosPeloDocumento && achadosPeloDocumento.length > 0 ? (
+          <Button size="sm" variant="outline" className="self-start" onClick={() => { busca.reset(); setDocumento(""); }}>
+            {t("Buscar outro documento")}
+          </Button>
+        ) : <form onSubmit={identificar} autoComplete="off" className="flex flex-col gap-2">
           <label htmlFor={campo} className="text-xs font-medium">{t("Informe o CPF ou CNPJ")}</label>
           <Input
             id={campo} value={documento} maxLength={18} placeholder="000.000.000-00" autoComplete="off" spellCheck={false}
@@ -283,7 +307,7 @@ export function AssinanteDoProvedor({ conversationId, contactId, revisao, envios
             <MagnifyingGlass size={16} aria-hidden />
             {busca.isPending ? t("Procurando…") : t("Identificar cliente")}
           </Button>
-        </form>
+        </form>}
       </Cartao>
     );
   }
