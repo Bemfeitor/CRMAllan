@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
+import { copyToClipboard } from "@/lib/clipboard";
 import { Copy, Globe } from "@/lib/ui/icons";
 
 interface Props {
@@ -40,12 +41,8 @@ export function LinkDoChatWeb({ conversaId, onColocarNaMensagem }: Props) {
 
   async function copiar() {
     if (!url) return;
-    try {
-      await navigator.clipboard.writeText(url);
-      toast.success(t("Link copiado"));
-    } catch {
-      toast.error(t("Não foi possível copiar. Selecione o link e copie."));
-    }
+    if (await copyToClipboard(url)) toast.success(t("Link copiado"));
+    else toast.error(t("Não foi possível copiar. Selecione o link e copie."));
   }
 
   function colocar() {

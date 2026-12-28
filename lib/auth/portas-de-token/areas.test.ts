@@ -33,6 +33,7 @@ describe("areaDaPorta: casos concretos", () => {
     ["leads/[id]/conversion/retry", "POST", null, null],
     ["conversations/[id]/notes", "POST", "conversas", "escrita"],
     ["conversations/[id]/claim", "POST", null, null],
+    ["conversations/[id]/webchat-link", "POST", null, null],
     ["messages/[id]/hide", "POST", "conversas", "escrita"],
     ["messages", "POST", null, null],
     ["messages/[id]", "POST", null, null],

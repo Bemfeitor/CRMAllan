@@ -78,6 +78,7 @@ const SEM_AREA: readonly EntradaSemArea[] = [
   e("webhooks"),
   e("mcp"),
   e("auth"),
+  e("conversations/[id]/webchat-link"), // link pessoal do chat web: quem o abre lê o histórico do cliente
 
   // --- 2. Envio ao cliente e disparo (D6: quem envia é a pessoa).
   e("messages", "todos", true), // envia mensagem
