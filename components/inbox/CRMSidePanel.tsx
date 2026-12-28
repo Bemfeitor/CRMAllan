@@ -1256,7 +1256,10 @@ function DadosDoAtendimento({ conversation }: { conversation: ConversationWithCo
           <dt className="text-muted-foreground">{t("Canal")}</dt>
           <dd className="truncate">{rotuloDoCanalDaConversa(canal, t) ?? t("Sem registro")}</dd>
           <dt className="text-muted-foreground">{t("Atendente")}</dt>
-          <dd className="truncate">{conversation.assigned_to_user_name ?? t("Sem responsável")}</dd>
+          <dd className="truncate">
+            {conversation.assigned_to_user_name ??
+              (conversation.assigned_to_user_id ? t("Atendente") : t("Sem responsável"))}
+          </dd>
         </dl>
       </Card>
     </section>

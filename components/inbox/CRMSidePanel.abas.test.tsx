@@ -23,7 +23,8 @@
  * issue. Um bloco que suma no caminho reprova pelo NOME dele.
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import type { ComponentProps } from "react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -151,11 +152,11 @@ beforeEach(() => {
   h.post.mockResolvedValue({ data: { updated_count: 1 } });
 });
 
-function montar() {
+function montar(props: Partial<ComponentProps<typeof CRMSidePanel>> = {}) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <CRMSidePanel conversation={conversa} />
+      <CRMSidePanel conversation={conversa} {...props} />
     </QueryClientProvider>,
   );
 }
@@ -383,5 +384,23 @@ describe("#5212 item 3 — as etiquetas do contato e as da conversa num bloco s�
     expect(within(bloco).getByRole("button", { name: "Tags do contato" })).toBeInTheDocument();
     // O editor da conversa é o de sempre, com o campo que o e2e preenche.
     expect(within(bloco).getByLabelText("Adicionar tag à conversa")).toBeInTheDocument();
+  });
+});
+
+describe("cartão do atendimento na janela: quem está atendendo", () => {
+  const atendente = async (campos: Partial<ConversationWithContact>) => {
+    montar({ formato: "janela", conversation: { ...conversa, ...campos } });
+    return within(await screen.findByTestId("dados-do-atendimento")).getByText("Atendente", { selector: "dt" })
+      .nextElementSibling?.textContent;
+  };
+
+  it("com dono sem nome (conta sem nome, ou assumida agora) não diz que está sem responsável", async () => {
+    expect(await atendente({ assigned_to_user_id: MARIA, assigned_to_user_name: null })).toBe("Atendente");
+  });
+
+  it("com nome, mostra o nome; sem dono, diz sem responsável", async () => {
+    expect(await atendente({ assigned_to_user_id: MARIA, assigned_to_user_name: "Maria Vendas" })).toBe("Maria Vendas");
+    cleanup();
+    expect(await atendente({ assigned_to_user_id: null, assigned_to_user_name: null })).toBe("Sem responsável");
   });
 });

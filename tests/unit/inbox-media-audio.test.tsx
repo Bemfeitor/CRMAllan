@@ -72,6 +72,33 @@ describe("AudioPlayer", () => {
     await waitFor(() => expect(input).toHaveAttribute("max", "42"));
   });
 
+  it("gravação do navegador sem duração no cabeçalho: vai ao fim para medir e volta ao começo", async () => {
+    const { container } = render(<AudioPlayer messageId="m3" isOutbound={false} />);
+    const audio = container.querySelector("audio") as HTMLAudioElement;
+    let duracao = Infinity;
+    let posicao = 0;
+    const idas: number[] = [];
+    Object.defineProperty(audio, "duration", { configurable: true, get: () => duracao });
+    Object.defineProperty(audio, "currentTime", {
+      configurable: true,
+      get: () => posicao,
+      set: (v: number) => {
+        idas.push(v);
+        posicao = Math.min(v, 15);
+      },
+    });
+    act(() => void audio.dispatchEvent(new Event("loadedmetadata")));
+    expect(idas).toEqual([1e101]);
+    // Enquanto mede, a barra não anda: o cliente não vê o áudio "no fim".
+    act(() => void audio.dispatchEvent(new Event("timeupdate")));
+    expect(screen.getByRole("slider")).toHaveValue("0");
+
+    duracao = 15;
+    act(() => void audio.dispatchEvent(new Event("durationchange")));
+    expect(idas).toEqual([1e101, 0]);
+    await waitFor(() => expect(screen.getByRole("slider")).toHaveAttribute("max", "15"));
+  });
+
   it("erro ao carregar exibe MediaUnavailable", async () => {
     const { container } = render(<AudioPlayer messageId="m3" isOutbound={false} />);
     const audio = container.querySelector("audio") as HTMLAudioElement;

@@ -97,8 +97,24 @@ export function AudioPlayer({ messageId, isOutbound, src, mime }: Props) {
   useEffect(() => {
     const el = audioRef.current;
     if (!el) return;
-    const onTime = () => setCurrent(el.currentTime);
-    const onMeta = () => setDuration(el.duration);
+    // Áudio gravado no navegador do cliente (chat web) chega sem a duração no cabeçalho, e o
+    // navegador responde `Infinity` até tocar inteiro. Ir ao fim o obriga a medir; depois volta.
+    let medindo = false;
+    const onTime = () => {
+      if (!medindo) setCurrent(el.currentTime);
+    };
+    const onMeta = () => {
+      if (el.duration === Infinity && !medindo && el.paused) {
+        medindo = true;
+        el.currentTime = 1e101;
+        return;
+      }
+      if (medindo && Number.isFinite(el.duration)) {
+        medindo = false;
+        el.currentTime = 0;
+      }
+      setDuration(el.duration);
+    };
     const onEnded = () => setPlaying(false);
     // O `canPlayType` pode mentir ("maybe"): o erro de decodificação liga a
     // conversão UMA vez. Indisponível só quando a cópia convertida também
@@ -124,7 +140,6 @@ export function AudioPlayer({ messageId, isOutbound, src, mime }: Props) {
 
   if (failed) return <MediaUnavailable kind="Áudio" className="h-12 w-60" />;
 
-  // ponytail: OGG streams report Infinity at loadedmetadata; self-heal when refined
   const safeDuration = Number.isFinite(duration) && duration > 0 ? duration : 0;
 
   // O rótulo só vira "Pausar" quando o play() RESOLVE. Se o Safari recusar
