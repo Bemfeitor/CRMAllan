@@ -688,19 +688,20 @@ describe('#1943 — turno descartado como resposta obsoleta não emite a pergunt
     // Uso no `enviar` do roteiro — o import (com `} perguntaDoRoteiroPodeSair,`)
     // vem antes da guarda e enganaria um `indexOf` simples no nome.
     const enviaRoteiro = src.indexOf('!perguntaDoRoteiroPodeSair(');
-    // Exatamente QUATRO atribuições, cada uma num dono nomeado — nenhuma solta:
+    // Exatamente CINCO atribuições, cada uma num dono nomeado — nenhuma solta:
     //  1. `pessoaAssumiuDuranteOTurno` (uma pessoa assumiu no meio do turno), que
     //     descarta pelo MESMO mecanismo, e só depois de `iaVetadaNoEnvio` confirmar;
     //  2. a guarda da resposta obsoleta em `send_template` (#6124), depois da régua;
     //  3. a guarda da resposta obsoleta em `send_message` (#1943), depois da régua;
     //  4. a mesma régua repetida no `send` do `send_message`, antes da 1ª bolha
-    //     (#6477), para o inbound que chega durante a cadeia não repetir a resposta.
-    // Uma quinta, em qualquer lugar, reprova.
+    //     (#6477), para o inbound que chega durante a cadeia não repetir a resposta;
+    //  5. a mesma régua em `enviarCobranca` (agente do provedor), antes do 1º envio.
+    // Uma sexta, em qualquer lugar, reprova.
     const atribuicoes: number[] = [];
     for (let p = src.indexOf('turnoDescartado = true'); p !== -1; p = src.indexOf('turnoDescartado = true', p + 1)) {
       atribuicoes.push(p);
     }
-    expect(atribuicoes.length).toBe(4);
+    expect(atribuicoes.length).toBe(5);
 
     const corpoDaPessoa = src.indexOf('const pessoaAssumiuDuranteOTurno = async');
     expect(corpoDaPessoa).toBeGreaterThan(0);
@@ -740,7 +741,19 @@ describe('#1943 — turno descartado como resposta obsoleta não emite a pergunt
     const marcaBolha = atribuicoes.find((p) => p > reguaAntesDaBolha && p < retornoAntesDaBolha) ?? -1;
     expect(marcaBolha).toBeGreaterThan(reguaAntesDaBolha);
 
-    expect(new Set([marcaPessoa, marcaTemplate, marcaMensagem, marcaBolha]).size).toBe(4);
+    // A cobrança do provedor confere a mensagem nova antes de preparar o arquivo e de enviar.
+    const inicioCobranca = src.indexOf("const enviarCobranca: MotorDaRecepcao['enviar'] = async");
+    expect(inicioCobranca).toBeGreaterThan(0);
+    const reguaCobranca = src.indexOf('await respostaFicouObsoleta(', inicioCobranca);
+    const retornoCobranca = src.indexOf("if (turnoDescartado) return 'interrompida';", reguaCobranca);
+    const envioCobranca = src.indexOf('await uploadDaFatura(', inicioCobranca);
+    expect(reguaCobranca).toBeGreaterThan(inicioCobranca);
+    expect(retornoCobranca).toBeGreaterThan(reguaCobranca);
+    expect(envioCobranca).toBeGreaterThan(retornoCobranca);
+    const marcaCobranca = atribuicoes.find((p) => p > reguaCobranca && p < retornoCobranca) ?? -1;
+    expect(marcaCobranca).toBeGreaterThan(reguaCobranca);
+
+    expect(new Set([marcaPessoa, marcaTemplate, marcaMensagem, marcaBolha, marcaCobranca]).size).toBe(5);
     expect(enviaRoteiro).toBeGreaterThan(retornoMensagem); // o enviar do roteiro lê o descarte
     const tornoDoEnviar = src.slice(enviaRoteiro, enviaRoteiro + 200);
     expect(tornoDoEnviar).toContain('turnoDescartado');

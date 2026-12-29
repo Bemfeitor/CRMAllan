@@ -330,13 +330,13 @@ describe("#5525 item 1 — quem informa o campo no código, medido na árvore", 
     expect(doTurno).toContain("handoffFeitoNesteTurno: passouParaAEquipe");
 
     const chamadas = chamadasDeRunBeforeSend("lib/agent-engine/agent/inbound-turn.ts");
-    // 6 call sites hoje (template, envio do modelo, dois re-runs do fail-safe,
-    // aviso de troca de agente e pergunta do roteiro). O número existe para o
+    // 7 call sites hoje (template, envio do modelo, dois re-runs do fail-safe,
+    // cobrança do provedor, aviso de troca de agente e pergunta do roteiro). O número existe para o
     // teste reprovar se alguém acrescentar um caminho novo sem olhar o freio.
-    expect(chamadas).toHaveLength(6);
+    expect(chamadas).toHaveLength(7);
     for (const chamada of chamadas) {
-      // Quem informa o campo o herda do objeto do turno; os textos do roteador e
-      // o template não o informam — e é isso que os mantém fora do freio.
+      // Quem informa o campo o herda do objeto do turno; os textos do roteador, da
+      // cobrança e o template não o informam — e é isso que os mantém fora do freio.
       if (chamada.includes("handoffFeitoNesteTurno")) expect(chamada).toContain("beforeSendArgs");
     }
     // O envio do modelo passa o objeto inteiro; os dois re-runs do fail-safe
