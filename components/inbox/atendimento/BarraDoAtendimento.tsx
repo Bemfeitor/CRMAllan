@@ -10,6 +10,7 @@ import { useT } from "@/hooks/i18n/useT";
 import { atendimentoDaConversa, useAtendimentos } from "@/hooks/inbox/useAtendimentos";
 import type { ConversationWithContact } from "@/hooks/inbox/useConversationsRealtime";
 import { apiClient } from "@/lib/api/client";
+import { copyToClipboard } from "@/lib/clipboard";
 import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
 import { tempoDecorrido } from "@/lib/inbox/quadro-de-atendimento";
 import { textoDaConversa } from "@/lib/inbox/texto-da-conversa";
@@ -38,7 +39,7 @@ export function BarraDoAtendimento({ conversa, onFechar, acoes }: { conversa: Co
 
   async function copiar(texto: string, aviso: string) {
     try {
-      await navigator.clipboard.writeText(texto);
+      if (!(await copyToClipboard(texto))) throw new Error("copia_recusada");
       toast.success(aviso);
     } catch {
       toast.error(t("Não deu para copiar. Selecione o texto e copie."));

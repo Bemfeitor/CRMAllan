@@ -55,7 +55,8 @@ export default async function PipelinePage({ params }: { params: Promise<{ id: s
     .eq("is_archived", false)
     .order("position");
   const departamentos = await departamentosDaOrg(supabase, activeOrg.orgId);
-  const departamento = departamentos.find((d) => d.id === pipeline.sector_id) ?? null;
+  const setorDoFunil = pipeline.sector_id;
+  const departamento = departamentos.find((d) => d.id === setorDoFunil) ?? null;
   return (
     <PipelinePageClient
       pipelineId={id}

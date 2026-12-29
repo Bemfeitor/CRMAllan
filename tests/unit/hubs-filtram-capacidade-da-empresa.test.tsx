@@ -36,6 +36,12 @@ vi.mock("@/lib/organizacao/capacidades", async (original) => ({
   capacidadesDaOrganizacao: capacidadesMock,
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
+// O hub do CRM lê os departamentos com o cliente da sessão, que exige `cookies()` de um pedido real.
+vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({}) }));
+vi.mock("@/lib/pipelines/departamentos-do-funil", async (original) => ({
+  ...(await original<object>()),
+  departamentosDaOrg: vi.fn().mockResolvedValue([]),
+}));
 vi.mock("@/lib/extensions/service", () => ({ loadCrmExtensions: vi.fn().mockResolvedValue([]) }));
 
 import AiHubPage from "@/app/app/ai/page";

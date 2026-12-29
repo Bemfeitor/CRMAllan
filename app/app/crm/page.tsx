@@ -36,7 +36,7 @@ export default async function CrmHubPage({
   searchParams,
 }: {
   searchParams?: Promise<{ departamento?: string }>;
-}) {
+} = {}) {
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);
   const idioma = user.idioma;
