@@ -483,7 +483,7 @@ export async function fecharConversaHandler(
   supabase: SupabaseClient,
   ctx: CtxDoComando,
   conversationId: string,
-  opcoes: OpcoesEncerramentoSeguro & { devolverAoAutomatico?: boolean } = {},
+  opcoes: OpcoesEncerramentoSeguro & { devolverAoAutomatico?: boolean; motivo?: string } = {},
 ): Promise<ResultadoDoFechamento> {
   const conv = await lerConversa(supabase, ctx, conversationId);
 
@@ -625,12 +625,22 @@ export async function fecharConversaHandler(
     }
   }
 
-  const { data, error } = await createAdminClient().rpc("fn_service_status", {
-    p_org: conv.organization_id,
-    p_conversation: conversationId,
-    p_status: "closed",
-    p_expected: revisaoEsperada,
-  });
+  // Com motivo, a transição é a mesma (`fn_encerrar_atendimento` chama
+  // `fn_service_status`) e o motivo entra no protocolo na mesma transação.
+  const { data, error } = opcoes.motivo !== undefined
+    ? await createAdminClient().rpc("fn_encerrar_atendimento", {
+        p_org: conv.organization_id,
+        p_conversation: conversationId,
+        p_expected: revisaoEsperada,
+        p_motivo: opcoes.motivo,
+        ...(ctx.actor.type === "user" ? { p_user: ctx.actor.id } : {}),
+      })
+    : await createAdminClient().rpc("fn_service_status", {
+        p_org: conv.organization_id,
+        p_conversation: conversationId,
+        p_status: "closed",
+        p_expected: revisaoEsperada,
+      });
   const conflito = error?.code === "PT409" || error?.code === "40001";
   if (error) {
     throw new ApiError(
@@ -652,6 +662,7 @@ export async function fecharConversaHandler(
     resourceType: "conversation",
     resourceId: conversationId,
     requestId: ctx.requestId,
+    ...(opcoes.motivo !== undefined ? { metadata: { motivo: opcoes.motivo } } : {}),
   });
 
   // ── #4023 no caminho do token: o MESMO efeito da tela ─────────────────────

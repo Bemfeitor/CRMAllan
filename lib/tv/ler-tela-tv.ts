@@ -95,6 +95,7 @@ export async function lerTelaTv(entrada: {
       .select("id, status, closed_at, owner_user_id, value_cents, currency", contar ? { count: "exact" } : undefined)
       .eq("organization_id", orgId)
       .eq("status", "won")
+      .is("nao_comercial_em", null)
       .gte("closed_at", janela.from)
       .lt("closed_at", janela.to)
       .order("closed_at", { ascending: false })

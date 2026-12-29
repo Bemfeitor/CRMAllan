@@ -270,3 +270,27 @@ describe("close — devolver ao fechar segue a regra de dono do botão", () => {
     expect(input).toEqual({ conversationId: CONVERSA, expectedAssignee: COLEGA, limparClassificacaoDaIa: true });
   });
 });
+
+describe("motivo do encerramento", () => {
+  it("com motivo, encerra pela função que grava o motivo no atendimento", async () => {
+    const rpc = vi.fn(async () => ({ data: CONVERSA_FECHADA, error: null }));
+    vi.mocked(createAdminClient).mockReturnValue({ rpc } as unknown as ReturnType<typeof createAdminClient>);
+
+    const res = await chamar({ expected_revision: 7, motivo: "  Resolvido  " });
+
+    expect(res.status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith(
+      "fn_encerrar_atendimento",
+      expect.objectContaining({ p_org: ORG, p_motivo: "Resolvido", p_user: ATENDENTE }),
+    );
+  });
+
+  it("motivo em branco e motivo no encerramento condicional são recusados sem encerrar", async () => {
+    const rpc = vi.fn(async () => ({ data: CONVERSA_FECHADA, error: null }));
+    vi.mocked(createAdminClient).mockReturnValue({ rpc } as unknown as ReturnType<typeof createAdminClient>);
+
+    expect((await chamar({ motivo: "   " })).status).toBe(422);
+    expect((await chamar({ motivo: "Resolvido", safe_close: true })).status).toBe(422);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+});

@@ -99,6 +99,11 @@ function prepararSessao() {
   });
 }
 
+/** A rota envolve a página na linguagem do funil (venda ou atendimento); o que se mede é o miolo. */
+function miolo<T>(el: unknown): T {
+  return (el as { props: { children: T } }).props.children;
+}
+
 describe("#4151 — a rota da página inteira do negócio RENDERIZA", () => {
   it("monta a página do negócio em vez de redirecionar para o quadro", async () => {
     prepararSessao();
@@ -107,10 +112,10 @@ describe("#4151 — a rota da página inteira do negócio RENDERIZA", () => {
       .mockResolvedValueOnce({ data: { id: "p-1", name: "Comercial", settings: {} } })
       .mockResolvedValueOnce({ data: null });
 
-    const el = (await LeadPage({ params: Promise.resolve({ id: "l-1" }) })) as unknown as {
+    const el = miolo<{
       type: unknown;
       props: { lead: { id: string; title: string }; voltarHref: string };
-    };
+    }>(await LeadPage({ params: Promise.resolve({ id: "l-1" }) }));
 
     expect(redirectMock).not.toHaveBeenCalled();
     expect(notFoundMock).not.toHaveBeenCalled();
@@ -129,10 +134,12 @@ describe("#4151 — a rota da página inteira do negócio RENDERIZA", () => {
       .mockResolvedValueOnce({ data: { id: "p-1", name: "Comercial", settings: {} } })
       .mockResolvedValueOnce({ data: null });
 
-    const el = (await LeadPage({
-      params: Promise.resolve({ id: "l-1" }),
-      searchParams: Promise.resolve({ voltar: "/app/pipelines/p-1?tag=quente" }),
-    })) as unknown as { props: { voltarHref: string } };
+    const el = miolo<{ props: { voltarHref: string } }>(
+      await LeadPage({
+        params: Promise.resolve({ id: "l-1" }),
+        searchParams: Promise.resolve({ voltar: "/app/pipelines/p-1?tag=quente" }),
+      }),
+    );
 
     expect(el.props.voltarHref).toBe("/app/pipelines/p-1?tag=quente");
   });
@@ -151,9 +158,9 @@ describe("#4151 — a rota da página inteira do negócio RENDERIZA", () => {
       .mockResolvedValueOnce({ data: { id: "p-1", name: "Comercial", settings: {} } })
       .mockResolvedValueOnce({ data: null });
 
-    const el = (await LeadPage({ params: Promise.resolve({ id: "l-1" }) })) as unknown as {
-      props: { lead: { source_metadata: Record<string, unknown> } };
-    };
+    const el = miolo<{ props: { lead: { source_metadata: Record<string, unknown> } } }>(
+      await LeadPage({ params: Promise.resolve({ id: "l-1" }) }),
+    );
 
     // O que é comercial fica; a chave interna não atravessa para o navegador.
     expect(el.props.lead.source_metadata).toEqual({ campanha: "ads" });

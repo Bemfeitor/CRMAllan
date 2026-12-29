@@ -173,7 +173,8 @@ export async function GET(req: NextRequest): Promise<Response> {
       .from("crm_leads")
       .select("closed_at", pagina === 0 ? { count: "exact" } : undefined)
       .eq("organization_id", authz.organizationId)
-      .eq("status", "won");
+      .eq("status", "won")
+      .is("nao_comercial_em", null);
     // O recorte por funil entra AQUI, no mesmo pedido: a janela, a ordem e o
     // `count` exato valem para o conjunto recortado, então `truncado` continua
     // dizendo a verdade sobre o que a série mostra.

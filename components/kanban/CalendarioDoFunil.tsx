@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 
 import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
 import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
-import { useT } from "@/hooks/i18n/useT";
+import { useTDoFunil } from "@/components/kanban/LinguagemDoFunil";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -86,7 +86,7 @@ interface Props {
  * positivo e não esconde nada de quem lê o código.
  */
 export function CalendarioDoFunil({ pipelineId, pipeline: funil, stages, leads }: Props) {
-  const t = useT();
+  const t = useTDoFunil();
   const tag = useTagDeIdioma();
   const { data: members } = useAssignableMembers(true);
   const ownerNames = useMemo(

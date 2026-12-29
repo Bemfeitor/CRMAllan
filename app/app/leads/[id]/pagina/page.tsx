@@ -29,6 +29,8 @@
 import { notFound } from "next/navigation";
 
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
+import { LinguagemDoFunil } from "@/components/kanban/LinguagemDoFunil";
+import { departamentosDaOrg } from "@/lib/pipelines/departamentos-do-funil";
 import { createClient } from "@/lib/supabase/server";
 import { hrefDeVoltar } from "@/lib/leads/pagina-do-negocio";
 import { ocultarProvaMetaNaResposta } from "@/lib/leads/prova-meta-lead-submitted";
@@ -93,6 +95,11 @@ export default async function LeadPage({
     .eq("pipeline_id", linha.pipeline_id)
     .eq("is_archived", false)
     .order("position");
+
+  const departamentos = pipeline.sector_id
+    ? await departamentosDaOrg(supabase, activeOrg.orgId)
+    : [];
+  const vende = departamentos.find((d) => d.id === pipeline.sector_id)?.kind !== "atendimento";
 
   /**
    * O SCORE e a CONVERSA vêm junto, pelos MESMOS critérios da rota do quadro
@@ -161,11 +168,13 @@ export default async function LeadPage({
   };
 
   return (
-    <PaginaDoNegocio
+    <LinguagemDoFunil vende={vende}>
+      <PaginaDoNegocio
       lead={negocio}
       pipeline={pipeline as unknown as Pipeline}
       etapas={(etapas ?? []) as unknown as Stage[]}
       voltarHref={hrefDeVoltar(voltar, linha.pipeline_id)}
-    />
+      />
+    </LinguagemDoFunil>
   );
 }

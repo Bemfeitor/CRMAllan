@@ -1,7 +1,7 @@
 "use client";
 import type { MouseEvent } from "react";
 
-import { useT } from "@/hooks/i18n/useT";
+import { useTDoFunil } from "@/components/kanban/LinguagemDoFunil";
 import { cn } from "@/lib/utils";
 import { useDecidirReativacao } from "@/hooks/kanban/useReativacao";
 
@@ -45,7 +45,7 @@ export function ReactivationSlot({
   pipelineId,
   expiresAt,
 }: ReactivationSlotProps) {
-  const t = useT();
+  const t = useTDoFunil();
   const decidir = useDecidirReativacao(pipelineId);
 
   const decide = (e: MouseEvent<HTMLButtonElement>, decision: "accept" | "dismiss") => {

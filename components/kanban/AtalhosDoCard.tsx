@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
 
 import { useContact } from "@/hooks/contacts/useContact";
-import { useT } from "@/hooks/i18n/useT";
+import { useTDoFunil } from "@/components/kanban/LinguagemDoFunil";
 import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
 import {
   itensDoAtalho,
@@ -92,7 +92,7 @@ export function AtalhosDoNegocio({ atalhos, lead, contactId }: Props) {
 }
 
 function ComContato({ atalhos, lead, contactId }: Props) {
-  const t = useT();
+  const t = useTDoFunil();
   const { data } = useContact(contactId ?? "");
   const contato = data?.data ?? null;
 

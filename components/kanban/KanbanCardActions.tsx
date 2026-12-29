@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { useT } from "@/hooks/i18n/useT";
+import { useFunilVende, useTDoFunil } from "@/components/kanban/LinguagemDoFunil";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -52,7 +52,8 @@ interface KanbanCardActionsProps {
 }
 
 export function KanbanCardActions({ lead, pipelineId, etapas, onMoverPara }: KanbanCardActionsProps) {
-  const t = useT();
+  const t = useTDoFunil();
+  const vende = useFunilVende();
   const [loseOpen, setLoseOpen] = useState(false);
   const [winOpen, setWinOpen] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
@@ -126,7 +127,7 @@ export function KanbanCardActions({ lead, pipelineId, etapas, onMoverPara }: Kan
       positivo de que clicar no CARD continua abrindo o dossiê.
     */
     <span className="contents" onClick={(e) => e.stopPropagation()}>
-      {podeRegistrarVenda && (
+      {vende && podeRegistrarVenda && (
         <BotaoRegistrarVenda
           leadId={lead.id}
           titulo={lead.title}
@@ -220,6 +221,7 @@ export function KanbanCardActions({ lead, pipelineId, etapas, onMoverPara }: Kan
           >
             {t("Marcar como ganho")}
           </DropdownMenuItem>
+          {vende && (
           <DropdownMenuItem
             onSelect={() => {
               setLoseOpen(true);
@@ -227,6 +229,7 @@ export function KanbanCardActions({ lead, pipelineId, etapas, onMoverPara }: Kan
           >
             {t("Marcar como perdido")}
           </DropdownMenuItem>
+          )}
           {canAssign && onMoverPara && destinos.length > 0 && (
             <>
               <DropdownMenuSeparator />

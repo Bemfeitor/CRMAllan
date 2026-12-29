@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { useT } from "@/hooks/i18n/useT";
+import { useTDoFunil } from "@/components/kanban/LinguagemDoFunil";
 import {
   Dialog,
   DialogContent,
@@ -63,7 +63,7 @@ export function MoveToOtherPipelineDialog({
   leadId,
   pipelineId,
 }: MoveToOtherPipelineDialogProps) {
-  const t = useT();
+  const t = useTDoFunil();
   const [targetPipelineId, setTargetPipelineId] = useState("");
   const [targetStageId, setTargetStageId] = useState("");
   const mutation = useMoveLeadToPipeline(pipelineId);

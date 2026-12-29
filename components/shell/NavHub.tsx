@@ -51,6 +51,31 @@ interface NavHubProps {
    * que esta pessoa vê.
    */
   cartaoExtra?: { section: string; node: ReactNode };
+  /**
+   * O departamento aberto atende quem já é cliente: ficam só as telas do dia a dia,
+   * sem prospecção, campanha nem produto, e sem palavra de venda.
+   */
+  atendimento?: boolean;
+}
+
+const TELAS_DO_ATENDIMENTO: readonly string[] = [
+  "/app/kanban",
+  "/app/contacts",
+  "/app/tasks",
+  "/app/team-chat",
+  "/app/agenda/lista-de-espera",
+];
+
+function soAtendimento(secoes: ReturnType<typeof hubSections>): ReturnType<typeof hubSections> {
+  const items = secoes
+    .flatMap((s) => s.items)
+    .filter((i) => TELAS_DO_ATENDIMENTO.includes(i.href))
+    .map((i) =>
+      i.href === "/app/kanban"
+        ? { ...i, description: "Os funis do departamento — clique em um para abrir o quadro de atendimentos." }
+        : i,
+    );
+  return items.length > 0 ? [{ section: "O dia a dia do atendimento", items }] : [];
 }
 
 const EXTENSION_ICONS: Record<ExtensionManifest["display"]["icon"], typeof ListChecks> = {
@@ -98,8 +123,10 @@ export function NavHub({
   extensionGuides = [],
   extensionsUnavailable = false,
   cartaoExtra,
+  atendimento = false,
 }: NavHubProps) {
-  const doCatalogo = hubSections(group, isPlatformAdmin, role, interfaceSettings, modulosLigados, capacidadesLigadas);
+  const todas = hubSections(group, isPlatformAdmin, role, interfaceSettings, modulosLigados, capacidadesLigadas);
+  const doCatalogo = atendimento ? soAtendimento(todas) : todas;
   // O dono sem organização ativa não tem seção nenhuma do catálogo: a do cartão extra nasce só com ele.
   const secoes =
     cartaoExtra && !doCatalogo.some((s) => s.section === cartaoExtra.section)

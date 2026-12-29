@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { PaginacaoPorCursor } from "@/components/ui/paginacao-por-cursor";
 import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
 import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
-import { useT } from "@/hooks/i18n/useT";
+import { useFunilVende, useTDoFunil } from "@/components/kanban/LinguagemDoFunil";
 import { useLeadsPaginados } from "@/hooks/kanban/useLeadsPaginados";
 import { atalhosDoFunil } from "@/lib/leads/atalhos-do-card";
 import type { LeadFilters } from "@/lib/kanban/filters";
@@ -80,7 +80,8 @@ const SEM_FILTRO: LeadFilters = {};
  * estava quebrado.
  */
 export function ListaDoFunil({ pipelineId, pipeline: funil, stages, filtros = SEM_FILTRO }: Props) {
-  const t = useT();
+  const t = useTDoFunil();
+  const vende = useFunilVende();
   const tag = useTagDeIdioma();
   const { data: members } = useAssignableMembers(true);
   const ownerNames = useMemo(
@@ -202,9 +203,11 @@ export function ListaDoFunil({ pipelineId, pipeline: funil, stages, filtros = SE
                 <th scope="col" className="p-3 font-medium">
                   {t("Fechamento previsto")}
                 </th>
+                {vende && (
                 <th scope="col" className="p-3 text-right font-medium">
                   {t("Valor")}
                 </th>
+                )}
                 <th scope="col" className="p-3 font-medium">
                   {t("Última atividade")}
                 </th>
@@ -252,6 +255,7 @@ export function ListaDoFunil({ pipelineId, pipeline: funil, stages, filtros = SE
                   >
                     {diaMesAno(l.expected_close_date, tag) ?? null}
                   </td>
+                  {vende && (
                   <td className="p-3 text-right tabular-nums">
                     {valorUnico(l) ?? (recorrente(l) ? "" : "—")}
                     {recorrente(l) && (
@@ -261,6 +265,7 @@ export function ListaDoFunil({ pipelineId, pipeline: funil, stages, filtros = SE
                       </span>
                     )}
                   </td>
+                  )}
                   <td className="p-3 text-muted-foreground">
                     {l.last_activity_at
                       ? diaCurto.format(new Date(l.last_activity_at))

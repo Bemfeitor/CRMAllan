@@ -43,6 +43,7 @@ import {
 } from "@/lib/conversas/exporta-pdf";
 import { conversaForaDoAlcance } from "@/lib/inbox/conversa-ao-alcance";
 import { traduzir } from "@/lib/i18n/dicionario";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { nomesDosAtendentes } from "@/lib/users/nome-do-atendente";
 
@@ -116,14 +117,40 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   }
   if (!conversa) return fail("not_found", t("Conversa não encontrada."), 404, { requestId });
 
+  // `?atendimento=<id>`: só o que foi dito naquele atendimento, com o protocolo no alto.
+  const idDoAtendimento = new URL(req.url).searchParams.get("atendimento");
+  let recorte: { protocolo: string; started_at: string; closed_at: string | null } | null = null;
+  if (idDoAtendimento !== null) {
+    if (!z.uuid().safeParse(idDoAtendimento).success) {
+      return fail("not_found", t("Atendimento não encontrado."), 404, { requestId });
+    }
+    // Tabela só do servidor: a conversa já passou pelo alcance da pessoa, acima.
+    const { data, error } = await createAdminClient()
+      .from("atendimentos")
+      .select("protocolo, started_at, closed_at")
+      .eq("organization_id", authz.org.orgId)
+      .eq("conversation_id", id)
+      .eq("id", idDoAtendimento)
+      .maybeSingle();
+    if (error) return fail("internal_error", t("Erro ao ler a conversa."), 500, { requestId });
+    if (!data) return fail("not_found", t("Atendimento não encontrado."), 404, { requestId });
+    recorte = data;
+  }
+  // A mensagem que abre o atendimento é gravada instantes antes dele.
+  const desde = recorte ? new Date(new Date(recorte.started_at).getTime() - 60_000).toISOString() : null;
+
   // Mensagem importada pode ter sido gravada muito depois do envio. Cada
   // região oferece até limite + 1 candidatos pelo instante que o PDF exibe.
-  const mensagensDaConversa = () =>
-    supabase
+  const mensagensDaConversa = (instante: "sent_at" | "created_at") => {
+    let consulta = supabase
       .from("messages")
       .select(COLUNAS_DA_MENSAGEM)
       .eq("organization_id", authz.org.orgId)
       .eq("conversation_id", id);
+    if (desde) consulta = consulta.gte(instante, desde);
+    if (recorte?.closed_at) consulta = consulta.lte(instante, recorte.closed_at);
+    return consulta;
+  };
   const [contato, semEnvio] = await Promise.all([
     conversa.contact_id
       ? supabase
@@ -133,7 +160,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
           .eq("id", conversa.contact_id)
           .maybeSingle()
       : Promise.resolve({ data: null, error: null }),
-    mensagensDaConversa()
+    mensagensDaConversa("created_at")
       .is("sent_at", null)
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
@@ -148,7 +175,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   // A confirmação de envio pode mover a linha de uma região para a outra.
   // Lê as enviadas depois e conserva uma cópia por ID, preferindo a confirmada.
-  const comEnvio = await mensagensDaConversa()
+  const comEnvio = await mensagensDaConversa("sent_at")
     .not("sent_at", "is", null)
     .order("sent_at", { ascending: false })
     .order("id", { ascending: false })
@@ -179,6 +206,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     status: (conversa.status as string | null) ?? null,
     created_at: (conversa.created_at as string | null) ?? null,
     contato: (contato.data as ConversaParaPdf["contato"]) ?? null,
+    protocolo: recorte?.protocolo ?? null,
   };
 
   const pdf = await montarPdfDaConversa(supabase, authz.org.orgId, conversaParaPdf, mensagens, {

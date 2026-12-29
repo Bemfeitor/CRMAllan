@@ -42,6 +42,7 @@ import { HorarioDoSetorDialog } from "@/app/app/team/_components/HorarioDoSetor"
 import { resumoDaJornada } from "@/lib/agenda/editor-de-jornada";
 import { ChipDeEtiqueta } from "@/components/tags/ChipDeEtiqueta";
 import { NOME_DO_TOM, PALETA_DE_ETIQUETAS } from "@/lib/tags/cor-da-etiqueta";
+import type { TipoDeDepartamento } from "@/lib/atendimento/departamento";
 import { cn } from "@/lib/utils";
 
 /**
@@ -75,11 +76,12 @@ function SectorForm({
   isPending,
   submitLabel,
 }: {
-  initial?: { name: string; description: string | null; color: string | null };
+  initial?: { name: string; description: string | null; color: string | null; kind?: TipoDeDepartamento };
   onSubmit: (v: {
     name: string;
     description: string | null;
     color?: string | null;
+    kind: TipoDeDepartamento;
   }) => Promise<unknown>;
   isPending: boolean;
   submitLabel: string;
@@ -88,6 +90,7 @@ function SectorForm({
   const [name, setName] = useState(initial?.name ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
   const [color, setColor] = useState<string | null>(initial?.color ?? null);
+  const [kind, setKind] = useState<TipoDeDepartamento>(initial?.kind ?? "comercial");
   const nomeValido = name.trim().length > 0;
 
   return (
@@ -100,6 +103,7 @@ function SectorForm({
           await onSubmit({
             name: name.trim(),
             description: description.trim() || null,
+            kind,
             // Na CRIAÇÃO a cor não vai: a rota de POST não a conhece (o corpo é
             // estrito) e quem pinta um setor novo é o editar, com a paleta à
             // vista ao lado do chip que acabou de nascer.
@@ -108,6 +112,7 @@ function SectorForm({
           if (!initial) {
             setName("");
             setDescription("");
+            setKind("comercial");
           }
         } catch {
           // O erro já virou toast no hook; o formulário fica como está para a
@@ -136,6 +141,18 @@ function SectorForm({
           rows={2}
           onChange={(e) => setDescription(e.target.value)}
         />
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor={initial ? "setor-tipo-edicao" : "setor-tipo"}>{t("Tipo do setor")}</Label>
+        <select
+          id={initial ? "setor-tipo-edicao" : "setor-tipo"}
+          value={kind}
+          onChange={(e) => setKind(e.target.value as TipoDeDepartamento)}
+          className="h-11 w-full rounded-md border border-input bg-background px-3 text-base md:h-9 md:text-sm"
+        >
+          <option value="comercial">{t("Comercial: vende e usa negócio e valor")}</option>
+          <option value="atendimento">{t("Atendimento: cuida de quem já é cliente")}</option>
+        </select>
       </div>
       {initial ? (
         <div className="space-y-1.5">
@@ -426,7 +443,7 @@ export function SectorsClient({
               <DialogTitle>{t("Editar setor")}</DialogTitle>
             </DialogHeader>
             <SectorForm
-              initial={{ name: editing.name, description: editing.description, color: editing.color }}
+              initial={{ name: editing.name, description: editing.description, color: editing.color, kind: editing.kind }}
               isPending={update.isPending}
               submitLabel={t("Salvar")}
               onSubmit={async (v) => {

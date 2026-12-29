@@ -4,7 +4,7 @@ import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
-import { useT } from "@/hooks/i18n/useT";
+import { useFunilVende, useTDoFunil } from "@/components/kanban/LinguagemDoFunil";
 import { useActiveOrg, usePermission, useUser } from "@/hooks/auth/AuthProvider";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -172,7 +172,8 @@ export function LeadDossier({
   atalhos,
 }: Props) {
   const tagDoIdioma = useTagDeIdioma();
-  const t = useT();
+  const t = useTDoFunil();
+  const vende = useFunilVende();
   const origem = origemDoContato(lead.source_metadata, lead.source);
   // Sem prop, nenhum botão: quem abre o dossiê TEM o funil em mão (o quadro, a
   // lista e o calendário passam `atalhos`) e é de lá que sai o `settings`. Ler
@@ -292,9 +293,11 @@ export function LeadDossier({
           dias={diasNaEtapa(lead)}
         />
       )}
+      {vende && (
       <span className="font-medium text-text tabular-nums">
         {formatValor(lead.value_cents, lead.currency)}
       </span>
+      )}
       {etapas && onMudarEtapa ? (
         <EtapaNoDossie
           etapaAtual={lead.stage_id}
@@ -612,7 +615,7 @@ export function LeadDossier({
 
         {anotacoesDoCliente}
         {atalhosDoNegocio}
-        {classificacaoComercial}
+        {vende && classificacaoComercial}
         {conversa}
 
         <div className="grid grid-cols-1 gap-x-6 gap-y-4 lg:grid-cols-2" data-testid="negocio-colunas">
@@ -621,13 +624,13 @@ export function LeadDossier({
             {contato}
             {numeros}
             {dadosDoNegocio}
-            {vendas}
+            {vende && vendas}
           </div>
           {/* O que se acompanha. */}
           <div className="flex min-w-0 flex-col gap-4">
             {tarefas}
             {linhaDoTempo}
-            {propostas}
+            {vende && propostas}
           </div>
         </div>
       </div>
@@ -676,15 +679,15 @@ export function LeadDossier({
         {carimboDoScore}
         {anotacoesDoCliente}
         {atalhosDoNegocio}
-        {classificacaoComercial}
+        {vende && classificacaoComercial}
         {conversa}
         {contato}
         {numeros}
         {dadosDoNegocio}
-        {vendas}
+        {vende && vendas}
         {tarefas}
         {linhaDoTempo}
-        {propostas}
+        {vende && propostas}
       </SheetContent>
     </Sheet>
   );

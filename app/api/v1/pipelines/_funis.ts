@@ -32,7 +32,7 @@ type Supabase = SupabaseClient;
 
 /** `position` entra: a reordenação calcula em cima dela. */
 const COLUNAS =
-  "id, name, slug, description, position, is_default, is_client_pipeline, is_archived";
+  "id, name, slug, description, position, is_default, is_client_pipeline, is_archived, sector_id";
 
 /**
  * Os funis da organização, na ordem da lista, arquivados inclusive.
@@ -106,6 +106,8 @@ export interface FunilDoCorpo {
   position: number;
   is_default: boolean;
   is_client_pipeline: boolean;
+  /** Departamento dono do funil (migration 9815); `null` = da organização. */
+  sector_id: string | null;
 }
 
 function paraATela(f: FunilEditavel): FunilDoCorpo {
@@ -121,6 +123,7 @@ function paraATela(f: FunilEditavel): FunilDoCorpo {
     // mostra o badge. Ausente é "não é o funil de clientes", que é a
     // verdade nesse banco.
     is_client_pipeline: f.is_client_pipeline ?? false,
+    sector_id: f.sector_id ?? null,
   };
 }
 
@@ -170,4 +173,19 @@ export function conflitoDoBanco(
     409,
     { requestId },
   );
+}
+
+/** O departamento é desta organização? A FK composta também recusa, mas sem explicar. */
+export async function departamentoExiste(
+  supabase: Supabase,
+  orgId: string,
+  sectorId: string,
+): Promise<boolean> {
+  const { data } = await supabase
+    .from("attendant_sectors")
+    .select("id")
+    .eq("organization_id", orgId)
+    .eq("id", sectorId)
+    .maybeSingle();
+  return data !== null;
 }

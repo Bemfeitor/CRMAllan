@@ -4,6 +4,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 
 import { apiClient } from "@/lib/api/client";
+import type { ModeloDeFunilDeAtendimento } from "@/lib/pipelines/modelos-de-atendimento";
 
 /**
  * Criar, editar e arquivar FUNIL — a escrita da tela do Kanban.
@@ -44,6 +45,8 @@ export interface PatchDeFunil {
    */
   is_archived?: false;
   depois_de?: string | null;
+  /** Departamento dono do funil; `null` devolve à organização. */
+  sector_id?: string | null;
 }
 
 /** O funil como as rotas o devolvem — a mesma forma que a página entrega por props. */
@@ -55,6 +58,7 @@ export interface FunilDaResposta {
   position: number;
   is_default: boolean;
   is_client_pipeline: boolean;
+  sector_id: string | null;
 }
 
 /**
@@ -72,7 +76,8 @@ function useReler() {
 export function useCriarFunil() {
   const reler = useReler();
   return useMutation({
-    mutationFn: (name: string) => apiClient.post<Resposta>(ROTA, { name }),
+    mutationFn: (novo: { name: string; sector_id?: string; modelo?: ModeloDeFunilDeAtendimento }) =>
+      apiClient.post<Resposta>(ROTA, novo),
     onSettled: reler,
   });
 }

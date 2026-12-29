@@ -22,6 +22,8 @@ interface CloseArgs {
    * que ninguém fez.
    */
   devolver_ao_automatico?: boolean;
+  /** Por que encerrou, da lista da organização. Vai para o protocolo do atendimento. */
+  motivo?: string;
 }
 
 /**
@@ -42,12 +44,13 @@ export function useCloseConversation() {
 
   return useMutation({
     mutationFn: async (args: CloseArgs) => {
-      const corpo: { expected_revision?: number; devolver_ao_automatico?: boolean } = {
+      const corpo: { expected_revision?: number; devolver_ao_automatico?: boolean; motivo?: string } = {
         expected_revision: args.expected_revision,
       };
       if (args.devolver_ao_automatico !== undefined) {
         corpo.devolver_ao_automatico = args.devolver_ao_automatico;
       }
+      if (args.motivo) corpo.motivo = args.motivo;
       return apiClient.post<RespostaDeFechamento>(
         `/api/v1/conversations/${args.conversation_id}/close`,
         corpo,

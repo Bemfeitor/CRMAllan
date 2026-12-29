@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import type { Pipeline, Stage } from "@/lib/kanban/types";
+import { departamentosDaOrg } from "@/lib/pipelines/departamentos-do-funil";
 import { createClient } from "@/lib/supabase/server";
 import { PipelinePageClient } from "./_client";
 
@@ -49,16 +50,21 @@ export default async function PipelinePage({ params }: { params: Promise<{ id: s
   // trocar para um funil que não recebe negócio seria destino que não existe.
   const { data: funis } = await supabase
     .from("crm_pipelines")
-    .select("id, name")
+    .select("id, name, sector_id")
     .eq("organization_id", activeOrg.orgId)
     .eq("is_archived", false)
     .order("position");
+  const departamentos = await departamentosDaOrg(supabase, activeOrg.orgId);
+  const setorDoFunil = pipeline.sector_id;
+  const departamento = departamentos.find((d) => d.id === setorDoFunil) ?? null;
   return (
     <PipelinePageClient
       pipelineId={id}
       initialName={pipeline.name}
       role={activeOrg.role}
       funis={funis ?? []}
+      departamentos={departamentos}
+      departamento={departamento}
       funilInicial={pipeline as Pipeline}
       etapasIniciais={(etapas ?? []) as Stage[]}
     />

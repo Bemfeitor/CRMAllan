@@ -7,6 +7,7 @@
  * - availabilitySchedule: janela tz-aware por atendente ({timezone, windows}).
  * - availabilityPatchSchema: PATCH parcial de attendant_availability.
  */
+import { TIPOS_DE_DEPARTAMENTO } from "@/lib/atendimento/departamento";
 import { z } from "zod";
 
 import { VISIBILITY_MODES as MODOS_DE_VISIBILIDADE } from "@/lib/auth/types";
@@ -530,6 +531,8 @@ export const sectorCreateSchema = z
      * um formato por pergunta, não dois. Omitir = `{}` no banco = 24/7.
      */
     schedule: availabilityScheduleSchema.optional(),
+    /** Vende (`comercial`, o padrão do banco) ou cuida de quem já é cliente (`atendimento`). */
+    kind: z.enum(TIPOS_DE_DEPARTAMENTO).optional(),
   })
   .strict();
 export type SectorCreate = z.infer<typeof sectorCreateSchema>;
@@ -545,6 +548,7 @@ export const sectorPatchSchema = z
       .transform((v) => (v ? v : null)),
     /** Horário da fila (migration 9062): casa com `isWithinSchedule`. */
     schedule: availabilityScheduleSchema,
+    kind: z.enum(TIPOS_DE_DEPARTAMENTO),
     /**
      * Cor da fila (migration 9084). `null` = sem cor, o visual de antes desta
      * fatia — apagar a cor é intenção explícita, não campo ausente.
@@ -554,7 +558,7 @@ export const sectorPatchSchema = z
   .partial()
   .strict()
   .refine((v) => Object.keys(v).length > 0, {
-    message: "Informe ao menos um campo (name, description, schedule ou color).",
+    message: "Informe ao menos um campo (name, description, schedule, kind ou color).",
   });
 export type SectorPatch = z.infer<typeof sectorPatchSchema>;
 

@@ -81,6 +81,8 @@ export interface ConversaParaPdf {
   created_at: string | null;
   /** A ficha do contato — mesma forma que `rotuloDoContato` aceita. */
   contato: ContatoNomeavel | null;
+  /** Preenchido quando o documento é de UM atendimento, não da conversa inteira. */
+  protocolo?: string | null;
 }
 
 /**
@@ -465,7 +467,9 @@ export async function montarPdfDaConversa(
 
   const dados: DadosDoPdf = {
     titulo: t("Histórico da conversa"),
-    subtitulo: `${rotuloDoContato(conversa.contato, t)} · ${conversa.channel ?? "—"}`,
+    subtitulo: `${rotuloDoContato(conversa.contato, t)} · ${conversa.channel ?? "—"}${
+      conversa.protocolo ? ` · ${t("Protocolo")} ${conversa.protocolo}` : ""
+    }`,
     metadados: [
       `${t("Conversa")}: ${conversa.id}`,
       `${t("Status")}: ${conversa.status ?? "—"}`,

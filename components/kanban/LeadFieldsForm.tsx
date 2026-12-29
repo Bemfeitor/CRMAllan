@@ -1,7 +1,7 @@
 "use client";
 
 import { useActiveOrg, useModulosLigados } from "@/hooks/auth/AuthProvider";
-import { useT } from "@/hooks/i18n/useT";
+import { useFunilVende, useTDoFunil } from "@/components/kanban/LinguagemDoFunil";
 import { useEffect, useImperativeHandle, useState, type Ref } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -60,7 +60,8 @@ interface Props {
  * fica registrada" provaria isso para todo mundo menos para o autor.
  */
 export function LeadFieldsForm({ lead, pipelineId, fieldDefs = [], onSaved, onCancel, controle, descricaoAlta = false }: Props) {
-  const t = useT();
+  const t = useTDoFunil();
+  const vende = useFunilVende();
   const org = useActiveOrg();
   // O portão da instalação (#6420, fatia 1): sem o módulo ligado, a seção de
   // faturação não existe na tela — e a API também recusa os campos.
@@ -133,7 +134,7 @@ export function LeadFieldsForm({ lead, pipelineId, fieldDefs = [], onSaved, onCa
         <div className="grid grid-cols-2 gap-3">
           {/* Com venda, o campo some: o valor é a soma, no bloco Vendas, e o
               "Registrar venda" de lá é a única porta de "quanto vendeu" (#5124). */}
-          {!valorPelasVendas && (
+          {vende && !valorPelasVendas && (
             <div className="space-y-2">
               {/* O rótulo segue a moeda do NEGÓCIO (a organização é a reserva):
                     `R$` em duro mentia para quem opera em euro. */}
@@ -161,6 +162,7 @@ export function LeadFieldsForm({ lead, pipelineId, fieldDefs = [], onSaved, onCa
             diálogo do funil, com a mesma leitura — quem edita o negócio da
             conversa não deveria precisar abrir o quadro para corrigir o
             contrato. */}
+        {vende && (
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-2">
             <Label htmlFor="valorRecorrenteReais">
@@ -198,6 +200,7 @@ export function LeadFieldsForm({ lead, pipelineId, fieldDefs = [], onSaved, onCa
             )}
           </div>
         </div>
+        )}
 
         {faturacaoLigada && <CamposDeFaturacao valores={faturacao} onChange={setFaturacao} />}
 

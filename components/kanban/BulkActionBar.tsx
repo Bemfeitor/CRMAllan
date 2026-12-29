@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { useFunilVende } from "@/components/kanban/LinguagemDoFunil";
 import { useT } from "@/hooks/i18n/useT";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -88,6 +89,7 @@ export function BulkActionBar({
 }: BulkActionBarProps) {
   const [outroFunilOpen, setOutroFunilOpen] = useState(false);
   const t = useT();
+  const vende = useFunilVende();
   const idioma = useIdioma();
   const user = useUser();
   const activeOrg = useActiveOrg();
@@ -405,7 +407,7 @@ export function BulkActionBar({
               </DropdownMenuContent>
             </DropdownMenu>
 
-            {etapaDePerda && (
+            {vende && etapaDePerda && (
               <Button
                 size="sm"
                 variant="outline"

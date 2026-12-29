@@ -183,6 +183,7 @@ export async function lerVendaAnterior(
     .eq("organization_id", organizationId)
     .eq("contact_id", contactId)
     .eq("status", "won")
+    .is("nao_comercial_em", null)
     // Ganho sem `closed_at` (linha antiga, importada) não pode vencer a venda de
     // ontem: os nulos vão para o fim, e a data de atualização desempata.
     .order("closed_at", { ascending: false, nullsFirst: false })

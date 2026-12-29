@@ -641,6 +641,7 @@ export const AUDIT_ACTIONS = [
   // A chave por empresa da mesma rotina (#5348): liga/desliga a leitura que
   // gasta IA. Nasce desligada.
   "settings.nota_da_equipe_updated",
+  "settings.regras_do_atendimento_alteradas",
   // A devolução AO RODÍZIO (issue #2985, fatia 1): a conversa que o rodízio
   // entregou e ninguém respondeu volta para a fila, e a pessoa fica fora dela
   // por 24 h. O par é o mesmo do handoff acima: uma linha por conversa devolvida

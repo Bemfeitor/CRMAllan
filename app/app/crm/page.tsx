@@ -7,7 +7,11 @@ import type { ExtensionGuideView } from "@/lib/extensions/view";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { modulosLigados } from "@/lib/instalacao/modulos";
 import { capacidadesDaOrganizacao } from "@/lib/organizacao/capacidades";
+import { ResumoDoDepartamento } from "@/components/kanban/ResumoDoDepartamento";
+import { SeletorDeDepartamento } from "@/components/kanban/SeletorDeDepartamento";
+import { departamentosDaOrg, resumoDoDepartamento } from "@/lib/pipelines/departamentos-do-funil";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "CRM" };
@@ -28,7 +32,11 @@ export const metadata: Metadata = { title: "CRM" };
  * Passa `locale` (o padrão do `NavHub` é pt-BR): quem escolheu espanhol lê o
  * título, o subtítulo e as seções em espanhol, e não uma tela meio traduzida.
  */
-export default async function CrmHubPage() {
+export default async function CrmHubPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ departamento?: string }>;
+} = {}) {
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);
   const idioma = user.idioma;
@@ -55,9 +63,33 @@ export default async function CrmHubPage() {
     ? await capacidadesDaOrganizacao(createAdminClient(), activeOrg.orgId)
     : [];
 
+  const supabase = await createClient();
+  const departamentos = activeOrg ? await departamentosDaOrg(supabase, activeOrg.orgId) : [];
+  const pedido = (await searchParams)?.departamento;
+  const departamento = departamentos.find((d) => d.id === pedido) ?? null;
+  const atende = departamento?.kind === "atendimento";
+
   return (
-    <NavHub
+    <>
+      {activeOrg && departamentos.length > 0 && (
+        <section className="flex flex-col gap-4 px-6 pt-6">
+          <SeletorDeDepartamento
+            departamentos={departamentos}
+            atual={departamento?.id ?? null}
+            caminho="/app/crm"
+          />
+          {departamento && (
+            <ResumoDoDepartamento
+              funis={await resumoDoDepartamento(supabase, activeOrg.orgId, departamento.id)}
+              atende={atende}
+              idioma={idioma}
+            />
+          )}
+        </section>
+      )}
+      <NavHub
       group="crm"
+      atendimento={atende}
       capacidadesLigadas={capacidadesLigadas}
       isPlatformAdmin={user.is_platform_admin && !user.support}
       role={activeOrg?.role ?? null}
@@ -65,12 +97,15 @@ export default async function CrmHubPage() {
       modulosLigados={await modulosLigados(createAdminClient(), activeOrg?.orgId)}
       title={traduzir("CRM", idioma)}
       subtitle={traduzir(
-        "Onde a venda acontece — e o que você define uma vez para ela funcionar.",
+        atende
+          ? "Onde o atendimento ao cliente é acompanhado, do primeiro contato até resolver."
+          : "Onde a venda acontece — e o que você define uma vez para ela funcionar.",
         idioma,
       )}
       locale={idioma}
       extensionGuides={extensionGuides}
       extensionsUnavailable={extensionsUnavailable}
-    />
+      />
+    </>
   );
 }

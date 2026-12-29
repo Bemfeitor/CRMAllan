@@ -46,6 +46,7 @@ import { useAutomaticoAtivo } from "@/hooks/ai/useAutomaticoAtivo";
 import { OwnerBadge } from "@/components/kanban/OwnerBadge";
 import { FaixaDaCarteira } from "@/components/inbox/FaixaDaCarteira";
 import { comandoDaConversa, ROTULO_DO_MOTIVO } from "@/lib/inbox/comando-da-conversa";
+import { MotivoDoEncerramento } from "@/components/inbox/atendimento/MotivoDoEncerramento";
 import { ReassignDialog } from "@/components/inbox/ReassignDialog";
 import { SnoozeButton } from "@/components/inbox/SnoozeButton";
 import { DialogoDeConvite, ParticipantesDaConversa } from "@/components/inbox/ParticipantesDaConversa";
@@ -90,6 +91,8 @@ interface Props {
    * bater com o HTML do servidor. Ausente = relógio local (teste isolado).
    */
   agora?: Date;
+  /** Formato `janela`: o diálogo Fechar pede o motivo do encerramento. */
+  pedirMotivo?: boolean;
 }
 
 /**
@@ -183,6 +186,7 @@ export function ConversationHeader({
   onAbrirFicha,
   fichaAberta,
   agora,
+  pedirMotivo = false,
 }: Props) {
   const t = useT();
   const { user, activeOrg } = useAuth();
@@ -211,6 +215,7 @@ export function ConversationHeader({
    * conversa anterior não deve ver a escolha já virada na seguinte).
    */
   const [devolverAoFechar, setDevolverAoFechar] = useState(true);
+  const [motivoDoFechamento, setMotivoDoFechamento] = useState("");
   const [confirmArquivarOpen, setConfirmArquivarOpen] = useState(false);
   const [confirmPessoalOpen, setConfirmPessoalOpen] = useState(false);
   // O diálogo do convite é do CABEÇALHO, não do item do menu (#3003): um
@@ -746,6 +751,7 @@ export function ConversationHeader({
             onClick={() => {
               // Padrão marcado a cada abertura: a escolha é DESTA conversa.
               setDevolverAoFechar(true);
+              setMotivoDoFechamento("");
               setConfirmFecharOpen(true);
             }}
           >
@@ -840,6 +846,7 @@ export function ConversationHeader({
                   title={t("Encerra o atendimento. Depois você pode reabrir a conversa.")}
                   onSelect={() => {
                     setDevolverAoFechar(true);
+                    setMotivoDoFechamento("");
                     setConfirmFecharOpen(true);
                   }}
                 >
@@ -1230,9 +1237,17 @@ export function ConversationHeader({
               </label>
             </div>
           ) : null}
+          {pedirMotivo && (
+            <MotivoDoEncerramento
+              motivo={motivoDoFechamento}
+              onMotivo={setMotivoDoFechamento}
+              temTag={(conversation.tags ?? []).length > 0}
+            />
+          )}
           <AlertDialogFooter>
             <AlertDialogCancel>{t("Cancelar")}</AlertDialogCancel>
             <AlertDialogAction
+              disabled={pedirMotivo && !motivoDoFechamento}
               onClick={() => {
                 // A chave só entra no corpo quando a escolha existe: sem contato
                 // travado a tela não pergunta nada, e o fechamento é o de sempre.
@@ -1240,6 +1255,7 @@ export function ConversationHeader({
                   conversation_id: string;
                   expected_revision?: number;
                   devolver_ao_automatico?: boolean;
+                  motivo?: string;
                 } = {
                   conversation_id: conversation.id,
                   expected_revision: conversation.service_revision,
@@ -1247,6 +1263,7 @@ export function ConversationHeader({
                 if (contatoTravadoComEquipe) {
                   escolha.devolver_ao_automatico = devolverAoFechar;
                 }
+                if (pedirMotivo) escolha.motivo = motivoDoFechamento;
                 close.mutate(escolha);
               }}
             >
