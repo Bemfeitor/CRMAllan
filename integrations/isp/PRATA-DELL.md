@@ -20,14 +20,25 @@ O canal de atendimento e o processo dos agentes ficam na VPS. Só o Dell inicia 
 - O espelho do Dell usa índices HMAC para CPF e telefone. As projeções contêm informações pessoais e financeiras, inclusive nome e endereço. O banco exige proteção de acesso e de disco. A VPS já mantém o telefone da conversa e, após confirmação, guarda o código IXC do contato. Uma ficha exibida em navegador externo necessariamente atravessa a rede. A ponte transporta só a consulta individual. Não garante que mensagens livres do próprio cliente fiquem restritas à rede do provedor.
 - Confira contagens por fonte, telefone único e compartilhado, mudança de titular, mais de um contrato, fatura já paga, falha do IXC e leitura antiga. O campo liberado em site.json abre a ficha humana após a conferência. Recarregar apenas o conector para aplicar a alteração. Os campos agentes e segunda_via têm liberação independente. Pausa imediata pela VPS com systemctl stop prata-isp. Para pausar somente a coleta, desabilitar a linha coleta marcada prata-isp-v1 na conta do Dell. Não mudar o cron do piloto.
 - Se houver indisponibilidade, não programe retorno automático ao IXC pela VPS. Indique que a consulta não está disponível e encaminhe para a equipe.
-- Na tela, o telefone apresenta candidatos com CPF mascarado. CPF ou telefone isolado não autoriza divulgação ao solicitante. O atendente valida o titular e confirma o vínculo. A primeira implantação mantém essa confirmação. Para assistência autônoma será necessário adicionar verificação por canal previamente cadastrado.
-- Verifique que o CPF digitado na ficha não caia em histórico de mensagens ou telemetria. O cliente pode enviar documentos no texto de uma conversa. Trate esse fluxo à parte antes de habilitar qualquer classificação externa.
+- Na tela, o telefone apresenta candidatos com CPF mascarado. CPF ou telefone isolado não autoriza divulgação ao solicitante. O atendente valida o titular e confirma o vínculo. Com o agente de atendimento ligado, vale a decisão da operadora de 28/12/2026: o CPF ou CNPJ escrito pelo cliente identifica o titular para faturas, Pix e boleto. Quem souber o documento de outra pessoa vê o primeiro nome e as faturas dela; por isso o agente recusa mais de três documentos por atendimento.
+- Verifique que o CPF digitado na ficha não caia em histórico de mensagens ou telemetria. O cliente pode enviar documentos no texto de uma conversa. Com `ISP_AGENTES_JSON` preenchido, o CPF escrito em texto ou transcrito de áudio é trocado por um marcador antes de cada chamada ao modelo de IA (`lib/isp/documento.ts`). Ficam fora: CNPJ, foto de documento e o áudio enviado para transcrição.
 
 ## Dois agentes
 
 O ramo feat/prata-dell-leitura contém as ferramentas do processo de IA. Para usá-las, distribuir a versão revisada do processo, cadastrar versões dos dois agentes e o roteador no mesmo canal. Configurar ISP_AGENTES_JSON no processo dos agentes com organization_id, atendimento e suporte preenchidos com os UUIDs da organização e dos dois agentes publicados. Deixar em branco durante a montagem. A versão atual da VPS não contém essa alteração do motor.
 
-**Atendimento** é o destino padrão. Exemplos de intenção incluem "quero minha fatura", "quais os contratos?" e "qual o vencimento?". Use consultar_resumo_do_acesso somente com identidade conferida. Nunca leia um título aberto como atraso ou informe baixa sem confirmação online. Não peça senhas. Para problemas técnicos, registre o sintoma e transfira a conversa pelo recurso nativo transfer_to_agent ao suporte. O agente de suporte assume no próximo turno. Em caso de falha, faça a transferência humana.
+**Atendimento** é o destino padrão. O modelo recebe quatro ferramentas e nenhuma aceita documento ou código de cliente:
+
+| Ferramenta | O que faz | O que o modelo recebe |
+|---|---|---|
+| `identificar_titular` | Lê o último CPF ou CNPJ válido que o cliente escreveu neste atendimento, procura no IXC e grava o vínculo do contato | Primeiro nome, ou o próximo passo |
+| `consultar_financeiro` | Lê contratos e faturas em aberto na hora | Plano, bloqueio, vencimento, valor e situação de cada fatura |
+| `enviar_cobranca` | Busca o Pix ou o boleto e envia ao cliente em mensagem própria | Se saiu ou não |
+| `consultar_resumo_do_acesso` | Resumo do espelho | Sessão recente e se há título aberto |
+
+A identificação vale por 30 minutos e é refeita sozinha com o documento que já está na conversa. Uma pessoa que assume o atendimento interrompe as três. Com `segunda_via` desligada no Dell, o Pix fica indisponível e o boleto sai só com a linha digitável. Fatura em aberto não é atraso, e baixa só com a fatura fora da lista. Não peça senhas. Para problemas técnicos, registre o sintoma e transfira a conversa pelo recurso nativo transfer_to_agent ao suporte. O agente de suporte assume no próximo turno. Em caso de falha, faça a transferência humana.
+
+Essas ferramentas usam `/v1/agente/identificar`, `/v1/agente/financeiro` e `/v1/agente/cobranca`. Elas precisam existir nos dois lados da ponte (`portal.py` na VPS e `dell.py` no Dell) antes de preencher `ISP_AGENTES_JSON`, e o campo `agentes` do Dell liga todas de uma vez.
 
 **Suporte** recebe a conversa transferida e usa diagnosticar_acesso_atual. O CRM determina o contato e o Dell exige contrato ativo único. Não aceite do modelo IP, vínculo, dados de login, URL ou comando. A nova leitura do IXC pode conter uma amostra antiga. Se o horário não for confiável, evite inferir queda, peça confirmação do sintoma e encaminhe para o técnico. Reinicialização, alteração de canal e demais escritas ficam fora da lista permitida.
 

@@ -26,7 +26,9 @@ export function motivoDaFalha(causa: unknown): string {
  */
 export async function perguntarAoLeitor<T>(
   acesso: AcessoIsp,
-  caminho: "identificar" | "assinante" | "cobranca" | "instalacao",
+  caminho: "identificar" | "assinante" | "cobranca" | "instalacao"
+    // As do agente de IA: a ponte só abre estas ao processo dele, com resposta reduzida.
+    | "agente/identificar" | "agente/financeiro" | "agente/cobranca",
   cabecalhos: Record<string, string>,
   schema: ZodType<T>,
   sinal?: AbortSignal,

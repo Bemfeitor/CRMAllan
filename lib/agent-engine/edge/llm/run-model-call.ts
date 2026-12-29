@@ -92,6 +92,7 @@ import { chaveDeOrcamentoDaInstalacao } from '../../../instalacao/comportamento'
 import { cobrancaLigadaComMemo } from '../../../instalacao/modulos';
 import { createDefaultRegistry, ehOpenRouterOficial, type ProviderRegistry } from './providers';
 import { buildStablePrefix } from './stable-prefix';
+import { protegerCpfNaChamada } from '@/lib/isp/documento';
 import { semBlocosDeTextoVazios } from './blocos-de-texto-vazios';
 import { chamadaPeloNomeDoCatalogo } from './chamada-pelo-nome-do-catalogo';
 import { medirComposicao } from './composicao';
@@ -968,6 +969,8 @@ function acumularUsoDoPasso(uso: UsoDosPassosDaTentativa, passo: PassoDaTentativ
 }
 
 export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunModelCallInput, deps: RunModelCallDeps = {}) {
+  // Provedor de internet com agentes configurados: o CPF não sai para o modelo. Nas demais organizações, nada muda.
+  input = protegerCpfNaChamada(input);
   // O knob do raciocínio da DeepSeek entra pela fábrica: `deepseekThinking` só é
   // lido pela fábrica `deepseek`, então os outros provedores não têm como mudar.
   const registry = deps.registry ?? createDefaultRegistry({ deepseekThinking: cfg.deepseekThinking });

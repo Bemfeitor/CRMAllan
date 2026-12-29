@@ -20,7 +20,7 @@ const suporte = z.object({
   resultado: z.literal("consulta_ao_vivo"), sessao, rx: z.number().min(-60).max(0).nullable(),
 }).strict().or(semFicha);
 
-type Turno = {
+export type Turno = {
   org: string; conversa: string; contato: string; canal: string; agente: string; roteador: string;
 };
 
@@ -34,37 +34,60 @@ export function papelDoTurno(t: Turno, raw = process.env.ISP_AGENTES_JSON) {
   return null;
 }
 
-// Nenhum ID vem do modelo. Esta consulta vincula o acesso à conversa ativa, ao agente
-// publicado e ao vínculo conferido no atendimento atual. Repetir após o HTTP.
-export const escopoSql = `select v.customer_id, c.service_revision, c.current_demanda_id,
-       d.revision, v.confirmed_at, c.active_agent_set_at, a.published_version_id
-  from conversations c
+// Nenhum ID vem do modelo. O turno vale enquanto a conversa está com este agente, publicado e ativo
+// no roteador, sem pessoa no atendimento. Repetir após o HTTP.
+const colunasDoTurno = `c.service_revision, c.current_demanda_id, d.revision, c.active_agent_set_at, a.published_version_id`;
+const origemDoTurno = `from conversations c
   join contacts p on p.organization_id=c.organization_id and p.id=c.contact_id
-  join isp_vinculos v on v.organization_id=c.organization_id and v.contact_id=p.id
   join ai_routers r on r.organization_id=c.organization_id and r.channel_session_id=c.channel_session_id
   join ai_router_members m on m.organization_id=r.organization_id and m.router_id=r.id
   join ai_agents a on a.organization_id=c.organization_id and a.id=m.agent_id
-  left join demandas d on d.organization_id=c.organization_id and d.contact_id=p.id and d.id=c.current_demanda_id
- where c.organization_id=$1 and c.id=$2 and c.contact_id=$3 and c.channel_session_id=$4
+  left join demandas d on d.organization_id=c.organization_id and d.contact_id=p.id and d.id=c.current_demanda_id`;
+const condicaoDoTurno = `where c.organization_id=$1 and c.id=$2 and c.contact_id=$3 and c.channel_session_id=$4
    and c.active_ai_agent_id=$5 and a.id=$5 and r.id=$6 and r.is_active and a.is_active
    and a.published_version_id is not null and a.paused_at is null and a.archived_at is null
    and c.status='ai_handling' and c.assigned_to_user_id is null and not c.is_group
    and c.assignee_kind is distinct from 'user' and not p.is_anonymized
    and (c.bot_silenced_until is null or c.bot_silenced_until<=now())
-   and c.service_closed_at is null and v.confirmed_at>=c.service_started_at
-   and v.confirmed_at>=now()-interval '30 minutes'
+   and c.service_closed_at is null
    and (c.current_demanda_id is null or (d.id is not null and d.fechada_em is null))
    and ($7::boolean=false or c.active_agent_transfer_at>=c.service_started_at)
    and coalesce(r.config->>'sticky','true')='true'`;
+
+/** O turno antes da identificação: ainda não há titular. */
+export const turnoSql = `select ${colunasDoTurno} ${origemDoTurno} ${condicaoDoTurno}`;
+
+/** O turno com o titular conferido neste atendimento, há no máximo 30 minutos. */
+export const escopoSql = `select v.customer_id, v.confirmed_at, ${colunasDoTurno} ${origemDoTurno}
+  join isp_vinculos v on v.organization_id=c.organization_id and v.contact_id=p.id
+ ${condicaoDoTurno}
+   and v.confirmed_at>=c.service_started_at and v.confirmed_at>=now()-interval '30 minutes'`;
+
+/** Liga o contato ao titular só se o turno ainda vale, na mesma instrução: ninguém assume no meio. */
+export const identificarSql = `insert into isp_vinculos (contact_id, organization_id, customer_id, confirmed_by, confirmed_at)
+ select c.contact_id, c.organization_id, $8::text, null, now() ${origemDoTurno} ${condicaoDoTurno}
+   and c.service_revision is not distinct from $9::bigint
+ on conflict (contact_id) do update set customer_id=excluded.customer_id, confirmed_by=null, confirmed_at=excluded.confirmed_at
+  where isp_vinculos.organization_id=excluded.organization_id
+ returning contact_id`;
+
+export const parametrosDoTurno = (t: Turno, suporte: boolean) =>
+  [t.org, t.conversa, t.contato, t.canal, t.agente, t.roteador, suporte];
+
+/** O endereço e o segredo da ponte. Lança quando a configuração não é desta organização. */
+export function acessoDoTurno(t: Turno, raw = process.env.ISP_LEITURA_JSON) {
+  const [cfg] = z.tuple([acesso]).parse(JSON.parse(raw || "[]"));
+  if (cfg.organization_id !== t.org) throw new Error("organizacao");
+  return cfg;
+}
 
 export async function consultarDoTurno(pool: pg.Pool, t: Turno, acao: "resumo" | "suporte") {
   const falha = { resultado: "indisponivel" } as const;
   if (papelDoTurno(t) !== acao) return falha;
   try {
-    const [cfg] = z.tuple([acesso]).parse(JSON.parse(process.env.ISP_LEITURA_JSON || "[]"));
-    if (cfg.organization_id !== t.org) return falha;
+    const cfg = acessoDoTurno(t);
     async function conferir() {
-      const r = await pool.query(escopoSql, [t.org, t.conversa, t.contato, t.canal, t.agente, t.roteador, acao === "suporte"]);
+      const r = await pool.query(escopoSql, parametrosDoTurno(t, acao === "suporte"));
       if (r.rows.length !== 1 || !/^[1-9]\d{0,14}$/.test(r.rows[0].customer_id)) return null;
       return r.rows[0] as { customer_id: string };
     }

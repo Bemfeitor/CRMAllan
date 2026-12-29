@@ -293,6 +293,7 @@ import {
   textoDaPassagemAoCliente,
 } from './passagem-do-roteador';
 import { consultarDoTurno, papelDoTurno } from '@/lib/isp/agentes';
+import { ferramentasDaRecepcao, type MotorDaRecepcao } from '@/lib/isp/ferramentas-da-recepcao';
 import { ferramentaDePassagemEntreAgentes } from './transferir-agente';
 import {
   hasOpenCaseForContact,
@@ -1187,6 +1188,18 @@ export async function uploadDeVoz(input: {
     .from('whatsapp-media')
     .upload(path, input.audio, { contentType: input.mimeType, upsert: true });
   if (error) throw new Error(`voz_upload_failed: ${error.message}`);
+  return path;
+}
+
+/** O PDF da fatura na pasta da conversa. O nome é o mesmo num retry do job, que regrava em vez de duplicar. */
+async function uploadDaFatura(input: {
+  tenantId: string; conversationId: string; jobId: string; nome: string; base64: string;
+}): Promise<string> {
+  const path = `${input.tenantId}/${input.conversationId}/${input.jobId}-${input.nome}`;
+  const { error } = await createAdminClient().storage
+    .from('whatsapp-media')
+    .upload(path, Buffer.from(input.base64, 'base64'), { contentType: 'application/pdf', upsert: true });
+  if (error) throw new Error(`fatura_upload_failed: ${error.message}`);
   return path;
 }
 
@@ -7025,6 +7038,81 @@ async function executarTurnoDoAgente(
           return consultarDoTurno(pool, turnoIsp, papel);
         },
       });
+    }
+    if (papel === 'resumo') {
+      const enviarCobranca: MotorDaRecepcao['enviar'] = async ({ texto, codigo, pdf }) => {
+        const partes = codigo === null ? 1 : 2;
+        if (falhaPermanenteNoTurno || turnoDescartado || seq + partes > maxSendsPerTurn) return 'nao_enviada';
+        const media = pdf === null ? undefined : {
+          storagePath: await uploadDaFatura({ tenantId, conversationId: input.conversationId, jobId: liveJob().id, ...pdf }),
+          mime: 'application/pdf',
+          type: 'document' as const,
+          filename: pdf.nome,
+        };
+        const envioSeq = seq + 1;
+        let sairam = 0;
+        const enviarParte = async (corpo: string, anexo?: typeof media): Promise<ChannelSendResult> => {
+          if (await pessoaAssumiuDuranteOTurno()) return ENVIO_ABORTADO_PELA_PESSOA;
+          pararDigitando();
+          seq += 1;
+          const resultado = await liveChannel().send({
+            tenantId,
+            leadId,
+            jobId: liveJob().id,
+            jobClaim: claimOfJob(liveJob()),
+            agentOperation,
+            seq,
+            envioSeq,
+            conversationId: input.conversationId,
+            body: corpo,
+            ...(anexo ? { media: anexo } : {}),
+          });
+          if (['sent', 'already_sent', 'queued'].includes(resultado.kind)) sairam += 1;
+          return resultado;
+        };
+        const chain = await runBeforeSend({
+          pool,
+          log: runLog,
+          agentOperation,
+          tenantId,
+          leadId,
+          jobId: liveJob().id,
+          channelSessionId: input.channelSessionId,
+          body: texto,
+          optedOutThisTurn,
+          resposta: eTurnoDeResposta(liveJob()),
+          crmDailyLimit: null,
+          now: clock(),
+          sleep: deps.sleep,
+          lgpd,
+          // Texto do sistema com dado lido agora no provedor, igual a cada pedido repetido do cliente.
+          enforceCommercialRestriction: false,
+          enforceSpinning: false,
+          ...(deps.knobs.disclosureMode !== undefined ? { disclosureMode: deps.knobs.disclosureMode } : {}),
+          // O código fica fora da cadeia: ela pode acrescentar texto, e código com texto não se paga.
+          send: async (finalBody: string) => {
+            const primeira = await enviarParte(finalBody, media);
+            if (codigo === null || sairam === 0) return primeira;
+            const dormir = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+            await dormir(
+              (pacingDoTurno?.knobs.throttleMs ?? 1200) +
+                Math.floor(Math.random() * (pacingDoTurno?.knobs.jitterMaxMs ?? 800)),
+            );
+            return enviarParte(codigo);
+          },
+        });
+        rastroDoEnvio.registrarCadeia(chain);
+        return sairam === partes ? 'enviada' : sairam > 0 ? 'parcial' : 'nao_enviada';
+      };
+      Object.assign(rawTools, ferramentasDaRecepcao({
+        pool,
+        turno: turnoIsp,
+        registrar: (consulta) => {
+          evidenciasComerciais.registrarLeituraRemota('consultar_financeiro', { dados: consulta });
+          valoresConsultados.push(...(consulta.faturas_em_aberto?.lista.map((f) => f.valor) ?? []));
+        },
+        enviar: enviarCobranca,
+      }));
     }
   }
 
