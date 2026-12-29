@@ -27,7 +27,7 @@ import { traduzir } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
-const SELECT_COLS = "id, name, description, color, created_at, updated_at";
+const SELECT_COLS = "id, name, description, color, kind, created_at, updated_at";
 const idSchema = z.string().uuid();
 
 export async function PATCH(

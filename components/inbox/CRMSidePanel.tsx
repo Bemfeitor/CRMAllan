@@ -24,6 +24,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { format } from "date-fns";
 import { ChipDeEtiqueta } from "@/components/tags/ChipDeEtiqueta";
 import { Card } from "@/components/ui/card";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -48,7 +49,9 @@ import { NovaTarefaDaConversa } from "./NovaTarefaDaConversa";
 import { FollowupDoContato } from "./FollowupDoContato";
 import { AssinanteDoProvedor, type EnviosDeCobranca } from "@/components/inbox/atendimento/AssinanteDoProvedor";
 import { DialogoDosModulos } from "./DialogoDosModulos";
+import { HistoricoDeAtendimentos } from "./atendimento/HistoricoDeAtendimentos";
 import { TrilhoDoContato } from "./atendimento/TrilhoDoContato";
+import { atendimentoDaConversa, useAtendimentos } from "@/hooks/inbox/useAtendimentos";
 import { PainelDoContatoAbas } from "./painel-do-contato-abas";
 import type { FormatoDeAtendimento } from "@/lib/aparencia/catalogo";
 import {
@@ -104,6 +107,10 @@ interface Props {
    * abas. Ausente = as quatro abas de sempre (e sempre assim na gaveta do celular).
    */
   formato?: FormatoDeAtendimento | null;
+  /** O nome do departamento da conversa, para o cartão Atendimento da janela. */
+  setor?: string | null;
+  /** `false` = departamento de atendimento: nada de negócio, valor ou venda no painel. */
+  vendas?: boolean;
   /** O que a aba Financeiro da janela mostra no alto: os envios de cobrança. */
   cobranca?: ReactNode;
   /** Leva a segunda via do ERP ao compositor. Ausente = esta pessoa ou esta tela não envia. */
@@ -1241,17 +1248,31 @@ function BotaoDeRecolherDoPainel({
   );
 }
 
+/** Blocos que só fazem sentido para quem vende: somem no departamento de atendimento. */
+const BLOCOS_DE_VENDA: ReadonlySet<IdModuloDaLateral> = new Set([
+  "leads", "compras", "pedidos", "hospedagem", "carteira", "anuncio", "perfil-enriquecido",
+]);
+
 /** Quando começou, por onde veio e com quem está: o cartão da aba Início. */
-function DadosDoAtendimento({ conversation }: { conversation: ConversationWithContact }) {
+function DadosDoAtendimento({ conversation, setor }: { conversation: ConversationWithContact; setor: string | null }) {
   const t = useT();
   const locale = useLocaleDeData();
   const canal = conversation.channel_sessions;
   const inicio = conversation.service_started_at;
+  const { data } = useAtendimentos(conversation);
+  const protocolo = atendimentoDaConversa(data?.data, conversation.id)?.protocolo;
+  const tags = conversation.tags ?? [];
   return (
     <section data-testid="dados-do-atendimento">
       <h3 className="text-xs font-semibold text-text">{t("Atendimento")}</h3>
       <Card className="mt-2 p-3">
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 text-xs">
+          {protocolo && (
+            <>
+              <dt className="text-muted-foreground">{t("Protocolo")}</dt>
+              <dd className="truncate font-medium tabular-nums">{protocolo}</dd>
+            </>
+          )}
           <dt className="text-muted-foreground">{t("Iniciado em")}</dt>
           <dd>{inicio ? shortDate(inicio, locale) : t("Sem registro")}</dd>
           <dt className="text-muted-foreground">{t("Canal")}</dt>
@@ -1260,6 +1281,14 @@ function DadosDoAtendimento({ conversation }: { conversation: ConversationWithCo
           <dd className="truncate">
             {conversation.assigned_to_user_name ??
               (conversation.assigned_to_user_id ? t("Atendente") : t("Sem responsável"))}
+          </dd>
+          <dt className="text-muted-foreground">{t("Departamento")}</dt>
+          <dd className="truncate">{setor ?? t("Sem departamento")}</dd>
+          <dt className="text-muted-foreground">{t("Tags")}</dt>
+          <dd className="flex min-w-0 flex-wrap gap-1">
+            {tags.length > 0
+              ? tags.map((tag) => <Badge key={tag} variant="secondary" className="max-w-full truncate">{tag}</Badge>)
+              : t("Sem tags")}
           </dd>
         </dl>
       </Card>
@@ -1273,6 +1302,8 @@ export function CRMSidePanel({
   onAlternarRecolhido,
   modulosIniciais,
   formato = null,
+  setor = null,
+  vendas = true,
   cobranca,
   enviosDeCobranca,
 }: Props) {
@@ -1331,6 +1362,7 @@ export function CRMSidePanel({
   const [activities, setActivities] = useState<ActivityRow[] | null>(null);
   const [demandas, setDemandas] = useState<DemandaRow[] | null>(null);
   const [fatos, setFatos] = useState<Array<{ id: string; headline: string; body: string }>>([]);
+  const [cadastro, setCadastro] = useState<{ email: string | null; empresa: string | null }>({ email: null, empresa: null });
   const [historico, setHistorico] = useState<Array<{ id: string; desfecho: string; fechada_em: string }>>([]);
   const [anuncios, setAnuncios] = useState<{ origem: AnuncioDeOrigem | null; recente: AnuncioMaisRecente | null }>({ origem: null, recente: null });
   // A recusa de ofertas, decidida no servidor (`crm-summary`). `undefined` = ainda não
@@ -1434,6 +1466,8 @@ export function CRMSidePanel({
           data: {
             enrichment?: (ProspectEnrichment & { collected_at: string }) | null;
             enrichment_error?: boolean;
+            email?: string | null;
+            empresa?: string | null;
             personalizacao?: PersonalizacaoProspeccao | null;
             leads: LeadRow[];
             orders: OrderRow[];
@@ -1451,6 +1485,7 @@ export function CRMSidePanel({
         setSummaryContactId(contactId);
         setEnrichment(r.data.enrichment ?? null);
         setEnrichmentError(r.data.enrichment_error ?? false);
+        setCadastro({ email: r.data.email ?? null, empresa: r.data.empresa ?? null });
         setPersonalizacao(r.data.personalizacao ?? null);
         setLeads(r.data.leads);
         // A TROCA DE FUNIL cria um negócio que ESTE painel nunca viu, e o
@@ -1655,6 +1690,12 @@ export function CRMSidePanel({
           {contact?.phone_number && (
             <div className="text-xs text-muted-foreground">{phoneForDisplay(contact.phone_number)}</div>
           )}
+          {formato === "janela" && summaryContactId === contactId && (cadastro.email || cadastro.empresa) && (
+            <div className="space-y-0.5 text-xs text-muted-foreground">
+              {cadastro.email && <p className="truncate" title={cadastro.email}>{cadastro.email}</p>}
+              {cadastro.empresa && <p className="truncate" title={cadastro.empresa}>{cadastro.empresa}</p>}
+            </div>
+          )}
           {/*
             OS ATALHOS DO CARD (#3487), logo abaixo do telefone — que é o dado
             que eles usam. `tel:` aqui é o caso (a) da issue: um clique disca no
@@ -1668,7 +1709,7 @@ export function CRMSidePanel({
           />
           <div className="flex flex-wrap gap-2 pt-1">
             {contactId&&conversation?<Link className="underline" href={`/app/agenda?contato=${contactId}&conversa=${conversation.id}`}>{t("Marcar compromisso")}</Link>:null}
-            <Button
+            {vendas && <Button
               size="sm"
               variant="outline"
               className="h-11 px-2 text-xs lg:h-7"
@@ -1677,7 +1718,7 @@ export function CRMSidePanel({
             >
               <Users size={12} className="mr-1" weight="regular" aria-hidden />
               {leadDialogOpen && defaultPipeline.isLoading ? t("Carregando…") : t("Novo negócio")}
-            </Button>
+            </Button>}
             {contactId && podeCriarTarefa && (
               <Button
                 size="sm"
@@ -1697,7 +1738,7 @@ export function CRMSidePanel({
               recusa de qualquer origem, ou sem conseguir ler, o botão não aparece.
               Depois de marcar, o painel relê o resumo (o negócio foi para Perdido).
             */}
-            {contactId && !readonly && podeMarcarSemInteresse && !contact?.is_anonymized &&
+            {vendas && contactId && !readonly && podeMarcarSemInteresse && !contact?.is_anonymized &&
               summaryContactId === contactId && !erro && recusaDeOfertas === null && (
                 <BotaoMarcarSemInteresse contactId={contactId} compacto onMarcado={recarregar} />
               )}
@@ -2126,17 +2167,17 @@ export function CRMSidePanel({
   const identidade = (
     <div data-testid="inbox-identidade-do-contato" className="flex items-center gap-2">
       {/*
-        Avatar de INICIAIS: o painel não tem foto de contato (o CRM não
-        guarda uma) e o mockup pede o círculo do avatar. Ele é decoração —
+        A foto do contato, quando o canal a trouxe, ou as iniciais. Decoração —
         `aria-hidden` —, e o nome ao lado é o texto que o leitor de tela lê.
       */}
-      <span
-        data-testid="inbox-avatar-do-contato"
-        aria-hidden
-        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground"
-      >
-        {iniciaisDoNome(displayName)}
-      </span>
+      <Avatar data-testid="inbox-avatar-do-contato" aria-hidden className="h-8 w-8 shrink-0">
+        {contact?.avatar_storage_path && !contact.is_anonymized ? (
+          <AvatarImage src={`/api/v1/contacts/${contact.id}/avatar`} alt="" className="object-cover" />
+        ) : null}
+        <AvatarFallback className="bg-muted text-xs font-semibold text-muted-foreground">
+          {iniciaisDoNome(displayName)}
+        </AvatarFallback>
+      </Avatar>
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold" title={displayName}>
           {displayName}
@@ -2203,14 +2244,19 @@ export function CRMSidePanel({
           identidade={identidade}
           topo={<DialogoDosModulos modulos={modulos} capacidades={capacidades} onSalvos={setModulos} />}
           aviso={avisoDaLeitura}
-          modulos={modulos}
+          modulos={vendas ? modulos : modulos.filter((m) => !BLOCOS_DE_VENDA.has(m.id))}
           conteudo={conteudo}
           provedor={capacidades.includes("provedor")}
           recolhido={recolhido}
           onAlternarRecolhido={onAlternarRecolhido}
           destaques={{
-            inicio: <DadosDoAtendimento conversation={conversation} />,
-            cliente: negocioEmDestaque,
+            inicio: (
+              <>
+                <DadosDoAtendimento conversation={conversation} setor={setor} />
+                <HistoricoDeAtendimentos conversation={conversation} />
+              </>
+            ),
+            cliente: vendas ? negocioEmDestaque : null,
             financeiro: cobranca,
           }}
         />

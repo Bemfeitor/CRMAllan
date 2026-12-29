@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { apiClient } from "@/lib/api/client";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { useT } from "@/hooks/i18n/useT";
+import type { TipoDeDepartamento } from "@/lib/atendimento/departamento";
 import type { AvailabilitySchedule } from "@/lib/schemas/routing";
 import { ATTENDANTS_KEY, type AttendantAvailability } from "@/hooks/team/useAttendants";
 
@@ -35,6 +36,8 @@ export interface Sector {
    * jornada do atendente (`AvailabilitySchedule`).
    */
   schedule: AvailabilitySchedule;
+  /** `comercial` vende; `atendimento` cuida de quem já é cliente (migration 9815). */
+  kind?: TipoDeDepartamento;
 }
 
 const SECTORS_KEY = ["team", "sectors"] as const;
@@ -73,6 +76,7 @@ export function useCreateSector() {
       name: string;
       description: string | null;
       schedule?: AvailabilitySchedule;
+      kind?: TipoDeDepartamento;
     }) =>
       apiClient.post<{ data: Sector }>("/api/v1/attendants/sectors", input),
     onError: (err) => showApiError(err),
@@ -98,6 +102,7 @@ export function useUpdateSector() {
         schedule?: AvailabilitySchedule;
         /** `#rrggbb` ou `null` (apagar a cor). Validado no Zod e no CHECK. */
         color?: string | null;
+        kind?: TipoDeDepartamento;
       };
     }) =>
       apiClient.patch<{ data: Sector }>(`/api/v1/attendants/sectors/${id}`, patch),

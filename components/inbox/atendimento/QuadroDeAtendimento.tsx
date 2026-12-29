@@ -34,6 +34,7 @@ interface Props {
   filas: ReadonlyArray<{ id: string; name: string }>;
 }
 
+const SEM_DEPARTAMENTO = "sem";
 const CAMPO = "h-9 min-w-0 rounded-md border border-border bg-surface px-3 text-sm";
 
 function iniciais(nome: string): string {
@@ -110,6 +111,8 @@ export function QuadroDeAtendimento({ selecionada, onAbrir, filas }: Props) {
   const cache = useQueryClient();
   const [numero, setNumero] = useState("");
   const [atendente, setAtendente] = useState("");
+  const [departamento, setDepartamento] = useState("");
+  const [tag, setTag] = useState("");
   const [busca, setBusca] = useState("");
   const [aba, setAba] = useState<"abertos" | "encerrados">("abertos");
   const { data: numeros } = useChannelSessions();
@@ -126,17 +129,24 @@ export function QuadroDeAtendimento({ selecionada, onAbrir, filas }: Props) {
     return [...nomes].sort((a, b) => a[1].localeCompare(b[1]));
   }, [conversas, t]);
 
+  const tags = useMemo(
+    () => [...new Set(conversas.flatMap((c) => c.tags ?? []))].sort((a, b) => a.localeCompare(b)),
+    [conversas],
+  );
+
   const quadro = useMemo(() => {
     const termo = busca.trim().toLocaleLowerCase();
     const digitos = termo.replace(/\D/g, "");
     const visiveis = conversas.filter((c) => {
       if (atendente && c.assigned_to_user_id !== atendente) return false;
+      if (departamento && (departamento === SEM_DEPARTAMENTO ? c.sector_id : c.sector_id !== departamento)) return false;
+      if (tag && !(c.tags ?? []).includes(tag)) return false;
       if (!termo) return true;
       return rotuloDoContato(c.contacts, t).toLocaleLowerCase().includes(termo) ||
         (digitos.length >= 4 && (c.contacts?.phone_number ?? "").replace(/\D/g, "").includes(digitos));
     });
     return montarQuadro(visiveis, { fuso, automaticoDaOrg, agora });
-  }, [conversas, busca, atendente, fuso, automaticoDaOrg, agora, t]);
+  }, [conversas, busca, atendente, departamento, tag, fuso, automaticoDaOrg, agora, t]);
 
   const abertos = quadro.emAndamento.length + quadro.emEspera.length + quadro.naAutomacao.length;
   const setorDe = (c: Conversa) => filas.find((f) => f.id === c.sector_id)?.name;
@@ -194,6 +204,20 @@ export function QuadroDeAtendimento({ selecionada, onAbrir, filas }: Props) {
             <option value="">{t("Todos os atendentes")}</option>
             {atendentes.map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}
           </select>
+          {filas.length > 0 && (
+            <select aria-label={t("Departamento")} value={departamento} onChange={(e) => setDepartamento(e.target.value)} className={cn(CAMPO, "max-w-48")}>
+              <option value="">{t("Todos os departamentos")}</option>
+              {filas.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+              <option value={SEM_DEPARTAMENTO}>{t("Sem departamento")}</option>
+            </select>
+          )}
+          {(tags.length > 0 || tag) && (
+            <select aria-label={t("Tag")} value={tag} onChange={(e) => setTag(e.target.value)} className={cn(CAMPO, "max-w-40")}>
+              <option value="">{t("Todas as tags")}</option>
+              {/* A escolhida continua na lista mesmo se a última conversa com ela saiu do quadro. */}
+              {(tags.includes(tag) || !tag ? tags : [tag, ...tags]).map((nome) => <option key={nome} value={nome}>{nome}</option>)}
+            </select>
+          )}
           <Link href="/app/inbox?ver=lista" className={cn(CAMPO, "leading-9 font-medium hover:border-accent")}>
             {t("Ver em lista")}
           </Link>

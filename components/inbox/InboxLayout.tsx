@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useAuth, usePermission } from "@/hooks/auth/AuthProvider";
 import { useSectors } from "@/hooks/team/useSectors";
+import { mostraVendas } from "@/lib/atendimento/departamento";
 import { roleAtLeast } from "@/lib/auth/types";
 import { useBulkConversations, type AcaoEmLote } from "@/hooks/inbox/useBulkConversations";
 import { useSelecaoEmLote } from "@/hooks/inbox/useSelecaoEmLote";
@@ -1616,6 +1617,7 @@ function InboxNoEscopo({
               botaoBuscaRef={botaoBuscaRef}
               onAbrirFicha={abrirFicha}
               fichaAberta={fichaAberta}
+              pedirMotivo={formatoDeAtendimento === "janela"}
             />
             {buscaAberta && (
               <div className="flex items-center gap-2 border-b border-border px-4 py-1.5">
@@ -1779,6 +1781,8 @@ function InboxNoEscopo({
           onAlternarRecolhido={alternarPainelDoContato}
           modulosIniciais={modulosDaLateral}
           formato={emJanela ? "janela" : null}
+          setor={filasDaOrganizacao?.data.find((f) => f.id === selectedConversation?.sector_id)?.name ?? null}
+          vendas={!emJanela || mostraVendas(filasDaOrganizacao?.data ?? [], selectedConversation?.sector_id)}
           cobranca={cobrancaDaJanela}
           enviosDeCobranca={podeEnviarNaJanela ? { onPix: levarPix, onFatura: levarFatura, onTexto: levarTexto } : undefined}
         />}

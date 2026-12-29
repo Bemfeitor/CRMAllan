@@ -158,7 +158,7 @@ async function responderCrmSummary(
   requestId: string,
 ): Promise<Response> {
   const { data: contactScope, error: scopeError } = await supabase.from("contacts")
-    .select("organization_id, is_anonymized, source_metadata, consent").eq("id", contactId).eq("organization_id", organizationId).maybeSingle();
+    .select("organization_id, is_anonymized, source_metadata, consent, email, company_id").eq("id", contactId).eq("organization_id", organizationId).maybeSingle();
   if (scopeError) return fail("internal_error", scopeError.message, 500, { requestId });
   if (!contactScope) return fail("not_found", "Contato não encontrado.", 404, { requestId });
   // Candidates are worker-only. Authorize the contact through RLS first, then
@@ -308,9 +308,17 @@ async function responderCrmSummary(
     linhas.map((a) => tokenDaAtividade(a)),
   );
 
+  // A empresa é um rótulo do cartão: se a leitura dela falhar, o resumo segue sem o nome.
+  const empresa = contactScope.company_id
+    ? await supabase.from("companies").select("name").eq("id", contactScope.company_id)
+        .eq("organization_id", organizationId).maybeSingle()
+    : null;
+
   return ok(
     {
       ...enrichment,
+      email: contactScope.is_anonymized ? null : (contactScope.email ?? null),
+      empresa: (empresa?.data as { name?: string } | null)?.name ?? null,
       leads: leadsResolvidos.map((row) => comCamposDoFunil(row as Record<string, unknown>)),
       orders: orders.data ?? [],
       activities: linhas.map(({ actor_api_token_id: _token, ...a }) => {

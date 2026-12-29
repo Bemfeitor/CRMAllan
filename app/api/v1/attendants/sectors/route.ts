@@ -35,7 +35,7 @@ import { traduzir } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
-const SELECT_COLS = "id, name, description, schedule, color, created_at, updated_at";
+const SELECT_COLS = "id, name, description, schedule, color, kind, created_at, updated_at";
 
 export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
@@ -131,6 +131,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       description: input.description,
       // Omitir horário na criação = `{}` no banco = 24/7 (default da coluna).
       ...(input.schedule ? { schedule: input.schedule } : {}),
+      ...(input.kind ? { kind: input.kind } : {}),
     })
     .select(SELECT_COLS)
     .single();

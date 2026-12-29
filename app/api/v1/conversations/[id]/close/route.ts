@@ -58,6 +58,9 @@ import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
 import { ESCOPO_CONVERSAS_ESCRITA } from "@/lib/api/escopos-do-token";
 import { ApiError } from "@/lib/api/types";
 import { traduzir } from "@/lib/i18n/dicionario";
+import { MOTIVO_MAX } from "@/lib/atendimento/regras-do-atendimento";
+import { faltaTagParaEncerrar } from "@/lib/atendimento/tag-ao-encerrar";
+import { usaEncerramentoSeguro } from "@/lib/conversations/encerramento-seguro";
 import { fecharConversaHandler } from "../_handler";
 
 export const dynamic = "force-dynamic";
@@ -84,6 +87,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const parsed = z.object({
     expected_revision: z.number().int().positive().optional(),
     devolver_ao_automatico: z.boolean().optional(),
+    motivo: z.string().trim().min(1).max(MOTIVO_MAX).optional(),
     safe_close: z.boolean().optional(),
     expected_status: z.enum(["open", "pending", "claimed", "ai_handling", "closed", "resolved", "archived"]).optional(),
     expected_last_inbound_message_id: z.string().uuid().nullable().optional(),
@@ -116,6 +120,22 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   if (teto) return teto;
   const t = (texto: string) => traduzir(texto, authz.idioma ?? "pt-BR");
 
+  // O encerramento condicional (integrações) não registra motivo: aceitar e
+  // descartar diria que gravou.
+  if (parsed.data.motivo !== undefined && usaEncerramentoSeguro({
+    safeClose: parsed.data.safe_close,
+    expectedStatus: parsed.data.expected_status,
+    expectedLastInboundMessageId: parsed.data.expected_last_inbound_message_id,
+    expectedLastInboundAt: parsed.data.expected_last_inbound_at,
+    expectedAssignedToUserId: parsed.data.expected_assigned_to_user_id,
+    expectedSectorId: parsed.data.expected_sector_id,
+  })) {
+    return fail("validation_failed", t("O motivo não é aceito no encerramento condicional."), 422, { requestId });
+  }
+  if (authz.actor.type === "user" && await faltaTagParaEncerrar(authz.supabase, authz.organizationId, id)) {
+    return fail("unprocessable_entity", t("Coloque ao menos uma tag na conversa antes de encerrar."), 422, { requestId });
+  }
+
   try {
     const { conversation, devolucao, already_closed, idempotent_replay } = await fecharConversaHandler(
       authz.supabase,
@@ -138,6 +158,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
         ...(parsed.data.devolver_ao_automatico !== undefined
           ? { devolverAoAutomatico: parsed.data.devolver_ao_automatico }
           : {}),
+        ...(parsed.data.motivo !== undefined ? { motivo: parsed.data.motivo } : {}),
         ...(parsed.data.safe_close !== undefined
           ? { safeClose: parsed.data.safe_close }
           : {}),
