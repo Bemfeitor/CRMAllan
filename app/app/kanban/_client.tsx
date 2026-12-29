@@ -22,7 +22,17 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { ApiError } from "@/lib/api/types";
+import type { DepartamentoDoFunil } from "@/lib/pipelines/departamentos-do-funil";
+import type { ModeloDeFunilDeAtendimento } from "@/lib/pipelines/modelos-de-atendimento";
+import { cn } from "@/lib/utils";
 import {
   Archive,
   ArrowBendUpLeft,
@@ -43,6 +53,7 @@ export interface FunilDaLista {
   position: number;
   is_default: boolean;
   is_client_pipeline?: boolean;
+  sector_id?: string | null;
 }
 
 /**
@@ -86,11 +97,48 @@ function textoDoErro(e: unknown, t: (texto: string) => string): string {
   return t("Não consegui completar essa ação. Tente de novo.");
 }
 
+/** `Select` não aceita valor vazio: estes dois nomes dizem "nenhum". */
+const DA_ORGANIZACAO = "organizacao";
+const SEM_MODELO = "padrao";
+
+function EscolhaDeDepartamento({
+  departamentos,
+  valor,
+  aoMudar,
+  rotulo,
+  disabled,
+}: {
+  departamentos: DepartamentoDoFunil[];
+  valor: string;
+  aoMudar: (id: string) => void;
+  rotulo: string;
+  disabled: boolean;
+}) {
+  const t = useT();
+  return (
+    <Select value={valor} onValueChange={aoMudar} disabled={disabled}>
+      <SelectTrigger aria-label={rotulo} className="sm:w-48">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={DA_ORGANIZACAO}>{t("Sem departamento")}</SelectItem>
+        {departamentos.map((d) => (
+          <SelectItem key={d.id} value={d.id}>
+            {d.name}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
 export function FunisClient({
   funis: funisDoServidor,
   arquivados: arquivadosDoServidor,
   podeGerenciar,
   podeImportar,
+  departamentos = [],
+  departamento = null,
 }: {
   funis: FunilDaLista[];
   /**
@@ -103,6 +151,10 @@ export function FunisClient({
   podeGerenciar: boolean;
   /** Espelha o `requireRole("agent")` de `POST /api/v1/leads/import`. */
   podeImportar: boolean;
+  /** Os departamentos da organização; vazio = a tela de sempre. */
+  departamentos?: DepartamentoDoFunil[];
+  /** O departamento escolhido no endereço: recorta a lista e é o dono do funil novo. */
+  departamento?: string | null;
 }) {
   const t = useT();
   /**
@@ -149,6 +201,11 @@ export function FunisClient({
   const arquivar = useArquivarFunil();
 
   const [novo, setNovo] = useState<string | null>(null);
+  const [donoDoNovo, setDonoDoNovo] = useState<string>(departamento ?? DA_ORGANIZACAO);
+  const [modelo, setModelo] = useState<ModeloDeFunilDeAtendimento | typeof SEM_MODELO>(SEM_MODELO);
+  const novoAtende = departamentos.find((d) => d.id === donoDoNovo)?.kind === "atendimento";
+  // O recorte é só da VISTA: subir e descer continuam medidos na lista inteira.
+  const visiveis = departamento ? funis.filter((f) => f.sector_id === departamento) : funis;
   const [renomeando, setRenomeando] = useState<{ id: string; nome: string } | null>(null);
   const [arquivando, setArquivando] = useState<{ id: string; erro: string | null } | null>(null);
   const [excluindo, setExcluindo] = useState<{ id: string; erro: string | null } | null>(null);
@@ -174,13 +231,20 @@ export function FunisClient({
     const nome = (novo ?? "").trim();
     if (!nome) return;
     setErro(null);
-    criar.mutate(nome, {
+    criar.mutate(
+      {
+        name: nome,
+        ...(donoDoNovo !== DA_ORGANIZACAO ? { sector_id: donoDoNovo } : {}),
+        ...(novoAtende && modelo !== SEM_MODELO ? { modelo } : {}),
+      },
+      {
       onSuccess: (r) => {
         aplicarResposta(r);
         setNovo(null);
       },
       onError: (e) => setErro({ id: null, texto: textoDoErro(e, t) }),
-    });
+    },
+    );
   }
 
   function aplicar(id: string, patch: Parameters<typeof editar.mutate>[0]["patch"]) {
@@ -249,6 +313,27 @@ export function FunisClient({
         data-testid="nome-do-novo-funil"
         disabled={ocupado}
       />
+      {departamentos.length > 0 && (
+        <EscolhaDeDepartamento
+          departamentos={departamentos}
+          valor={donoDoNovo}
+          aoMudar={setDonoDoNovo}
+          rotulo={t("Departamento do novo funil")}
+          disabled={ocupado}
+        />
+      )}
+      {novoAtende && (
+        <Select value={modelo} onValueChange={(v) => setModelo(v as typeof modelo)} disabled={ocupado}>
+          <SelectTrigger aria-label={t("Etapas do novo funil")} className="sm:w-56" data-testid="modelo-do-novo-funil">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={SEM_MODELO}>{t("Etapas padrão")}</SelectItem>
+            <SelectItem value="suporte">{t("Etapas de suporte")}</SelectItem>
+            <SelectItem value="financeiro">{t("Etapas de financeiro")}</SelectItem>
+          </SelectContent>
+        </Select>
+      )}
       <div className="flex gap-2">
         <Button onClick={criarFunil} disabled={ocupado || !novo.trim()} data-testid="confirmar-novo-funil">
           {t("Criar funil")}
@@ -516,8 +601,20 @@ export function FunisClient({
         </p>
       )}
 
-      <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
-        {funis.map((funil, i) => {
+      {visiveis.length === 0 && (
+        <p className="text-sm text-muted-foreground" data-testid="departamento-sem-funil">
+          {t("Este departamento ainda não tem funil. Crie um ou ligue um existente a ele.")}
+        </p>
+      )}
+
+      <ul
+        className={cn(
+          "flex flex-col divide-y divide-border rounded-md border border-border",
+          visiveis.length === 0 && "hidden",
+        )}
+      >
+        {visiveis.map((funil) => {
+          const i = funis.indexOf(funil);
           const renomeandoAqui = renomeando?.id === funil.id ? renomeando : null;
           const arquivandoAqui = arquivando?.id === funil.id ? arquivando : null;
           const erroDaLinha = erro?.id === funil.id ? erro.texto : null;
@@ -620,6 +717,21 @@ export function FunisClient({
                     </Link>
                   )}
                 </div>
+
+                {departamentos.length > 0 &&
+                  (podeGerenciar ? (
+                    <EscolhaDeDepartamento
+                      departamentos={departamentos}
+                      valor={funil.sector_id ?? DA_ORGANIZACAO}
+                      aoMudar={(id) => aplicar(funil.id, { sector_id: id === DA_ORGANIZACAO ? null : id })}
+                      rotulo={`${t("Departamento de")} «${funil.name}»`}
+                      disabled={ocupado}
+                    />
+                  ) : (
+                    <span className="shrink-0 text-xs text-muted-foreground">
+                      {departamentos.find((d) => d.id === funil.sector_id)?.name}
+                    </span>
+                  ))}
 
                 <span className="shrink-0 text-xs text-muted-foreground">/{funil.slug}</span>
 

@@ -20,7 +20,14 @@ import {
   validarNomeDeFunil,
   type FunilEditavel,
 } from "@/lib/pipelines/pipeline-editing";
-import { conflitoDoBanco, corpo, lerFunis } from "./_funis";
+import {
+  CHAVES_DE_MODELO,
+  MODELOS_DE_FUNIL_DE_ATENDIMENTO,
+  VOCABULARIO_DE_ATENDIMENTO,
+  type ModeloDeFunilDeAtendimento,
+} from "@/lib/pipelines/modelos-de-atendimento";
+import { slugDeNome } from "@/lib/leads/stage-editing";
+import { conflitoDoBanco, corpo, departamentoExiste, lerFunis } from "./_funis";
 import { listPipelinesHandler } from "./_handler";
 import { IDIOMA_PADRAO } from "@/lib/i18n/idiomas";
 import { traduzir } from "@/lib/i18n/dicionario";
@@ -60,12 +67,24 @@ const bodySchema = z
   .object({
     name: z.string().min(1).max(80),
     description: z.string().max(280).nullable().optional(),
+    /** Departamento dono do funil. */
+    sector_id: z.uuid().nullable().optional(),
+    /** Etapas prontas de um departamento de atendimento, no lugar das de venda. */
+    modelo: z.enum(CHAVES_DE_MODELO).optional(),
   })
   .strict();
 
 /** As etapas com que o funil nasce, já com a régua de posição do board. */
-function etapasIniciais(orgId: string, pipelineId: string) {
-  return ETAPAS_INICIAIS.map((etapa, i) => ({
+function etapasIniciais(orgId: string, pipelineId: string, modelo?: ModeloDeFunilDeAtendimento) {
+  const etapas = modelo
+    ? MODELOS_DE_FUNIL_DE_ATENDIMENTO[modelo].etapas.map((name, i, todas) => ({
+        name,
+        slug: slugDeNome(name, [], "etapa"),
+        is_won: i === todas.length - 1,
+        is_lost: false,
+      }))
+    : ETAPAS_INICIAIS;
+  return etapas.map((etapa, i) => ({
     organization_id: orgId,
     pipeline_id: pipelineId,
     name: etapa.name,
@@ -120,6 +139,13 @@ export async function POST(req: NextRequest): Promise<Response> {
     return fail("internal_error", (err as Error).message, 500, { requestId });
   }
 
+  const { sector_id: sectorId, modelo } = parsed.data;
+  if (sectorId && !(await departamentoExiste(supabase, orgId, sectorId))) {
+    return fail("unprocessable_entity", t("Esse departamento não existe mais. Recarregue a página."), 422, {
+      requestId,
+    });
+  }
+
   // ⚠️ VALIDAR ANTES DE TOCAR O BANCO. O índice único é a rede de segurança, não
   // a primeira linha: um 23505 cru não diz QUAL funil já tem esse nome.
   const veredito = validarNomeDeFunil(name, funis, null);
@@ -139,6 +165,8 @@ export async function POST(req: NextRequest): Promise<Response> {
     // criado sem funil escolhido não teria para onde ir. `uniq_..._org_default`
     // é parcial, então só os ativos disputam esse lugar.
     is_default: funis.filter((f) => !f.is_archived).length === 0,
+    ...(sectorId ? { sector_id: sectorId } : {}),
+    ...(modelo ? { vocabulary: VOCABULARIO_DE_ATENDIMENTO } : {}),
   };
 
   const { data: criado, error } = await supabase
@@ -156,7 +184,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const { error: etapasErr } = await supabase
     .from("crm_stages")
-    .insert(etapasIniciais(orgId, pipelineId));
+    .insert(etapasIniciais(orgId, pipelineId, modelo));
 
   // ⚠️ COMPENSAÇÃO, PORQUE SÃO DUAS ESCRITAS SEM TRANSAÇÃO. Um funil sem etapa é
   // quadro morto: o board abre sem coluna nenhuma, não recebe negócio, e quem
@@ -187,7 +215,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     resourceType: "crm_pipeline",
     resourceId: pipelineId,
     requestId,
-    metadata: { name, slug: row.slug, is_default: row.is_default },
+    metadata: { name, slug: row.slug, is_default: row.is_default, sector_id: sectorId ?? null, modelo: modelo ?? null },
   });
 
   // Relê em vez de espelhar o que foi pedido: a tela mostra o que o banco tem.

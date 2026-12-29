@@ -30,6 +30,7 @@ import { CalendarioDoFunil } from "@/components/kanban/CalendarioDoFunil";
 import { ListaDoFunil } from "@/components/kanban/ListaDoFunil";
 import { FilterBar } from "@/components/kanban/FilterBar";
 import { BulkActionBar } from "@/components/kanban/BulkActionBar";
+import { LinguagemDoFunil } from "@/components/kanban/LinguagemDoFunil";
 import { NewLeadDialog } from "@/components/kanban/NewLeadDialog";
 import { Button } from "@/components/ui/button";
 import {
@@ -50,6 +51,7 @@ import { DotsThree, Plus } from "@/lib/ui/icons";
 import type { LeadFilters } from "@/lib/kanban/filters";
 import { applyFilters, filtersFromParams, filtersToParams } from "@/lib/kanban/filters";
 import type { Pipeline, Stage } from "@/lib/kanban/types";
+import type { DepartamentoDoFunil } from "@/lib/pipelines/departamentos-do-funil";
 import { camposDoFunil } from "@/lib/leads/campos-do-funil";
 import { categoriaDoMotivo } from "@/lib/leads/motivos-de-perda-do-funil";
 import { hrefDaPaginaDoNegocio } from "@/lib/leads/pagina-do-negocio";
@@ -84,6 +86,8 @@ export function PipelinePageClient({
   initialName,
   role,
   funis,
+  departamentos = [],
+  departamento = null,
   funilInicial,
   etapasIniciais,
 }: {
@@ -95,7 +99,11 @@ export function PipelinePageClient({
    * partição da tela de Funis. É o que alimenta o seletor de troca rápida do
    * cabeçalho; sem ele o quadro não sabe que existem outros funis.
    */
-  funis: Array<{ id: string; name: string }>;
+  funis: Array<{ id: string; name: string; sector_id?: string | null }>;
+  /** Os departamentos da organização; vazio = sem seletor. */
+  departamentos?: DepartamentoDoFunil[];
+  /** O dono deste funil; `null` = funil da organização, que vende como sempre. */
+  departamento?: DepartamentoDoFunil | null;
   /**
    * O FUNIL, da leitura leve — `crm_pipelines` menos os negócios (#3172, item 4
    * do CR). É dele que a aba Lista tira o `settings` da ficha e o vocabulário,
@@ -325,9 +333,14 @@ export function PipelinePageClient({
    */
   const verTodosOsFunis = !podeTrocar && !arquivado && ROLE_RANK[role] >= ROLE_RANK.agent;
 
+  const vende = departamento?.kind !== "atendimento";
+  // Só departamento que tem funil: escolher um vazio não levaria a lugar nenhum.
+  const comFunil = departamentos.filter((d) => funis.some((f) => f.sector_id === d.id));
+
   return (
     // #5469: a cor de cada número nasce UMA vez por tela e desce por contexto
     // até o rótulo do canal no card — a mesma cor da Inbox para o mesmo número.
+    <LinguagemDoFunil vende={vende}>
     <CoresDosCanaisProvider>
     {/* O chat flutuante (responder sem sair do quadro) vale para a tela do
         funil inteira: o card pede, a janela aparece por cima, e fechar não
@@ -456,6 +469,30 @@ export function PipelinePageClient({
           data-testid="acoes-do-cabecalho"
           className="flex shrink-0 flex-wrap items-center justify-end gap-2 max-md:contents max-lg:min-w-0 max-lg:shrink"
         >
+          {comFunil.length > 0 && (
+            <Select
+              value={departamento?.id}
+              onValueChange={(id) => {
+                const destino = funis.find((f) => f.sector_id === id);
+                if (destino && id !== departamento?.id) router.push(`/app/pipelines/${destino.id}`);
+              }}
+            >
+              <SelectTrigger
+                aria-label={t("Departamento")}
+                data-testid="departamento-do-funil"
+                className="h-9 w-auto min-w-36 max-md:hidden"
+              >
+                <SelectValue placeholder={t("Departamento")} />
+              </SelectTrigger>
+              <SelectContent>
+                {comFunil.map((d) => (
+                  <SelectItem key={d.id} value={d.id}>
+                    {d.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
           {verTodosOsFunis && (
             <Link
               href="/app/kanban?lista=1"
@@ -624,7 +661,7 @@ export function PipelinePageClient({
                 bottom: "calc(env(safe-area-inset-bottom) + var(--rodape-ocupado, 0px) + 1rem)",
               }}
             >
-              <Plus size={16} className="mr-2" /> {t("Novo negócio")}
+              <Plus size={16} className="mr-2" /> {t(vende ? "Novo negócio" : "Novo atendimento")}
             </Button>
           )}
         </div>
@@ -741,5 +778,6 @@ export function PipelinePageClient({
     </div>
     </ChatFlutuanteProvider>
     </CoresDosCanaisProvider>
+    </LinguagemDoFunil>
   );
 }

@@ -6,6 +6,8 @@ import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { createClient } from "@/lib/supabase/server";
 import { traduzir } from "@/lib/i18n/dicionario";
+import { SeletorDeDepartamento } from "@/components/kanban/SeletorDeDepartamento";
+import { departamentosDaOrg } from "@/lib/pipelines/departamentos-do-funil";
 import { FunisClient, type FunilDaLista } from "./_client";
 
 export const dynamic = "force-dynamic";
@@ -43,7 +45,7 @@ export const metadata: Metadata = { title: "Funis" };
 export default async function KanbanPickerPage({
   searchParams,
 }: {
-  searchParams?: Promise<{ lista?: string }>;
+  searchParams?: Promise<{ lista?: string; departamento?: string }>;
 }) {
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);
@@ -61,7 +63,7 @@ export default async function KanbanPickerPage({
     // invisível e indestrutível: quem arquivou não tinha como ver, tirar do
     // arquivo nem excluir o que arquivou. A separação passou para a partição
     // abaixo — a lista de trabalho continua só com os vivos.
-    .select("id, name, slug, description, position, is_default, is_client_pipeline, is_archived")
+    .select("id, name, slug, description, position, is_default, is_client_pipeline, is_archived, sector_id")
     .eq("organization_id", activeOrg.orgId)
     .order("position");
 
@@ -71,9 +73,14 @@ export default async function KanbanPickerPage({
   // antes: arquivado não conta para a quantidade — um funil vivo e um na gaveta
   // é o caso de um funil só. `?lista=1` vence a contagem porque a lista é onde
   // se cria o segundo funil (e se tira o arquivado da gaveta).
-  const pediuALista = (await searchParams)?.lista === "1";
+  const query = await searchParams;
+  const pediuALista = query?.lista === "1";
   const funilUnico = funis.length === 1 ? (funis[0] ?? null) : null;
   if (funilUnico && !pediuALista) redirect(`/app/pipelines/${funilUnico.id}`);
+
+  const departamentos = await departamentosDaOrg(supabase, activeOrg.orgId);
+  // Departamento desconhecido no endereço = nenhum recorte.
+  const departamento = departamentos.find((d) => d.id === query?.departamento)?.id ?? null;
 
   const podeGerenciar = ROLE_RANK[activeOrg.role] >= ROLE_RANK.manager;
   // O arquivo só vai para quem pode mexer nele: tirar do arquivo e excluir são
@@ -100,7 +107,15 @@ export default async function KanbanPickerPage({
         <h1 className="text-2xl font-semibold tracking-tight">{t("Funis")}</h1>
       </header>
 
+      <SeletorDeDepartamento
+        departamentos={departamentos}
+        atual={departamento}
+        caminho="/app/kanban?lista=1"
+      />
+
       <FunisClient
+        departamentos={departamentos}
+        departamento={departamento}
         funis={funis}
         arquivados={arquivados}
         podeGerenciar={podeGerenciar}

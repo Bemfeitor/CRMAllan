@@ -40,7 +40,7 @@ import {
   type FunilEditavel,
 } from "@/lib/pipelines/pipeline-editing";
 import { chaveDeCampoDoFunilSchema } from "@/lib/schemas/settings";
-import { conflitoDoBanco, corpo, lerDependencias, lerFunis } from "../_funis";
+import { conflitoDoBanco, corpo, departamentoExiste, lerDependencias, lerFunis } from "../_funis";
 import { IDIOMA_PADRAO } from "@/lib/i18n/idiomas";
 import { traduzir } from "@/lib/i18n/dicionario";
 
@@ -81,6 +81,8 @@ const bodySchema = z
      */
     is_archived: z.boolean().optional(),
     depois_de: z.string().min(1).nullable().optional(),
+    /** Departamento dono do funil; `null` devolve o funil à organização. */
+    sector_id: z.uuid().nullable().optional(),
     /**
      * A ORDEM DOS CAMPOS PERSONALIZADOS (#4043) — as CHAVES, na ordem nova.
      *
@@ -107,6 +109,7 @@ type PatchDoFunil = {
   is_default?: boolean;
   is_client_pipeline?: boolean;
   is_archived?: boolean;
+  sector_id?: string | null;
   /**
    * O jsonb do funil, com `fields` na ordem nova (#4043). Só chega aqui pelo
    * caminho de `ordem_dos_campos`, e sempre com as outras chaves preservadas.
@@ -273,6 +276,15 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   if (pedido.name !== undefined) patchDoAlvo.name = pedido.name.trim();
   if (pedido.description !== undefined) {
     patchDoAlvo.description = pedido.description?.trim() || null;
+  }
+
+  if (pedido.sector_id !== undefined) {
+    if (pedido.sector_id && !(await departamentoExiste(supabase, orgId, pedido.sector_id))) {
+      return fail("unprocessable_entity", t("Esse departamento não existe mais. Recarregue a página."), 422, {
+        requestId,
+      });
+    }
+    patchDoAlvo.sector_id = pedido.sector_id;
   }
 
   // Tirar do arquivo é update SIMPLES: nenhum índice a disputar (nem o de slug

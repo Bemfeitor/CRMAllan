@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useWatch } from "react-hook-form";
 import { useActiveOrg, useModulosLigados } from "@/hooks/auth/AuthProvider";
-import { useT } from "@/hooks/i18n/useT";
+import { useFunilVende, useTDoFunil } from "@/components/kanban/LinguagemDoFunil";
 import {
   Dialog,
   DialogContent,
@@ -42,7 +42,8 @@ interface Props {
 }
 
 export function EditLeadDialog({ open, onOpenChange, lead, pipelineId }: Props) {
-  const t = useT();
+  const t = useTDoFunil();
+  const vende = useFunilVende();
   const org = useActiveOrg();
   // O portão da instalação (#6420, fatia 1): sem o módulo ligado, a seção de
   // faturação não existe na tela — e a API também recusa os campos.
@@ -106,6 +107,7 @@ export function EditLeadDialog({ open, onOpenChange, lead, pipelineId }: Props) 
           </div>
 
           <div className="grid grid-cols-2 gap-3">
+            {vende && (
             <div className="space-y-2">
               {/* O rótulo segue a moeda do NEGÓCIO (a organização é a reserva):
                   `R$` em duro mentia para quem opera em euro. */}
@@ -143,6 +145,7 @@ export function EditLeadDialog({ open, onOpenChange, lead, pipelineId }: Props) 
                 </>
               )}
             </div>
+            )}
             <div className="space-y-2">
               <Label htmlFor="expected_close_date">{t("Fechamento previsto")}</Label>
               <Input
@@ -156,6 +159,7 @@ export function EditLeadDialog({ open, onOpenChange, lead, pipelineId }: Props) 
           {/* A MENSALIDADE (fatia 1 da #3602): o negócio de setup + mensalidade
               aparece com os dois valores no card, e este é o lugar de mudá-los.
               Apagar o valor recorrente limpa periodicidade e duração junto. */}
+          {vende && (
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
               <Label htmlFor="valorRecorrenteReais">
@@ -193,6 +197,7 @@ export function EditLeadDialog({ open, onOpenChange, lead, pipelineId }: Props) 
               )}
             </div>
           </div>
+          )}
 
           {faturacaoLigada && <CamposDeFaturacao valores={faturacao} onChange={setFaturacao} />}
 
@@ -260,7 +265,7 @@ function ContatoDoNegocioEscolhido({
   contactId: string | null;
   onEscolher: (id: string | null) => void;
 }) {
-  const t = useT();
+  const t = useTDoFunil();
   const [escolhendo, setEscolhendo] = useState(false);
   // `useContact` segura a chamada sem id (`enabled: !!id`): negócio oco não faz
   // requisição nenhuma só para dizer que está oco.
@@ -310,7 +315,7 @@ function BuscaDeContato({
   onEscolher: (id: string) => void;
   onFechar: () => void;
 }) {
-  const t = useT();
+  const t = useTDoFunil();
   const [busca, setBusca] = useState("");
   const termo = busca.trim();
   const { data, isLoading } = useContactList({ search: termo || undefined, limit: 5 });

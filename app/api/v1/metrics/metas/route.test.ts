@@ -108,6 +108,11 @@ function fakeSupabase(dados: Record<string, Linha[]>, erroEm?: string) {
         filtros.push((l) => !(coluna in l) || l[coluna] === valor);
         return builder;
       };
+      builder.is = (coluna: string, valor: null) => {
+        registro.filtros.push([`${coluna} is`, valor]);
+        filtros.push((l) => (l[coluna] ?? null) === valor);
+        return builder;
+      };
       // `.in` entrou com a #4796: a rota lê os DOIS indicadores de meta.
       // Coluna ausente passa, como no `.eq` — é assim que a meta antiga, sem o
       // campo `indicador`, continua sendo lida por quantidade.

@@ -147,6 +147,7 @@ export async function lerMetasDoMes(entrada: {
       )
       .eq("organization_id", orgId)
       .eq("status", "won")
+      .is("nao_comercial_em", null)
       .gte("closed_at", de)
       .lt("closed_at", ate)
       .order("closed_at", { ascending: false })
@@ -199,6 +200,7 @@ export async function lerMetasDoMes(entrada: {
         .select("id", { count: "exact", head: true })
         .eq("organization_id", orgId)
         .eq("status", "won")
+        .is("nao_comercial_em", null)
         .gte("closed_at", de)
         .lt("closed_at", ate);
       if (meta.pipeline_id) consulta = consulta.eq("pipeline_id", meta.pipeline_id);

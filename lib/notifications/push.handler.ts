@@ -3,6 +3,7 @@ import { PAPEL_MINIMO_DA_CENTRAL } from "@/lib/ai/inbox-destino";
 import { marcaDaSaida } from "@/lib/branding/saida";
 import { canalDoEventoDesativado } from "@/lib/channels/desativado";
 import { isMediaPathInOrganization } from "@/lib/messaging/media/upload-validation";
+import { ehNaoComercial } from "@/lib/leads/elegibilidade-comercial";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { NOTIFY_KINDS } from "./kinds";
 import { corpoDoAvisoDeMensagem, marcaDaOrganizacaoNoPush, montarPayloadDeInbound, truncar } from "./push_payload";
@@ -230,11 +231,12 @@ async function leadBits(organizationId: string, leadId: string): Promise<{
   ownerUserId: string | null;
   pipelineId: string | null;
   valor: ReturnType<typeof valorDoNegocio>;
+  naoComercial: boolean;
 }> {
   const admin = createAdminClient();
   const { data } = await admin
     .from("crm_leads")
-    .select("title, owner_user_id, pipeline_id, value_cents, currency")
+    .select("title, owner_user_id, pipeline_id, value_cents, currency, nao_comercial_em")
     .eq("id", leadId)
     .eq("organization_id", organizationId)
     .maybeSingle();
@@ -244,12 +246,14 @@ async function leadBits(organizationId: string, leadId: string): Promise<{
     pipeline_id?: string | null;
     value_cents?: number | null;
     currency?: string | null;
+    nao_comercial_em?: string | null;
   } | null;
   return {
     title: row?.title?.trim() || "Lead",
     ownerUserId: row?.owner_user_id ?? null,
     pipelineId: row?.pipeline_id ?? null,
     valor: valorDoNegocio(row),
+    naoComercial: ehNaoComercial(row),
   };
 }
 
@@ -347,6 +351,9 @@ export const webPushInboundHandler: EventHandler = {
       });
     }
     if (row.event_type === "lead.won") {
+      if (lead.naoComercial) {
+        return { consumer_key: WEB_PUSH_INBOUND_KEY, status: "skipped", detail: "nao_comercial" };
+      }
       // O valor do negócio no título e, no corpo, ao lado de quem ganhou,
       // quantos ganhos o dia já tem e a soma deles na mesma moeda
       // (`./push-de-venda.ts`).

@@ -1,6 +1,7 @@
 "use client";
 import { Droppable } from "@hello-pangea/dnd";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useFunilVende } from "@/components/kanban/LinguagemDoFunil";
 import { useT } from "@/hooks/i18n/useT";
 import { cn } from "@/lib/utils";
 import type { Lead } from "@/lib/types/leads";
@@ -87,6 +88,7 @@ export function StageColumn({
   corNaColuna = false,
 }: StageColumnProps) {
   const t = useT();
+  const vende = useFunilVende();
   // O TOTAL É POR MOEDA (#1531). Antes ele somava todos os `value_cents` e
   // escrevia o resultado na moeda do primeiro negócio: R$ 5.000 e 5.000 € saíam
   // "R$ 10.000,00", um valor que não existe. Agora cada moeda tem o seu total,
@@ -285,7 +287,7 @@ export function StageColumn({
             </span>
           </div>
 
-          {temTotal && (
+          {vende && temTotal && (
             <div
               className={cn(
                 "border-b border-border px-3 py-1.5 text-[11px] tabular-nums",

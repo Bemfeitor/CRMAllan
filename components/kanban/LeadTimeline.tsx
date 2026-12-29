@@ -3,7 +3,7 @@
 import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
 import { useState } from "react";
 
-import { useT } from "@/hooks/i18n/useT";
+import { useTDoFunil } from "@/components/kanban/LinguagemDoFunil";
 import { cn } from "@/lib/utils";
 import {
   activityLabel,
@@ -53,7 +53,7 @@ function Marcador({ item }: { item: TimelineItemView }) {
 
 function Linha({ item, aoVivo }: { item: TimelineItemView; aoVivo?: boolean }) {
   const tagDoIdioma = useTagDeIdioma();
-  const t = useT();
+  const t = useTDoFunil();
   const nome = actorName(
     item.actor_kind ?? null,
     {
@@ -94,7 +94,7 @@ function Linha({ item, aoVivo }: { item: TimelineItemView; aoVivo?: boolean }) {
  * precedência reescrita em componente é rejeição de review.
  */
 export function LeadTimeline({ itens, chegouAoVivo, isLoading, isError }: Props) {
-  const t = useT();
+  const t = useTDoFunil();
   const [abertos, setAbertos] = useState<Set<number>>(new Set());
   const blocos = agrupaTimeline(itens, chegouAoVivo);
 

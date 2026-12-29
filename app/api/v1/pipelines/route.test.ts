@@ -84,6 +84,33 @@ describe("POST /api/v1/pipelines", () => {
     expect(etapas.every((e) => e.organization_id === ORG_ID)).toBe(true);
   });
 
+  it("o modelo de atendimento cria as etapas dele, e só a última encerra", async () => {
+    authOk();
+    const db = makeDb({ pipelines: umFunil() });
+    const { POST } = await import("./route");
+    const res = await POST(reqPost({ name: "Suporte Técnico", modelo: "suporte" }));
+
+    expect(res.status).toBe(201);
+    const etapas = db.escritas.find((e) => e.table === "crm_stages")?.patch as Record<string, unknown>[];
+    expect(etapas.map((e) => e.name)).toEqual([
+      "Novo", "Em triagem", "Em atendimento", "Aguardando cliente", "Visita técnica", "Resolvido",
+    ]);
+    expect(etapas.map((e) => Boolean(e.is_won))).toEqual([false, false, false, false, false, true]);
+    expect(etapas.some((e) => e.is_lost)).toBe(false);
+    expect(new Set(etapas.map((e) => e.slug)).size).toBe(6);
+    expect(db.escritas.find((e) => e.table === "crm_pipelines")?.patch).toMatchObject({
+      vocabulary: { deal: "Atendimento", won: "Resolvido" },
+    });
+  });
+
+  it("modelo desconhecido → 422, e nenhuma escrita", async () => {
+    authOk();
+    const db = makeDb({ pipelines: umFunil() });
+    const { POST } = await import("./route");
+    expect((await POST(reqPost({ name: "X", modelo: "outro" }))).status).toBe(422);
+    expect(db.escritas).toEqual([]);
+  });
+
   it("as etapas entram DEPOIS do funil — antes não haveria pipeline_id para elas", async () => {
     authOk();
     const db = makeDb({ pipelines: umFunil() });

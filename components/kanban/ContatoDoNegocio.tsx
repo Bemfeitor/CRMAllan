@@ -14,7 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useContact } from "@/hooks/contacts/useContact";
 import { useContactList } from "@/hooks/contacts/useContactList";
-import { useT } from "@/hooks/i18n/useT";
+import { useTDoFunil } from "@/components/kanban/LinguagemDoFunil";
 import { chaveDoQuadro } from "@/hooks/kanban/useBoard";
 import { useEditLead } from "@/hooks/kanban/useUpdateLead";
 import {
@@ -98,7 +98,7 @@ export function ContatoDoNegocio({
   lead,
   podeCriarContato = false,
 }: Props) {
-  const t = useT();
+  const t = useTDoFunil();
   const qc = useQueryClient();
   const [criando, setCriando] = useState(false);
   const [vinculo, setVinculo] = useState<string | null | undefined>(undefined);
@@ -168,7 +168,7 @@ function SemContato({
   pipelineId: string;
   onVinculado: (contactId: string) => void;
 }) {
-  const t = useT();
+  const t = useTDoFunil();
   const [aberto, setAberto] = useState(false);
   return (
     <div className="space-y-2" data-testid="negocio-sem-contato">
@@ -220,7 +220,7 @@ function SeletorDeVinculo({
   pipelineId: string;
   onVinculado: (contactId: string) => void;
 }) {
-  const t = useT();
+  const t = useTDoFunil();
   const qc = useQueryClient();
   const [busca, setBusca] = useState("");
   const [erro, setErro] = useState<string | null>(null);
@@ -307,7 +307,7 @@ function ContatoVinculado({
   leadId: string | null;
   onDesvinculado: () => void;
 }) {
-  const t = useT();
+  const t = useTDoFunil();
   const { data, isLoading, isError } = useContact(contactId);
   // A escolha da organização (#5128): quando ela não existe ou a leitura falha,
   // o hook devolve o catálogo inteiro — o comportamento de sempre.
@@ -369,7 +369,7 @@ function RodapeDoVinculo({
   leadId: string | null;
   onDesvinculado: () => void;
 }) {
-  const t = useT();
+  const t = useTDoFunil();
   const [erro, setErro] = useState<string | null>(null);
   const editar = useEditLead(pipelineId);
   if (!leadId) return null;
@@ -439,7 +439,7 @@ function RodapeDoVinculo({
  * não frase de interface, então os dois saem como vieram em qualquer idioma.
  */
 function PessoasRelacionadas({ leadId }: { leadId: string | null }) {
-  const t = useT();
+  const t = useTDoFunil();
   const { data, isLoading, isError } = useContatosRelacionados(leadId);
   if (!leadId) return null;
   if (isError) {
@@ -502,7 +502,7 @@ function PessoasRelacionadas({ leadId }: { leadId: string | null }) {
  * passou por mensagem.
  */
 function AdicionarPeloTelefone({ leadId }: { leadId: string }) {
-  const t = useT();
+  const t = useTDoFunil();
   const [aberto, setAberto] = useState(false);
   if (aberto) {
     return <FormularioDoTelefone leadId={leadId} onFechar={() => setAberto(false)} />;
@@ -522,7 +522,7 @@ function AdicionarPeloTelefone({ leadId }: { leadId: string }) {
 }
 
 function FormularioDoTelefone({ leadId, onFechar }: { leadId: string; onFechar: () => void }) {
-  const t = useT();
+  const t = useTDoFunil();
   const [telefone, setTelefone] = useState("");
   const [nome, setNome] = useState("");
   const [papel, setPapel] = useState("");
@@ -616,7 +616,7 @@ function FormularioDoTelefone({ leadId, onFechar }: { leadId: string; onFechar: 
  * desabilitaria todos os botões ao remover qualquer um.
  */
 function RemoverParticipante({ leadId, pessoa }: { leadId: string; pessoa: ContatoRelacionado }) {
-  const t = useT();
+  const t = useTDoFunil();
   const remover = useRemoverParticipante(leadId);
   // O nome no rótulo acessível: numa lista de pessoas, "Remover" sozinho não diz
   // a quem o botão pertence.
@@ -650,7 +650,7 @@ function RemoverParticipante({ leadId, pessoa }: { leadId: string; pessoa: Conta
  * requisição nenhuma de contatos.
  */
 function AdicionarParticipante({ leadId }: { leadId: string }) {
-  const t = useT();
+  const t = useTDoFunil();
   const [aberto, setAberto] = useState(false);
   if (aberto) {
     return <FormularioDeParticipante leadId={leadId} onFechar={() => setAberto(false)} />;
@@ -680,7 +680,7 @@ function AdicionarParticipante({ leadId }: { leadId: string }) {
  * (upsert no índice único, do lado do servidor).
  */
 function FormularioDeParticipante({ leadId, onFechar }: { leadId: string; onFechar: () => void }) {
-  const t = useT();
+  const t = useTDoFunil();
   const [busca, setBusca] = useState("");
   const [papel, setPapel] = useState("");
   const adicionar = useAdicionarParticipante(leadId);
@@ -761,7 +761,7 @@ function FormularioDeParticipante({ leadId, onFechar }: { leadId: string; onFech
 }
 
 function DadosDoContato({ contato }: { contato: Contact }) {
-  const t = useT();
+  const t = useTDoFunil();
   const nome = nomeDoContato(contato);
   const digitos = (contato.phone_number ?? "").replace(/\D/g, "");
 

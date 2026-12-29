@@ -1,7 +1,7 @@
 "use client";
 import { Draggable } from "@hello-pangea/dnd";
 import { memo, type MouseEvent } from "react";
-import { useT } from "@/hooks/i18n/useT";
+import { useFunilVende, useTDoFunil } from "@/components/kanban/LinguagemDoFunil";
 import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
 import { cn } from "@/lib/utils";
 import { formatValorDoNegocio, MOEDA_PADRAO } from "@/lib/money";
@@ -126,7 +126,8 @@ export const KanbanCard = memo(function KanbanCard({
   somenteLeitura = false,
   naColuna = true,
 }: KanbanCardProps) {
-  const t = useT();
+  const t = useTDoFunil();
+  const vende = useFunilVende();
   const value = formatValor(card.valueCents, card.currency);
   /**
    * A MENSALIDADE, ao lado do valor único (fatia 1 da #3602): o card escreve
@@ -379,6 +380,7 @@ export const KanbanCard = memo(function KanbanCard({
               `card-valor` é o observável do teste: o MESMO elemento carrega o
               valor único e a mensalidade, para nenhuma tela de teste achar que
               "os dois aparecem" olhando dois lugares diferentes. */}
+          {vende && (
           <p
             data-testid="card-valor"
             className={cn(
@@ -399,6 +401,7 @@ export const KanbanCard = memo(function KanbanCard({
             )}
             {!value && !recorrente && "—"}
           </p>
+          )}
 
           {/* ②b o ASSUNTO do negócio (#5825) — logo abaixo do valor, onde o
               gestor já procura o dado do negócio. Cortado em duas linhas (uma no

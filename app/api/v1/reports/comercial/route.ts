@@ -212,6 +212,7 @@ export async function GET(req: NextRequest): Promise<Response> {
       .select(SELECT_DE_NEGOCIOS, contar ? { count: "exact" } : undefined)
       .eq("organization_id", org.orgId)
       .eq("status", "won")
+      .is("nao_comercial_em", null)
       .gte("closed_at", janela.from)
       .lt("closed_at", janela.to)
       .order("closed_at", { ascending: false })
@@ -246,6 +247,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     .select("id", { count: "exact", head: true })
     .eq("organization_id", org.orgId)
     .eq("status", "won")
+    .is("nao_comercial_em", null)
     .is("closed_at", null);
   if (filtro.pipeline_id) consultaSemData = consultaSemData.eq("pipeline_id", filtro.pipeline_id);
   const semData = await consultaSemData;

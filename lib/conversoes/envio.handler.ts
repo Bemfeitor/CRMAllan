@@ -43,6 +43,7 @@
 import { canalQueReportaConversao } from "@/lib/channels/conversao-pelo-canal";
 import type { ChannelConversionInput, ChannelConversionResult } from "@/lib/channels/types";
 import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
+import { ehNaoComercial } from "@/lib/leads/elegibilidade-comercial";
 import { lerCredencial, type DestinoGoogle } from "@/lib/plataformas-de-anuncio/credenciais";
 import { transporteDe, ehPlataformaConhecida } from "@/lib/plataformas-de-anuncio/registry";
 import type {
@@ -140,7 +141,7 @@ export async function processarConversao(
   const etapaGoogle = qualificacao !== undefined && !qualificacao.eventoMeta;
 
   // ⚠️ Filtro de organização junto do id: o client é service-role e bypassa RLS.
-  const campos = "id, status, value_cents, currency, closed_at, contact_id, source_metadata";
+  const campos = "id, status, value_cents, currency, closed_at, contact_id, source_metadata, nao_comercial_em";
   const { data: lead, error } = await admin
     .from("crm_leads")
     .select(campos)
@@ -154,6 +155,7 @@ export async function processarConversao(
       closed_at: string | null;
       contact_id: string | null;
       source_metadata?: unknown;
+      nao_comercial_em?: string | null;
     }>();
 
   if (error) {
@@ -167,6 +169,8 @@ export async function processarConversao(
     };
   }
   if (!lead) return ok("skipped", "lead_inexistente");
+  // Atendimento resolvido e negócio classificado como não comercial não são venda.
+  if (ehNaoComercial(lead)) return ok("skipped", "nao_comercial");
 
   // O filtro que faz `lead.stage_changed` valer a pena escutar: a grande maioria
   // das mudanças de etapa não é fechamento, e sai por aqui sem tocar no banco de

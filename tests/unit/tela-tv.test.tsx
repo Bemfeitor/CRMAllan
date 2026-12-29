@@ -117,6 +117,8 @@ const TABELAS: Record<string, Linha[]> = {
     { organization_id: ORG, id: "d5", status: "won", closed_at: "2026-12-16T15:00:00.000Z", owner_user_id: null, value_cents: 70_000, currency: "BRL", created_at: "2026-12-03T12:00:00.000Z" },
     // Perdido: nunca entra.
     { organization_id: ORG, id: "d6", status: "lost", closed_at: "2026-12-13T15:00:00.000Z", owner_user_id: V2, value_cents: 900_000, currency: "BRL", created_at: "2026-12-03T12:00:00.000Z" },
+    // Atendimento resolvido num funil de atendimento: encerra como ganho e não é venda.
+    { organization_id: ORG, id: "d7", status: "won", closed_at: "2026-12-17T14:00:00.000Z", owner_user_id: V1, value_cents: 800_000, currency: "BRL", created_at: "2026-12-03T12:00:00.000Z", nao_comercial_em: "2026-12-03T12:00:00.000Z" },
     // Lead novo de hoje (aberto) — conta na faixa «Hoje».
     { organization_id: ORG, id: "l1", status: "open", closed_at: null, owner_user_id: null, value_cents: null, currency: null, created_at: "2026-12-17T12:00:00.000Z" },
     // Lead de ontem: não conta em «leads novos».
@@ -152,7 +154,7 @@ const TABELAS: Record<string, Linha[]> = {
 function passaNoFiltro(linha: Linha, filtro: Filtro): boolean {
   const valor = linha[filtro.col];
   if (filtro.op === "eq") return valor === filtro.val;
-  if (filtro.op === "is") return valor === filtro.val;
+  if (filtro.op === "is") return (valor ?? null) === filtro.val;
   if (filtro.op === "in") return filtro.val.includes(valor);
   if (typeof valor !== "string" || typeof filtro.val !== "string") return false;
   if (filtro.op === "gte") return valor >= filtro.val;

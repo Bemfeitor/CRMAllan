@@ -5,7 +5,7 @@ import { useState } from "react";
 import { FormularioDeTarefa } from "@/app/app/tasks/_components/FormularioDeTarefa";
 import { ListaDeTarefas } from "@/app/app/tasks/_components/ListaDeTarefas";
 import { useUser } from "@/hooks/auth/AuthProvider";
-import { useT } from "@/hooks/i18n/useT";
+import { useTDoFunil } from "@/components/kanban/LinguagemDoFunil";
 import { useTasks } from "@/hooks/tasks/useTasks";
 import { resumoDasTarefas, type Tarefa } from "@/lib/tarefas/tipos";
 import { Plus } from "@/lib/ui/icons";
@@ -34,7 +34,7 @@ interface Props {
  * reabrir (#2549) não divergirem entre os dois lugares.
  */
 export function TarefasDoNegocio({ leadId, contactId, podeEditar, aberto }: Props) {
-  const t = useT();
+  const t = useTDoFunil();
   const usuario = useUser();
   const [formAberto, setFormAberto] = useState(false);
   const [emEdicao, setEmEdicao] = useState<Tarefa | null>(null);

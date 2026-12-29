@@ -1,7 +1,7 @@
 "use client";
 
 import { useActiveOrg } from "@/hooks/auth/AuthProvider";
-import { useT } from "@/hooks/i18n/useT";
+import { useFunilVende, useTDoFunil } from "@/components/kanban/LinguagemDoFunil";
 import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -106,7 +106,8 @@ export function NewLeadDialog({
   settings,
   onCreated,
 }: Props) {
-  const t = useT();
+  const t = useTDoFunil();
+  const vende = useFunilVende();
   const org = useActiveOrg();
   // Negócio NOVO nasce na moeda da organização (createLeadHandler).
   const moedaDoValor = org?.currency ?? MOEDA_PADRAO;
@@ -523,6 +524,7 @@ export function NewLeadDialog({
           </div>
 
           <div className="grid grid-cols-2 gap-3">
+            {vende && (
             <div className="space-y-2">
               {/* Negócio novo: o rótulo segue a moeda da organização, que é onde ele
                   vai nascer. `R$` em duro mentia para quem opera em euro. */}
@@ -540,6 +542,7 @@ export function NewLeadDialog({
                 </p>
               )}
             </div>
+            )}
             <div className="space-y-2">
               <Label htmlFor="expected_close_date">{t("Fechamento previsto")}</Label>
               <Input
@@ -556,6 +559,7 @@ export function NewLeadDialog({
               isso que ia para a descrição ou para uma etiqueta, onde nenhum
               relatório enxerga. Opcional: quem vende uma vez só não preenche
               nada e a tela fica como era. */}
+          {vende && (
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
               <Label htmlFor="valorRecorrenteReais">
@@ -595,6 +599,7 @@ export function NewLeadDialog({
               )}
             </div>
           </div>
+          )}
 
           <div className="space-y-2">
             <Label htmlFor="tagsRaw">{t("Tags (separadas por vírgula)")}</Label>

@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import { toast } from "sonner";
-import { useT } from "@/hooks/i18n/useT";
+import { useTDoFunil } from "@/components/kanban/LinguagemDoFunil";
 import { Label } from "@/components/ui/label";
 import {
   Dialog,
@@ -52,7 +52,7 @@ export function FileUploadCustomField({
   onChange,
   disabled = false,
 }: Props) {
-  const t = useT();
+  const t = useTDoFunil();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
