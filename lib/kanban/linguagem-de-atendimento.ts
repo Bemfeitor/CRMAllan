@@ -16,6 +16,7 @@ export const DE_VENDA_PARA_ATENDIMENTO: Readonly<Record<string, string>> = {
   "Tags do negócio": "Tags do atendimento",
   "Contato do negócio": "Contato do atendimento",
   "Fechamento previsto": "Prazo",
+  "Ex: Pedido Maria — combo presente": "Ex: Internet lenta desde ontem",
   "Marcar como ganho": "Marcar como resolvido",
   "Abra um negócio para um contato neste funil.": "Abra um atendimento para um contato neste funil.",
   "Este contato já tem um negócio aberto neste funil.": "Este contato já tem um atendimento aberto neste funil.",
