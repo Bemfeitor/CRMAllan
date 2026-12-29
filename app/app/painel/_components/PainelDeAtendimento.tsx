@@ -96,9 +96,9 @@ export function PainelDeAtendimento() {
   const haTempo = (iso: string) => t("há {tempo}").replace("{tempo}", haQuantoTempo(iso, agora));
 
   return (
-    <div className="flex h-full flex-col gap-4 overflow-y-auto p-4 md:h-[calc(100dvh-var(--faixas-de-cima,0px)-3.5rem-var(--space-6)-max(var(--space-6),var(--rodape-ocupado,0px)))] md:overflow-visible md:p-6">
+    <div className="flex h-full flex-col gap-4 overflow-y-auto md:h-[calc(100dvh-var(--faixas-de-cima,0px)-3.5rem-var(--space-6)-max(var(--space-6),var(--rodape-ocupado,0px)))] md:overflow-visible ">
       <header className="flex flex-wrap items-center gap-3">
-        <h1 className="mr-auto text-2xl font-semibold tracking-tight">{t("Painel de atendimento")}</h1>
+        <h2 className="mr-auto text-lg font-semibold">{t("Conversas por número")}</h2>
         <select
           aria-label={t("Número")}
           value={numero}
