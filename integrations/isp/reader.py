@@ -24,7 +24,8 @@ ROTAS = {
     "su_ticket": "id_cliente",
     "su_oss_chamado": "id_cliente",
 }
-# Recursos que devolvem um documento em vez de linhas. Nenhum grava no ERP.
+# Recursos que devolvem um documento em vez de linhas. `get_pix` registra a cobrança no banco quando a
+# fatura ainda não tem Pix: por isso só é chamado sem `pix_txid` se a configuração trouxer `gerar_pix`.
 ACOES = ("get_boleto", "get_pix")
 FALHAS = (ValueError, KeyError, TypeError, OSError, http.client.HTTPException)
 
@@ -227,7 +228,7 @@ def faturas(cfg, cliente, ler):
             vencimento=data_ou_nada(f.get("data_vencimento")),
             valor_cents=centavos(f.get("valor_aberto") or f.get("valor")),
             linha_digitavel=linha if len(linha) in (47, 48) else None,
-            boleto=bool(linha or f.get("nn_boleto")), pix=bool(f.get("pix_txid"))))
+            boleto=bool(linha or f.get("nn_boleto")), pix=bool(f.get("pix_txid") or cfg.get("gerar_pix"))))
     abertas.sort(key=lambda f: f["vencimento"] or "9999")
     return dict(total=len(abertas), itens=abertas[:12])
 
@@ -273,20 +274,51 @@ def assinante(cfg, org, cliente, ler=listar):
                 chamados=tickets, ordens=visitas, consulta=instante())
 
 
+def crc16(texto):
+    crc = 0xFFFF
+    for byte in texto.encode():
+        crc ^= byte << 8
+        for _ in range(8):
+            crc = ((crc << 1) ^ 0x1021 if crc & 0x8000 else crc << 1) & 0xFFFF
+    return f"{crc:04X}"
+
+
+def codigo_pix(bruto, agora=None):
+    """Copia e cola da resposta do get_pix. PermissionError = o banco não oferece Pix para esta fatura."""
+    resposta = json.loads(bruto)
+    if resposta.get("type") == "error":
+        raise PermissionError()
+    pix = resposta["pix"]
+    dados = pix.get("dadosPix") or {}
+    # Cobrança já paga ou retirada no banco: não é caso de oferecer outra forma, e sim de conferir.
+    if str(dados.get("status") or "").upper().startswith(("CONCLU", "REMOVID")):
+        raise ValueError("pix")
+    calendario = dados.get("calendario") or {}
+    try:
+        criacao = dt.datetime.fromisoformat(str(calendario["criacao"]).replace("Z", "+00:00"))
+        fim = criacao + dt.timedelta(seconds=int(calendario["expiracao"]))
+        vencido = fim <= (agora or dt.datetime.now(dt.timezone.utc))
+    except (KeyError, TypeError, ValueError, OverflowError):
+        vencido = False  # sem prazo legível: cobrança com vencimento ou gateway com outro formato
+    if vencido:
+        raise PermissionError()
+    codigo = (pix.get("qrCode") or {}).get("qrcode") or dados.get("pixCopiaECola")
+    codigo = codigo.strip() if isinstance(codigo, str) else ""
+    if not re.fullmatch(r"000201[^\r\n]{10,990}6304[0-9A-Fa-f]{4}", codigo) or crc16(codigo[:-4]) != codigo[-4:].upper():
+        raise ValueError("pix")
+    return codigo
+
+
 def cobranca(cfg, org, cliente, fatura, forma, ler=listar, acionar=pedir):
-    """Segunda via de um título que JÁ tem boleto ou Pix registrado. Não gera cobrança nova."""
+    """Segunda via de um título em aberto. Só gera cobrança nova no Pix, e só com `gerar_pix` ligado."""
     conferir_org(cfg, org)
     fatura = numero(fatura)
     titulos = ler(cfg, "fn_areceber", fatura, campo="id")
     if len(titulos) != 1 or numero(titulos[0]["id_cliente"]) != numero(cliente) or titulos[0].get("status") != "A":
         raise PermissionError()
     titulo = titulos[0]
-    if forma == "pix" and titulo.get("pix_txid"):
-        pix = json.loads(acionar(cfg, "get_pix", dict(id_areceber=fatura)))["pix"]
-        codigo = (pix.get("qrCode") or {}).get("qrcode") or (pix.get("dadosPix") or {}).get("pixCopiaECola")
-        if not isinstance(codigo, str) or not 20 <= len(codigo) <= 1000:
-            raise ValueError("pix")
-        return dict(forma="pix", codigo=codigo.strip())
+    if forma == "pix" and (titulo.get("pix_txid") or (cfg.get("gerar_pix") and titulo.get("liberado") != "N")):
+        return dict(forma="pix", codigo=codigo_pix(acionar(cfg, "get_pix", dict(id_areceber=fatura))))
     if forma == "boleto" and (titulo.get("linha_digitavel") or titulo.get("nn_boleto")):
         bruto = acionar(cfg, "get_boleto", dict(boletos=fatura, juro="N", multa="N", atualiza_boleto="N",
                                                 tipo_boleto="arquivo", base64="S"), 7_000_000)

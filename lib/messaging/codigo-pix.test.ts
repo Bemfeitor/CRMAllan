@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ehCodigoPix } from "./codigo-pix";
+import { ehCodigoPix, valorDoCodigoPix } from "./codigo-pix";
 
 /**
  * O exemplo de Pix estático do Manual de Padrões para Iniciação do Pix, do Banco
@@ -10,6 +10,15 @@ import { ehCodigoPix } from "./codigo-pix";
  */
 const OFICIAL =
   "00020126580014br.gov.bcb.pix0136123e4567-e12b-12d1-a456-4266554400005204000053039865802BR5913Fulano de Tal6008BRASILIA62070503***63041D3D";
+
+describe("valorDoCodigoPix", () => {
+  it("lê o campo 54 em centavos e devolve null quando o código não traz valor", () => {
+    expect(valorDoCodigoPix("00020101021226580014br.gov.bcb.pix2536pix.example.com/v2/cobv/teste-000001520400005303986540599.905802BR5905PRATA6008LONDRINA62070503***6304ACAE")).toBe(9990);
+    expect(valorDoCodigoPix(OFICIAL)).toBeNull();
+    expect(valorDoCodigoPix("0002015404abcd")).toBeNull();
+    expect(valorDoCodigoPix("sem código")).toBeNull();
+  });
+});
 
 describe("ehCodigoPix", () => {
   it("reconhece o exemplo oficial do Banco Central", () => {

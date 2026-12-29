@@ -16,7 +16,7 @@ O canal de atendimento e o processo dos agentes ficam na VPS. Só o Dell inicia 
 - Na VPS, confira systemctl is-active prata-isp. O supervisor observa os processos do CRM e dos agentes. A pasta de implantação é /opt/prata-isp. A chave restrita recebe apenas a sessão da ponte.
 - No Dell, a conta atual usa ~/.prata-isp com permissões privadas. O cron verifica o processo a cada minuto e dispara a carga a cada 15 minutos. O bloqueio por arquivo impede rodadas simultâneas. O diário coleta.log registra contagens ou o tipo de falha por fonte. O piloto existente continua com seus próprios critérios e periodicidade.
 - O arquivo de preparação local é prata-diagnostico/ponte/preparar_leitura.py no projeto privado Prata-Telecom. Ele lê a chave exclusiva no diretório SSH local, verifica a identidade do Dell, testa as listagens e inicia a carga. A chave não passa pelo CRM.
-- Autorizar listagem de cliente, cliente_contrato, radusuarios, radpop_radio_cliente_fibra, fn_areceber, su_ticket e su_oss_chamado. Não habilitar edição ou comandos de equipamento. Segunda via e Pix ficam separados até a homologação.
+- Autorizar listagem de cliente, cliente_contrato, radusuarios, radpop_radio_cliente_fibra, fn_areceber, su_ticket e su_oss_chamado. Não habilitar edição ou comandos de equipamento. Segunda via e Pix ficam separados até a homologação (seção "Pix e boleto").
 - O espelho do Dell usa índices HMAC para CPF e telefone. As projeções contêm informações pessoais e financeiras, inclusive nome e endereço. O banco exige proteção de acesso e de disco. A VPS já mantém o telefone da conversa e, após confirmação, guarda o código IXC do contato. Uma ficha exibida em navegador externo necessariamente atravessa a rede. A ponte transporta só a consulta individual. Não garante que mensagens livres do próprio cliente fiquem restritas à rede do provedor.
 - Confira contagens por fonte, telefone único e compartilhado, mudança de titular, mais de um contrato, fatura já paga, falha do IXC e leitura antiga. O campo liberado em site.json abre a ficha humana após a conferência. Recarregar apenas o conector para aplicar a alteração. Os campos agentes e segunda_via têm liberação independente. Pausa imediata pela VPS com systemctl stop prata-isp. Para pausar somente a coleta, desabilitar a linha coleta marcada prata-isp-v1 na conta do Dell. Não mudar o cron do piloto.
 - Se houver indisponibilidade, não programe retorno automático ao IXC pela VPS. Indique que a consulta não está disponível e encaminhe para a equipe.
@@ -36,7 +36,7 @@ O ramo feat/prata-dell-leitura contém as ferramentas do processo de IA. Para us
 | `enviar_cobranca` | Busca o Pix ou o boleto e envia ao cliente em mensagem própria | Se saiu ou não |
 | `consultar_resumo_do_acesso` | Resumo do espelho | Sessão recente e se há título aberto |
 
-A identificação vale por 30 minutos e é refeita sozinha com o documento que já está na conversa. Uma pessoa que assume o atendimento interrompe as três. Com `segunda_via` desligada no Dell, o Pix fica indisponível e o boleto sai só com a linha digitável. Fatura em aberto não é atraso, e baixa só com a fatura fora da lista. Não peça senhas. Para problemas técnicos, registre o sintoma e transfira a conversa pelo recurso nativo transfer_to_agent ao suporte. O agente de suporte assume no próximo turno. Em caso de falha, faça a transferência humana.
+A identificação vale por 30 minutos e é refeita sozinha com o documento que já está na conversa. Uma pessoa que assume o atendimento interrompe as três. Com `segunda_via` desligada no Dell, o Pix é recusado e o boleto sai só com a linha digitável. Fatura em aberto não é atraso, e baixa só com a fatura fora da lista. Não peça senhas. Para problemas técnicos, registre o sintoma e transfira a conversa pelo recurso nativo transfer_to_agent ao suporte. O agente de suporte assume no próximo turno. Em caso de falha, faça a transferência humana.
 
 Essas ferramentas usam `/v1/agente/identificar`, `/v1/agente/financeiro` e `/v1/agente/cobranca`. Elas precisam existir nos dois lados da ponte (`portal.py` na VPS e `dell.py` no Dell) antes de preencher `ISP_AGENTES_JSON`, e o campo `agentes` do Dell liga todas de uma vez.
 
@@ -45,6 +45,25 @@ Essas ferramentas usam `/v1/agente/identificar`, `/v1/agente/financeiro` e `/v1/
 **Roteador** deve manter o agente de destino na conversa com sticky. O suporte exige transferência explícita, portanto a classificação inicial deve manter o primeiro atendimento. Classifique pedidos de suporte como triagem. Faça a passagem explícita antes do diagnóstico. Use o responsável humano para exceções. Com dois agentes sem router ativo ou versão publicada não ocorre passagem.
 
 **Jev** é opcional. O cliente existente aceita a TypeSafe ou OpenRouter. A integração padrão pode enviar a mensagem higienizada e contexto comercial para fora da rede. Mantenha desligado com a exigência atual de privacidade. Para futura homologação use casos sintéticos em modo observação, avalie erros por classe e ambiguidade e revise o conjunto de dados enviados antes da ativação. O classificador não confere titularidade nem autoriza operações. A inferência generativa do próprio CRM também pode usar provedores externos.
+
+## Pix e boleto
+
+O IXC gera o Pix sob demanda. A fatura só ganha `pix_txid` depois que alguém pede o código, na Central do Assinante ou pela chamada `get_pix`. Por isso uma fatura sem Pix registrado não é uma fatura sem Pix. A [ajuda do IXC](https://wiki-erp.ixcsoft.com.br/documentacao/guias-tutoriais/carteira-de-cobranca/configuracoes-carteira-de-cobranca/como-solicitar-o-pix-na-central-do-assinante.html) descreve a geração e exige título em carteira com Pix integrado. O banco pode negar o Pix de título vencido.
+
+| Chave no `site.json` do Dell | Efeito |
+|---|---|
+| `segunda_via` | Libera o PDF do boleto e o Pix que já existe |
+| `gerar_pix` | Com `segunda_via` ligada, permite registrar um Pix novo no banco |
+
+Pedir o Pix registra uma cobrança no banco, mas não dá baixa nem altera a fatura. O leitor só pede para título em aberto, liberado e do próprio cliente. Ele confere o dígito verificador e recusa código expirado, pago ou retirado. O CRM confere de novo e anuncia o valor que está no código. Quando o código não traz valor e a fatura está vencida, a mensagem avisa que o total aparece no aplicativo do banco. Se o banco negar, o agente oferece o boleto. Se o provedor não responder, ele passa para uma pessoa.
+
+O conector lê as chaves a cada consulta, então ligar e desligar vale na hora. Na conta do Dell, em `~/.prata-isp`:
+
+1. `python3 -sB homologar.py testar` pede um CPF, mostra as faturas, gera o Pix depois da palavra SIM e relata valor, validade, repetição e formato da resposta.
+2. Conferir recebedor e valor no aplicativo do banco, sem pagar.
+3. `python3 -sB homologar.py ligar` ou `desligar`.
+
+O formato da resposta de `get_pix` não aparece na documentação pública da API. O leitor aceita o que foi observado em outra instalação, então o teste acima é obrigatório antes de ligar.
 
 ## Aceite da operação
 

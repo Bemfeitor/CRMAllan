@@ -90,6 +90,7 @@ export const TEXTOS_ATENDIMENTO_EM_QUADRO = {
   "Enviar boleto": { es: "Enviar boleto" },
   "Enviar linha digitável": { es: "Enviar línea de pago" },
   "Esta busca venceu. Procure o cliente de novo.": { es: "Esta búsqueda venció. Busca el cliente de nuevo." },
+  "O banco não gerou o Pix desta fatura. Envie o boleto ou atualize a consulta.": { es: "El banco no generó el Pix de esta factura. Envía el boleto o actualiza la consulta." },
   "Esta fatura não tem mais segunda via. Atualize a consulta.": { es: "Esta factura ya no tiene duplicado. Actualiza la consulta." },
   "Este número está no cadastro do provedor. Confira com o cliente antes de salvar.": { es: "Este número está en el registro del proveedor. Confírmalo con el cliente antes de guardar." },
   "Faturas em aberto": { es: "Facturas pendientes" },

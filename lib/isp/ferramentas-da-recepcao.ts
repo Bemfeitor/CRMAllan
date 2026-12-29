@@ -34,7 +34,7 @@ const ORIENTACAO = {
   passar_para_pessoa: "Não dá para identificar com segurança. Passe para uma pessoa da equipe.",
   identificar_primeiro: "Use identificar_titular antes.",
   fatura_nao_encontrada: "Essa fatura não está em aberto. Use consultar_financeiro e escolha uma da lista.",
-  forma_indisponivel: "Essa forma não está disponível nesta fatura. Ofereça a outra ou passe para uma pessoa.",
+  forma_indisponivel: "Essa forma não está disponível nesta fatura; em fatura vencida o banco pode recusar o Pix. Ofereça a outra ou passe para uma pessoa.",
   indisponivel: "O sistema do provedor não respondeu. Não suponha a situação: passe para uma pessoa da equipe.",
 } as const;
 
@@ -77,7 +77,8 @@ export function ferramentasDaRecepcao({ pool, turno, registrar, enviar }: MotorD
       description:
         "Busca agora e ENVIA ao cliente o Pix ou o boleto de uma fatura em aberto. O sistema escreve a mensagem com " +
         "vencimento e valor e manda o código: não escreva código Pix nem código de barras. Use quando o cliente " +
-        "quiser pagar. Sem preferência, use pix se a fatura tiver; senão, boleto.",
+        "quiser pagar. Sem preferência, use pix se a fatura tiver; senão, boleto. O Pix é gerado na hora no banco e tem " +
+        "validade: se o cliente disser que o código venceu ou deu erro, envie de novo uma vez.",
       inputSchema: z.object({
         fatura: z.string().regex(/^[1-9]\d{0,14}$/).describe("Campo fatura devolvido por consultar_financeiro."),
         forma: z.enum(["pix", "boleto"]),

@@ -17,6 +17,7 @@ import { documentosNoTexto } from "@/lib/isp/documento";
 import { contrato } from "@/lib/isp/ficha";
 import { motivoDaFalha, NadaNoLeitor, perguntarAoLeitor } from "@/lib/isp/leitor";
 import { logger } from "@/lib/logger";
+import { ehCodigoPix, valorDoCodigoPix } from "@/lib/messaging/codigo-pix";
 import { formatCentsBRL } from "@/lib/money";
 
 /** Documentos diferentes por atendimento. Acima disso é consulta de terceiros, não identificação. */
@@ -162,15 +163,24 @@ export type CobrancaPronta = {
   pdf: { nome: string; base64: string } | null;
 };
 
-function textoDaCobranca(forma: "pix" | "boleto", f: Fatura, temCodigo: boolean) {
-  const nome = forma === "pix" ? "Pix" : "Boleto";
+function textoDoPix(f: Fatura, codigo: string, hoje: string) {
+  const doCodigo = valorDoCodigoPix(codigo);
   const venc = f.vencimento ? ` com vencimento em ${diaBr(f.vencimento)}` : "";
-  const copie = !temCodigo ? "" : forma === "pix" ? " Copie o código abaixo:" : " Código de barras para copiar abaixo:";
-  return `${nome} da fatura${venc}, no valor de ${formatCentsBRL(f.valor_cents)}.${copie}`;
+  // O valor anunciado é o que o banco vai cobrar. Sem ele no código, a fatura vencida pode ter acréscimo.
+  const valor = doCodigo !== null && doCodigo !== f.valor_cents ? "no valor atualizado de" : "no valor de";
+  const acrescimo = doCodigo === null && vencida(f.vencimento, hoje)
+    ? " Se houver multa e juros, o total aparece no aplicativo do seu banco antes de confirmar." : "";
+  return `Pix da fatura${venc}, ${valor} ${formatCentsBRL(doCodigo ?? f.valor_cents)}.${acrescimo} Copie o código abaixo:`;
+}
+
+function textoDoBoleto(f: Fatura, temCodigo: boolean) {
+  const venc = f.vencimento ? ` com vencimento em ${diaBr(f.vencimento)}` : "";
+  const copie = temCodigo ? " Código de barras para copiar abaixo:" : "";
+  return `Boleto da fatura${venc}, no valor de ${formatCentsBRL(f.valor_cents)}.${copie}`;
 }
 
 export async function prepararCobranca(
-  pool: pg.Pool, t: Turno, pedido: { fatura: string; forma: "pix" | "boleto" },
+  pool: pg.Pool, t: Turno, pedido: { fatura: string; forma: "pix" | "boleto" }, agora = new Date(),
 ): Promise<CobrancaPronta | { resultado: "indisponivel" | "identificar_primeiro" | "fatura_nao_encontrada" | "forma_indisponivel" }> {
   if (papelDoTurno(t) !== "resumo") return INDISPONIVEL;
   try {
@@ -181,6 +191,7 @@ export async function prepararCobranca(
     const f = lido.dados.faturas.itens.find((x) => x.id === pedido.fatura);
     if (!f) return { resultado: "fatura_nao_encontrada" };
     let via: z.infer<typeof cobranca> | null = null;
+    let semResposta = false;
     if (pedido.forma === "pix" ? f.pix : f.boleto) {
       try {
         via = await perguntarAoLeitor(lido.cfg, "agente/cobranca", {
@@ -188,15 +199,21 @@ export async function prepararCobranca(
         }, cobranca);
       } catch (causa) {
         // Segunda via desligada ou PDF fora do ar: no boleto, a linha digitável que acabou de ser lida resolve.
-        if (!(causa instanceof NadaNoLeitor)) falhou(t, "cobranca", causa);
+        semResposta = !(causa instanceof NadaNoLeitor);
+        if (semResposta) falhou(t, "cobranca", causa);
       }
       if (via && via.forma !== pedido.forma) return INDISPONIVEL;
+      // O leitor recusa (404) quando o banco não gera o Pix; qualquer outra falha é falta de resposta.
+      if (via?.forma === "pix" && !ehCodigoPix(via.codigo)) return INDISPONIVEL;
+      if (semResposta && pedido.forma === "pix") return INDISPONIVEL;
     }
     const pdf = via?.forma === "boleto" ? { nome: via.nome, base64: via.pdf } : null;
     const codigoDaCobranca = pedido.forma === "pix" ? (via?.forma === "pix" ? via.codigo : null) : f.linha_digitavel;
     if (!pdf && !codigoDaCobranca) return { resultado: "forma_indisponivel" };
     if (!mesmo(await lerVinculo(pool, t), lido.vinculo)) return INDISPONIVEL;
-    return { resultado: "pronta", texto: textoDaCobranca(pedido.forma, f, codigoDaCobranca !== null), codigo: codigoDaCobranca, pdf };
+    const texto = pedido.forma === "pix" && codigoDaCobranca
+      ? textoDoPix(f, codigoDaCobranca, hojeEm(agora)) : textoDoBoleto(f, codigoDaCobranca !== null);
+    return { resultado: "pronta", texto, codigo: codigoDaCobranca, pdf };
   } catch (causa) {
     return falhou(t, "cobranca", causa);
   }

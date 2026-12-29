@@ -1,8 +1,8 @@
 /**
  * POST /api/v1/conversations/[id]/assinante/cobranca — a segunda via de uma fatura em aberto.
  *
- * Só LÊ: o leitor recusa título de outro cliente, já pago, ou sem boleto/Pix registrado, então nada
- * é gerado no ERP. Também não envia: a tela leva o arquivo ou o código ao compositor, e quem manda é
+ * O leitor recusa título de outro cliente, já pago ou sem boleto. O Pix de fatura que ainda não tem um só
+ * é gerado no banco se o provedor ligou `gerar_pix` no leitor. Aqui nada é enviado: a tela leva o arquivo ou o código ao compositor, e quem manda é
  * a pessoa. POST, e não GET, para o id da fatura não ficar em URL.
  */
 import { z } from "zod";
@@ -52,7 +52,9 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     return semCache(ok(lida, { requestId: c.requestId }));
   } catch (causa) {
     return causa instanceof NadaNoLeitor
-      ? fail("state_conflict", traduzir("Esta fatura não tem mais segunda via. Atualize a consulta.", c.idioma), 409, { requestId: c.requestId })
+      ? fail("state_conflict", traduzir(forma === "pix"
+        ? "O banco não gerou o Pix desta fatura. Envie o boleto ou atualize a consulta."
+        : "Esta fatura não tem mais segunda via. Atualize a consulta.", c.idioma), 409, { requestId: c.requestId })
       : fail("isp_unavailable", traduzir("O sistema do provedor não respondeu. Tente de novo em instantes.", c.idioma), 503, { requestId: c.requestId, causa: motivoDaFalha(causa) });
   }
 }

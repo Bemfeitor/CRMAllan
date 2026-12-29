@@ -145,7 +145,28 @@ describe("financeiro na hora", () => {
 });
 
 describe("preparar a cobrança", () => {
-  const PIX = "00020126580014br.gov.bcb.pix";
+  // Fictícios, com dígito verificador válido: um com o valor da fatura e o exemplo do Banco Central, sem valor.
+  const PIX = "00020101021226580014br.gov.bcb.pix2536pix.example.com/v2/cobv/teste-000001520400005303986540599.905802BR5905PRATA6008LONDRINA62070503***6304ACAE";
+  const SEM_VALOR =
+    "00020126580014br.gov.bcb.pix0136123e4567-e12b-12d1-a456-4266554400005204000053039865802BR5913Fulano de Tal6008BRASILIA62070503***63041D3D";
+  const pedirPix = async (codigo: unknown, mais: object = {}, status = 200) => {
+    responder(lido([fatura({ pix: true, ...mais })]));
+    responder(status === 200 ? { forma: "pix", codigo } : {}, status);
+    return prepararCobranca(db, t, { fatura: "9", forma: "pix" }, new Date("2026-12-28T12:00:00Z"));
+  };
+  it("Pix: anuncia o valor que está no código", async () => {
+    const r = await pedirPix(PIX, { valor_cents: 9500 });
+    expect((r as { texto: string }).texto).toMatch(/no valor atualizado de R\$\s99,90\. Copie/);
+  });
+  it("Pix sem valor no código: avisa do acréscimo só na fatura vencida", async () => {
+    expect((await pedirPix(SEM_VALOR) as { texto: string }).texto).toMatch(/R\$\s99,90\. Se houver multa e juros/);
+    expect((await pedirPix(SEM_VALOR, { vencimento: "2027-01-10" }) as { texto: string }).texto).not.toContain("multa");
+  });
+  it("banco recusou o Pix: oferece a outra forma; sem resposta ou código corrompido: não", async () => {
+    expect(await pedirPix(PIX, {}, 404)).toEqual({ resultado: "forma_indisponivel" });
+    expect(await pedirPix(PIX, {}, 503)).toEqual({ resultado: "indisponivel" });
+    expect(await pedirPix(PIX.replace("PRATA", "PRETA"))).toEqual({ resultado: "indisponivel" });
+  });
   it("Pix: texto com vencimento e valor, código separado", async () => {
     responder(lido([fatura({ pix: true })]));
     responder({ forma: "pix", codigo: PIX });

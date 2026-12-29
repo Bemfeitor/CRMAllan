@@ -30,6 +30,15 @@ def linhas_do_erp():
                             "data_abertura": "2026-01-01 12:00:00", "data_agenda": "0000-00-00 00:00:00"}]}
 
 
+# Código fictício com dígito verificador válido.
+PIX = "00020101021226580014br.gov.bcb.pix2536pix.example.com/v2/cobv/teste-000001520400005303986540599.905802BR5905PRATA6008LONDRINA62070503***6304"
+PIX += reader.crc16(PIX)
+
+
+def resposta_pix(dados=None, codigo=PIX):
+    return json.dumps({"type": "success", "pix": {"dadosPix": dados or {}, "qrCode": {"qrcode": codigo}}}).encode()
+
+
 class Assinante(unittest.TestCase):
     def setUp(self):
         self.rows = linhas_do_erp()
@@ -118,9 +127,9 @@ class Assinante(unittest.TestCase):
         def acionar(cfg, recurso, payload, teto=0):
             pedidos.append((recurso, payload))
             if recurso == "get_pix":
-                return json.dumps({"pix": {"qrCode": {"qrcode": "0" * 40}}}).encode()
+                return resposta_pix()
             return b'"' + base64.b64encode(pdf) + b'"'
-        self.assertEqual(reader.cobranca(CFG, "org", "7", "2", "pix", titulo, acionar)["codigo"], "0" * 40)
+        self.assertEqual(reader.cobranca(CFG, "org", "7", "2", "pix", titulo, acionar)["codigo"], PIX)
         d = reader.cobranca(CFG, "org", "7", "2", "boleto", titulo, acionar)
         self.assertEqual(base64.b64decode(d["pdf"]), pdf)
         self.assertEqual(pedidos[1][1]["atualiza_boleto"], "N")
@@ -130,6 +139,47 @@ class Assinante(unittest.TestCase):
             with self.assertRaises(PermissionError):
                 reader.cobranca(CFG, "org", cliente, fatura, forma, titulo, acionar)
         self.assertEqual(len(pedidos), 2)
+
+    def test_pix_sob_demanda_so_com_a_chave_ligada(self):
+        ligado = dict(CFG, gerar_pix=True)
+        ler = lambda cfg, recurso, valor, **_: [r for r in self.rows["fn_areceber"] if r["id"] == valor]
+        pedidos = []
+
+        def acionar(cfg, recurso, payload, teto=0):
+            pedidos.append((recurso, payload))
+            return resposta_pix()
+        # A fatura 1 ainda não tem Pix no IXC. Sem a chave, nada é pedido e a tela não oferece.
+        self.assertFalse(reader.faturas(CFG, "7", self.ler)["itens"][0]["pix"])
+        with self.assertRaises(PermissionError):
+            reader.cobranca(CFG, "org", "7", "1", "pix", ler, acionar)
+        self.assertEqual(pedidos, [])
+        self.assertTrue(reader.faturas(ligado, "7", self.ler)["itens"][0]["pix"])
+        self.assertEqual(reader.cobranca(ligado, "org", "7", "1", "pix", ler, acionar), dict(forma="pix", codigo=PIX))
+        self.assertEqual(pedidos, [("get_pix", {"id_areceber": "1"})])
+        # Ligada, continua valendo para o título aberto do próprio cliente e já liberado.
+        for cliente, fatura in (("8", "1"), ("7", "3")):
+            with self.assertRaises(PermissionError):
+                reader.cobranca(ligado, "org", cliente, fatura, "pix", ler, acionar)
+        preso = lambda *a, **_: [dict(ler(*a)[0], liberado="N")]
+        with self.assertRaises(PermissionError):
+            reader.cobranca(ligado, "org", "7", "1", "pix", preso, acionar)
+        self.assertEqual(len(pedidos), 1)
+
+    def test_resposta_do_pix(self):
+        agora = reader.dt.datetime(2026, 12, 29, 15, 0, tzinfo=reader.dt.timezone.utc)
+        prazo = lambda criacao: {"calendario": {"criacao": criacao, "expiracao": 3600}}
+        self.assertEqual(reader.codigo_pix(resposta_pix(prazo("2026-12-29T14:30:00.000Z")), agora), PIX)
+        self.assertEqual(reader.codigo_pix(json.dumps({"pix": {"dadosPix": {"pixCopiaECola": PIX}}}), agora), PIX)
+        self.assertEqual(reader.codigo_pix(resposta_pix({"calendario": {"dataDeVencimento": "2026-12-01"}}), agora), PIX)
+        # O banco recusou ou o código já expirou: existe a outra forma.
+        for corpo in (json.dumps({"type": "error", "message": "x"}), resposta_pix(prazo("2026-12-29T13:00:00Z"))):
+            with self.assertRaises(PermissionError):
+                reader.codigo_pix(corpo, agora)
+        # Pago, retirado ou código corrompido: não se entrega e não se conclui nada.
+        for corpo in (resposta_pix({"status": "CONCLUIDA"}), resposta_pix({"status": "REMOVIDA_PELO_PSP"}),
+                      resposta_pix(codigo=PIX[:-1]+"0"), resposta_pix(codigo="0"*40), resposta_pix(codigo=None)):
+            with self.assertRaises(ValueError):
+                reader.codigo_pix(corpo, agora)
 
     def test_vinculo_do_crm_dispensa_o_arquivo(self):
         d = reader.consultar(CFG, "org", "c", None, self.ler, cliente="7")

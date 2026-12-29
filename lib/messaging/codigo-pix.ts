@@ -28,6 +28,25 @@ export function ehCodigoPix(texto: string): boolean {
   return crc16(codigo.slice(0, -4)) === codigo.slice(-4).toUpperCase();
 }
 
+/**
+ * Valor escrito no próprio código (campo 54), em centavos. `null` = o código não diz: na cobrança com
+ * vencimento quem informa o total, já com multa e juros, é o banco de quem paga.
+ */
+export function valorDoCodigoPix(texto: string): number | null {
+  const codigo = texto.trim();
+  // Cada campo é id (2) + tamanho (2) + conteúdo.
+  for (let i = 0; i + 4 <= codigo.length;) {
+    const tamanho = Number(codigo.slice(i + 2, i + 4));
+    if (!Number.isInteger(tamanho)) return null;
+    const conteudo = codigo.slice(i + 4, i + 4 + tamanho);
+    if (codigo.slice(i, i + 2) === "54") {
+      return /^\d{1,10}(\.\d{1,2})?$/.test(conteudo) && Number(conteudo) > 0 ? Math.round(Number(conteudo) * 100) : null;
+    }
+    i += 4 + tamanho;
+  }
+  return null;
+}
+
 function crc16(texto: string): string {
   let crc = 0xffff;
   for (const byte of new TextEncoder().encode(texto)) {
