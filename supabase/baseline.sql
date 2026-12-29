@@ -101373,6 +101373,322 @@ begin
 end
 $chat_da_equipe$;
 
+-- ---- protocolo de atendimento (migration 9814) ----
+-- Espelho de supabase/migrations/20261229090000_9814_protocolo_de_atendimento.sql. Entra ANTES da VARREDURA anon.
+-- 9814 — protocolo e motivo de encerramento do atendimento.
+--
+-- A conversa é uma só por contato e canal, e é reaberta a cada novo atendimento: o
+-- protocolo não pode morar nela, senão o segundo atendimento apagaria o primeiro.
+
+-- Uma sequência da instalação, e não um contador por organização: contador seguraria
+-- uma trava por organização dentro da ingestão de mensagens.
+create sequence if not exists public.atendimentos_protocolo_seq;
+revoke all on sequence public.atendimentos_protocolo_seq from public, anon, authenticated;
+grant usage, select on sequence public.atendimentos_protocolo_seq to service_role;
+
+create table if not exists public.atendimentos (
+  id uuid primary key default gen_random_uuid(),
+  organization_id uuid not null references public.organizations(id) on delete cascade,
+  conversation_id uuid not null references public.conversations(id) on delete cascade,
+  protocolo text not null check (protocolo ~ '^[0-9]{14,30}$'),
+  started_at timestamptz not null default now(),
+  closed_at timestamptz,
+  closed_kind text check (closed_kind is null or closed_kind in ('atendente', 'automacao', 'outro')),
+  closed_by_user_id uuid references auth.users(id) on delete set null,
+  close_reason text check (close_reason is null or char_length(btrim(close_reason)) between 1 and 60),
+  assigned_to_user_id uuid references auth.users(id) on delete set null,
+  sector_id uuid,
+  created_at timestamptz not null default now(),
+  -- A chave para `attendant_sectors` vai no fim do arquivo: a tabela nasce depois daqui.
+  constraint atendimentos_protocolo_unico unique (organization_id, protocolo)
+);
+
+comment on table public.atendimentos is
+  'Uma linha por atendimento de uma conversa (que é reaberta a cada novo contato): protocolo, início, encerramento, motivo, quem encerrou e o departamento em que estava. Aberto = closed_at nulo; dono e departamento do atendimento aberto são os da conversa.';
+
+create unique index if not exists atendimentos_um_aberto_por_conversa
+  on public.atendimentos (conversation_id) where closed_at is null;
+create index if not exists atendimentos_conversation_idx
+  on public.atendimentos (conversation_id, started_at desc);
+create index if not exists atendimentos_inicio_idx
+  on public.atendimentos (organization_id, started_at desc);
+create index if not exists atendimentos_encerrados_idx
+  on public.atendimentos (organization_id, closed_at desc) where closed_at is not null;
+create index if not exists atendimentos_closed_by_idx
+  on public.atendimentos (closed_by_user_id) where closed_by_user_id is not null;
+create index if not exists atendimentos_assigned_to_idx
+  on public.atendimentos (assigned_to_user_id) where assigned_to_user_id is not null;
+create index if not exists atendimentos_setor_idx
+  on public.atendimentos (organization_id, sector_id) where sector_id is not null;
+
+alter table public.atendimentos enable row level security;
+revoke all on public.atendimentos from public, anon, authenticated;
+grant all on public.atendimentos to service_role;
+
+-- AAAAMMDD no fuso da organização + número da sequência.
+create or replace function public.fn_novo_protocolo(p_org uuid, p_quando timestamptz)
+returns text
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  v_fuso text;
+  v_dia text;
+begin
+  select o.timezone into v_fuso from public.organizations o where o.id = p_org;
+  begin
+    v_dia := to_char(p_quando at time zone coalesce(nullif(v_fuso, ''), 'America/Sao_Paulo'), 'YYYYMMDD');
+  exception when others then
+    -- `organizations.timezone` é texto livre: fuso inválido não pode parar o atendimento.
+    v_dia := to_char(p_quando at time zone 'America/Sao_Paulo', 'YYYYMMDD');
+  end;
+  return v_dia || lpad(n::text, greatest(6, length(n::text)), '0')
+    from (select nextval('public.atendimentos_protocolo_seq') as n) s;
+end;
+$$;
+revoke execute on function public.fn_novo_protocolo(uuid, timestamptz) from public, anon, authenticated;
+
+create or replace function public.fn_registrar_atendimento()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_terminal boolean := new.status in ('closed', 'resolved', 'archived');
+  v_dono uuid;
+  v_tipo text;
+begin
+  -- O registro acompanha a conversa; nunca a impede de abrir, fechar ou receber mensagem.
+  begin
+    if tg_op = 'INSERT' then
+      if not v_terminal then
+        insert into public.atendimentos (organization_id, conversation_id, protocolo, started_at)
+        values (new.organization_id, new.id,
+                public.fn_novo_protocolo(new.organization_id, coalesce(new.service_started_at, now())),
+                coalesce(new.service_started_at, now()))
+        on conflict do nothing;
+      end if;
+    elsif v_terminal and old.status not in ('closed', 'resolved', 'archived') then
+      v_dono := coalesce(new.assigned_to_user_id, old.assigned_to_user_id);
+      v_tipo := case
+        when v_dono is not null then 'atendente'
+        when public.comando_da_conversa(old) = 'automatico' then 'automacao'
+        else 'outro' end;
+      update public.atendimentos a
+         set closed_at = coalesce(new.service_closed_at, now()),
+             closed_kind = v_tipo,
+             assigned_to_user_id = v_dono,
+             sector_id = new.sector_id
+       where a.conversation_id = new.id and a.closed_at is null;
+    elsif not v_terminal and old.status in ('closed', 'resolved', 'archived') then
+      insert into public.atendimentos (organization_id, conversation_id, protocolo, started_at)
+      values (new.organization_id, new.id,
+              public.fn_novo_protocolo(new.organization_id, coalesce(new.service_started_at, now())),
+              coalesce(new.service_started_at, now()))
+      on conflict do nothing;
+    end if;
+  exception when others then
+    raise warning 'atendimento nao registrado para a conversa %: %', new.id, sqlerrm;
+  end;
+  return null;
+end;
+$$;
+revoke execute on function public.fn_registrar_atendimento() from public, anon, authenticated;
+
+drop trigger if exists trg_registrar_atendimento_ao_criar on public.conversations;
+create trigger trg_registrar_atendimento_ao_criar
+  after insert on public.conversations
+  for each row execute function public.fn_registrar_atendimento();
+
+drop trigger if exists trg_registrar_atendimento on public.conversations;
+create trigger trg_registrar_atendimento
+  after update of status on public.conversations
+  for each row when (old.status is distinct from new.status)
+  execute function public.fn_registrar_atendimento();
+
+-- Encerra pela MESMA transição da tela e grava o motivo na mesma transação.
+create or replace function public.fn_encerrar_atendimento(
+  p_org uuid, p_conversation uuid, p_expected bigint, p_motivo text, p_user uuid default null
+)
+returns public.conversations
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  c public.conversations;
+  v_estava_encerrada boolean;
+begin
+  select status in ('closed', 'resolved', 'archived') into v_estava_encerrada
+    from public.conversations where id = p_conversation and organization_id = p_org;
+  c := public.fn_service_status(p_org, p_conversation, 'closed', p_expected);
+  -- Já estava encerrada: o motivo que ficou registrado é o de quem encerrou.
+  if coalesce(v_estava_encerrada, false) then return c; end if;
+  update public.atendimentos a
+     set close_reason = nullif(btrim(p_motivo), ''),
+         closed_by_user_id = p_user,
+         closed_kind = case when p_user is not null then 'atendente' else a.closed_kind end,
+         assigned_to_user_id = coalesce(a.assigned_to_user_id, p_user)
+   where a.id = (select u.id from public.atendimentos u
+                  where u.conversation_id = p_conversation and u.organization_id = p_org
+                    and u.closed_at is not null
+                  order by u.started_at desc, u.created_at desc limit 1);
+  return c;
+end;
+$$;
+revoke execute on function public.fn_encerrar_atendimento(uuid, uuid, bigint, text, uuid) from public, anon, authenticated;
+grant execute on function public.fn_encerrar_atendimento(uuid, uuid, bigint, text, uuid) to service_role;
+
+notify pgrst, 'reload schema';
+
+-- ---- números do painel de atendimento (migration 9816) ----
+-- Espelho de supabase/migrations/20261229090200_9816_numeros_do_painel_de_atendimento.sql. Entra ANTES da VARREDURA anon.
+-- 9816 — números do Painel de atendimento.
+--
+-- Conta no banco porque a lista da API corta em 100 conversas: somar cartões na tela
+-- mostraria um total errado sem avisar.
+
+create or replace function public.fn_painel_de_atendimento(p_org uuid, p_inicio timestamptz)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  with abertas as materialized (
+    select c.assigned_to_user_id as dono, c.sector_id as setor, c.last_message_at,
+           case
+             when public.comando_da_conversa(c) = 'automatico' then 'automacao'
+             when c.assigned_to_user_id is not null then 'andamento'
+             else 'espera'
+           end as situacao,
+           -- Desde quando o cliente espera. `awaiting_since` não é limpo quando sai
+           -- resposta, então só vale depois da nossa última mensagem.
+           case
+             when c.awaiting_since is not null
+                  and (c.last_outbound_at is null or c.awaiting_since > c.last_outbound_at) then c.awaiting_since
+             when c.last_inbound_at is not null
+                  and (c.last_outbound_at is null or c.last_inbound_at > c.last_outbound_at) then c.last_inbound_at
+           end as esperando_desde
+      from public.conversations c
+     where c.organization_id = p_org
+       and c.status not in ('closed', 'resolved', 'archived')
+       and not public.contato_pessoal(c)
+  ),
+  encerrados as materialized (
+    select a.assigned_to_user_id as dono, a.sector_id as setor, coalesce(a.closed_kind, 'outro') as tipo,
+           extract(epoch from (a.closed_at - a.started_at)) as segundos
+      from public.atendimentos a
+      join public.conversations c on c.id = a.conversation_id
+     where a.organization_id = p_org and a.closed_at >= p_inicio
+       and not public.contato_pessoal(c)
+  ),
+  por_dono as (
+    select dono, sum(andamento)::int as em_andamento, sum(espera)::int as em_espera,
+           sum(encerrado)::int as encerrados_hoje, avg(segundos)::float8 as tempo_medio_s
+      from (
+        select dono, (situacao = 'andamento')::int as andamento,
+               (situacao = 'andamento' and esperando_desde is not null)::int as espera,
+               0 as encerrado, null::numeric as segundos
+          from abertas where dono is not null and situacao = 'andamento'
+        union all
+        select dono, 0, 0, 1, segundos from encerrados where dono is not null and tipo = 'atendente'
+      ) l group by dono
+  ),
+  por_setor as (
+    select setor, sum(andamento)::int as em_andamento, sum(espera)::int as em_espera,
+           sum(encerrado)::int as encerrados_hoje, avg(segundos)::float8 as tempo_medio_s
+      from (
+        select setor, (situacao = 'andamento')::int as andamento, (situacao = 'espera')::int as espera,
+               0 as encerrado, null::numeric as segundos
+          from abertas where situacao <> 'automacao'
+        union all
+        select setor, 0, 0, 1, segundos from encerrados
+      ) l group by setor
+  )
+  select jsonb_build_object(
+    'em_espera', (select count(*) from abertas where situacao = 'espera'),
+    'em_andamento', (select count(*) from abertas where situacao = 'andamento'),
+    'na_automacao', (select count(*) from abertas where situacao = 'automacao'),
+    'encerrados_hoje', (select jsonb_build_object(
+        'atendentes', count(*) filter (where tipo = 'atendente'),
+        'automacao', count(*) filter (where tipo = 'automacao'),
+        'outros', count(*) filter (where tipo = 'outro')) from encerrados),
+    'iniciados_hoje', (select count(*) from public.atendimentos a
+                         join public.conversations c on c.id = a.conversation_id
+                        where a.organization_id = p_org and a.started_at >= p_inicio
+                          and not public.contato_pessoal(c)),
+    'espera_media_s', (select avg(extract(epoch from (now() - esperando_desde)))::float8
+                         from abertas where situacao = 'espera' and esperando_desde is not null),
+    'maior_espera_s', (select max(extract(epoch from (now() - esperando_desde)))::float8
+                         from abertas where situacao = 'espera' and esperando_desde is not null),
+    'ultima_atividade', (select max(c.last_message_at) from public.conversations c
+                          where c.organization_id = p_org and not public.contato_pessoal(c)
+                            and c.last_message_at >= p_inicio),
+    'atendentes', coalesce((select jsonb_agg(to_jsonb(d)) from por_dono d), '[]'::jsonb),
+    'departamentos', coalesce((select jsonb_agg(to_jsonb(s)) from por_setor s), '[]'::jsonb)
+  );
+$$;
+revoke execute on function public.fn_painel_de_atendimento(uuid, timestamptz) from public, anon, authenticated;
+grant execute on function public.fn_painel_de_atendimento(uuid, timestamptz) to service_role;
+
+-- ---- atendimento resolvido não é venda (migration 9815) ----
+-- Os gatilhos ficam no fim do arquivo, com as colunas de que dependem.
+create or replace function public.fn_negocio_de_atendimento()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_atende boolean;
+begin
+  select s.kind = 'atendimento' into v_atende
+    from public.crm_pipelines p
+    join public.attendant_sectors s on s.organization_id = p.organization_id and s.id = p.sector_id
+   where p.id = new.pipeline_id and p.organization_id = new.organization_id;
+
+  if coalesce(v_atende, false) then
+    if new.nao_comercial_em is null then
+      new.nao_comercial_em := now();
+      new.nao_comercial_motivo := 'Funil de atendimento';
+      new.nao_comercial_por := null;
+    end if;
+  elsif tg_op = 'UPDATE' and new.nao_comercial_motivo = 'Funil de atendimento'
+        and new.nao_comercial_por is null then
+    new.nao_comercial_em := null;
+    new.nao_comercial_motivo := null;
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function public.fn_negocio_de_atendimento() from public, anon, authenticated;
+
+create or replace function public.fn_realinhar_negocios_de_atendimento()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  update public.crm_leads l
+     set pipeline_id = l.pipeline_id
+    from public.crm_pipelines p
+   where p.id = l.pipeline_id
+     and p.organization_id = new.organization_id
+     and l.organization_id = new.organization_id
+     and l.status = 'open'
+     and case when tg_table_name = 'crm_pipelines' then p.id = new.id else p.sector_id = new.id end;
+  return null;
+end;
+$$;
+revoke execute on function public.fn_realinhar_negocios_de_atendimento() from public, anon, authenticated;
+
+notify pgrst, 'reload schema';
+
 -- ---- VARREDURA anon: função nova nasce exposta em quem ATUALIZA (migration 0116) ----
 --
 -- ⚠️ DE PROPÓSITO, NENHUMA FUNÇÃO É CRIADA DEPOIS DESTE BLOCO. Apêndice que cria
@@ -109860,3 +110176,91 @@ revoke all on public.webchat_convites from public, anon, authenticated;
 grant all on public.webchat_convites to service_role;
 
 notify pgrst, 'reload schema';
+
+-- ---- funil por departamento (migration 9815) ----
+-- Espelho de supabase/migrations/20261229090100_9815_funil_por_departamento.sql. As funções estão antes; aqui, só tabela e gatilho: fica depois da VARREDURA anon.
+-- 9815 — funil por departamento.
+
+alter table public.attendant_sectors
+  add column if not exists kind text not null default 'comercial';
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'attendant_sectors_kind_check'
+                   and conrelid = 'public.attendant_sectors'::regclass) then
+    alter table public.attendant_sectors
+      add constraint attendant_sectors_kind_check check (kind in ('comercial', 'atendimento'));
+  end if;
+end $$;
+comment on column public.attendant_sectors.kind is
+  'comercial = o departamento vende (negócio, valor, ganho e perda); atendimento = cuida de quem já é cliente, sem campos de venda.';
+
+alter table public.crm_pipelines add column if not exists sector_id uuid;
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'crm_pipelines_setor_da_organizacao'
+                   and conrelid = 'public.crm_pipelines'::regclass) then
+    alter table public.crm_pipelines
+      add constraint crm_pipelines_setor_da_organizacao foreign key (organization_id, sector_id)
+      references public.attendant_sectors (organization_id, id) on delete set null (sector_id);
+  end if;
+end $$;
+create index if not exists crm_pipelines_setor_idx
+  on public.crm_pipelines (organization_id, sector_id) where sector_id is not null;
+comment on column public.crm_pipelines.sector_id is
+  'Departamento dono do funil. Vazio = funil da organização, como sempre foi.';
+
+-- Atendimento resolvido não é venda. O negócio de funil de atendimento nasce com a
+-- marca que o produto já tem para isso (`nao_comercial_em`, migration 9414): fica fora
+-- do Radar, das métricas do funil e dos relatórios de venda.
+
+drop trigger if exists trg_negocio_de_atendimento on public.crm_leads;
+create trigger trg_negocio_de_atendimento
+  before insert or update of pipeline_id on public.crm_leads
+  for each row execute function public.fn_negocio_de_atendimento();
+
+-- O funil mudou de departamento, ou o departamento mudou de natureza: os negócios
+-- ABERTOS acompanham. O que já fechou fica como foi contado.
+
+drop trigger if exists trg_funil_mudou_de_departamento on public.crm_pipelines;
+create trigger trg_funil_mudou_de_departamento
+  after update of sector_id on public.crm_pipelines
+  for each row when (old.sector_id is distinct from new.sector_id)
+  execute function public.fn_realinhar_negocios_de_atendimento();
+
+drop trigger if exists trg_departamento_mudou_de_tipo on public.attendant_sectors;
+create trigger trg_departamento_mudou_de_tipo
+  after update of kind on public.attendant_sectors
+  for each row when (old.kind is distinct from new.kind)
+  execute function public.fn_realinhar_negocios_de_atendimento();
+
+notify pgrst, 'reload schema';
+
+-- A chave do departamento em `atendimentos` (9814): a tabela é criada acima, antes de
+-- `attendant_sectors` existir.
+do $atendimento_setor$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'atendimentos_setor_da_organizacao'
+                   and conrelid = 'public.atendimentos'::regclass) then
+    alter table public.atendimentos add constraint atendimentos_setor_da_organizacao
+      foreign key (organization_id, sector_id)
+      references public.attendant_sectors (organization_id, id) on delete set null (sector_id);
+  end if;
+end;
+$atendimento_setor$;
+
+-- (9814, aqui porque lê `conversations.sector_id`, que nasce depois da VARREDURA anon.)
+-- As conversas que já existem: uma linha para o atendimento atual (ou o último).
+insert into public.atendimentos
+  (organization_id, conversation_id, protocolo, started_at, closed_at, closed_kind, assigned_to_user_id, sector_id)
+select c.organization_id, c.id,
+       public.fn_novo_protocolo(c.organization_id, coalesce(c.service_started_at, c.created_at)),
+       coalesce(c.service_started_at, c.created_at),
+       case when t.terminal then greatest(coalesce(c.service_closed_at, c.status_changed_at, c.updated_at),
+                                          coalesce(c.service_started_at, c.created_at)) end,
+       case when t.terminal then case when c.assigned_to_user_id is not null then 'atendente' else 'outro' end end,
+       case when t.terminal then c.assigned_to_user_id end,
+       case when t.terminal then c.sector_id end
+  from public.conversations c
+ cross join lateral (select c.status in ('closed', 'resolved', 'archived') as terminal) t
+ where not exists (select 1 from public.atendimentos a where a.conversation_id = c.id)
+on conflict do nothing;

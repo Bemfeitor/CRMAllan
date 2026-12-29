@@ -2725,11 +2725,57 @@ export type Database = {
           },
         ];
       };
+      atendimentos: {
+        Row: {
+          assigned_to_user_id: string | null;
+          close_reason: string | null;
+          closed_at: string | null;
+          closed_by_user_id: string | null;
+          closed_kind: string | null;
+          conversation_id: string;
+          created_at: string;
+          id: string;
+          organization_id: string;
+          protocolo: string;
+          sector_id: string | null;
+          started_at: string;
+        };
+        Insert: {
+          assigned_to_user_id?: string | null;
+          close_reason?: string | null;
+          closed_at?: string | null;
+          closed_by_user_id?: string | null;
+          closed_kind?: string | null;
+          conversation_id: string;
+          created_at?: string;
+          id?: string;
+          organization_id: string;
+          protocolo: string;
+          sector_id?: string | null;
+          started_at?: string;
+        };
+        Update: {
+          assigned_to_user_id?: string | null;
+          close_reason?: string | null;
+          closed_at?: string | null;
+          closed_by_user_id?: string | null;
+          closed_kind?: string | null;
+          conversation_id?: string;
+          created_at?: string;
+          id?: string;
+          organization_id?: string;
+          protocolo?: string;
+          sector_id?: string | null;
+          started_at?: string;
+        };
+        Relationships: [];
+      };
       attendant_sectors: {
         Row: {
           created_at: string;
           description: string | null;
           id: string;
+          kind: string;
           name: string;
           organization_id: string;
           schedule: Json;
@@ -2740,6 +2786,7 @@ export type Database = {
           created_at?: string;
           description?: string | null;
           id?: string;
+          kind?: string;
           name: string;
           organization_id: string;
           schedule?: Json;
@@ -2749,6 +2796,7 @@ export type Database = {
           created_at?: string;
           description?: string | null;
           id?: string;
+          kind?: string;
           name?: string;
           organization_id?: string;
           schedule?: Json;
@@ -7907,6 +7955,7 @@ export type Database = {
           is_default: boolean;
           name: string;
           organization_id: string;
+          sector_id: string | null;
           position: number;
           settings: NonNullable<Json>;
           slug: string;
@@ -7923,6 +7972,7 @@ export type Database = {
           is_default?: boolean;
           name: string;
           organization_id: string;
+          sector_id?: string | null;
           position?: number;
           settings?: NonNullable<Json>;
           slug: string;
@@ -7938,6 +7988,7 @@ export type Database = {
           is_default?: boolean;
           name?: string;
           organization_id?: string;
+          sector_id?: string | null;
           position?: number;
           settings?: NonNullable<Json>;
           slug?: string;
@@ -17909,6 +17960,69 @@ export type Database = {
       fn_service_lock: { Args: { p_contact: string; p_org: string }; Returns: undefined };
       fn_service_observe: { Args: { p_contact: string; p_org: string }; Returns: Json };
       fn_service_observe_command: { Args: { p_contact: string; p_org: string }; Returns: Json };
+      fn_encerrar_atendimento: {
+        Args: {
+          p_conversation: string;
+          p_expected: number;
+          p_motivo: string;
+          p_org: string;
+          p_user?: string;
+        };
+        Returns: {
+          active_agent_set_at: string | null;
+          active_agent_transfer_at: string | null;
+          active_ai_agent_id: string | null;
+          active_intent: string | null;
+          assigned_at: string | null;
+          assigned_to_user_id: string | null;
+          assigned_to_user_name: string | null;
+          assignee_kind: string | null;
+          awaiting_since: string | null;
+          bot_silenced_until: string | null;
+          channel: string;
+          channel_session_id: string;
+          contact_id: string;
+          contato_trava_humano: boolean;
+          created_at: string;
+          current_demanda_id: string | null;
+          group_chat_id: string | null;
+          id: string;
+          is_group: boolean;
+          last_handoff_at: string | null;
+          last_handoff_reason: string | null;
+          last_inbound_at: string | null;
+          last_message_at: string | null;
+          last_message_preview: string | null;
+          last_outbound_at: string | null;
+          metadata: NonNullable<Json>;
+          organization_id: string;
+          provider_conversation_id: string | null;
+          rag_review_status: string | null;
+          reply_context_revision: number;
+          sector_id: string | null;
+          service_closed_at: string | null;
+          service_revision: number;
+          service_started_at: string | null;
+          snooze_until: string | null;
+          snoozed_at: string | null;
+          snoozed_by_user_id: string | null;
+          status: string;
+          status_changed_at: string;
+          tags: string[];
+          unread_count_for_assignee: number;
+          updated_at: string;
+          usable_for_rag: boolean;
+          usable_for_rag_marked_at: string | null;
+          usable_for_rag_marked_by: string | null;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "conversations";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      fn_painel_de_atendimento: { Args: { p_inicio: string; p_org: string }; Returns: Json };
       fn_service_status: {
         Args: { p_conversation: string; p_expected?: number; p_org: string; p_status: string };
         Returns: {
