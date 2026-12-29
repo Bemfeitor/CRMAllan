@@ -28,14 +28,18 @@ export interface MotorDaRecepcao {
 
 const semArgumentos = z.object({}).strict();
 
+// "Só um instante" seguido da passagem deixa o cliente esperando sem saber quem vai responder.
+const AVISAR_E_PASSAR =
+  "Não diga que está verificando: diga que uma pessoa da equipe vai continuar por aqui e, em seguida, passe para ela.";
+
 const ORIENTACAO = {
   pedir_documento: "Peça o CPF ou CNPJ do titular da internet, uma vez só.",
   conferir_documento: "Cadastro não encontrado. Peça para conferir o número ou informar o documento de quem assinou o contrato.",
-  passar_para_pessoa: "Não dá para identificar com segurança. Passe para uma pessoa da equipe.",
+  passar_para_pessoa: `Não dá para identificar com segurança. ${AVISAR_E_PASSAR}`,
   identificar_primeiro: "Use identificar_titular antes.",
   fatura_nao_encontrada: "Essa fatura não está em aberto. Use consultar_financeiro e escolha uma da lista.",
   forma_indisponivel: "Essa forma não está disponível nesta fatura; em fatura vencida o banco pode recusar o Pix. Ofereça a outra ou passe para uma pessoa.",
-  indisponivel: "O sistema do provedor não respondeu. Não suponha a situação: passe para uma pessoa da equipe.",
+  indisponivel: `O sistema do provedor não respondeu. Não suponha a situação. ${AVISAR_E_PASSAR}`,
 } as const;
 
 const comOrientacao = <R extends keyof typeof ORIENTACAO>(resultado: R) => ({ resultado, orientacao: ORIENTACAO[resultado] });

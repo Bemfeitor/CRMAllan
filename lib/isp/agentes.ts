@@ -36,6 +36,8 @@ export function papelDoTurno(t: Turno, raw = process.env.ISP_AGENTES_JSON) {
 
 // Nenhum ID vem do modelo. O turno vale enquanto a conversa está com este agente, publicado e ativo
 // no roteador, sem pessoa no atendimento. Repetir após o HTTP.
+// O status não diz quem atende: a IA responde com a conversa em 'open', e 'ai_handling' só nasce quando
+// alguém devolve a conversa ao automático. Quem cala a IA é o responsável, o silêncio ou o encerramento.
 const colunasDoTurno = `c.service_revision, c.current_demanda_id, d.revision, c.active_agent_set_at, a.published_version_id`;
 const origemDoTurno = `from conversations c
   join contacts p on p.organization_id=c.organization_id and p.id=c.contact_id
@@ -46,7 +48,7 @@ const origemDoTurno = `from conversations c
 const condicaoDoTurno = `where c.organization_id=$1 and c.id=$2 and c.contact_id=$3 and c.channel_session_id=$4
    and c.active_ai_agent_id=$5 and a.id=$5 and r.id=$6 and r.is_active and a.is_active
    and a.published_version_id is not null and a.paused_at is null and a.archived_at is null
-   and c.status='ai_handling' and c.assigned_to_user_id is null and not c.is_group
+   and c.status in ('open','pending','ai_handling') and c.assigned_to_user_id is null and not c.is_group
    and c.assignee_kind is distinct from 'user' and not p.is_anonymized
    and (c.bot_silenced_until is null or c.bot_silenced_until<=now())
    and c.service_closed_at is null

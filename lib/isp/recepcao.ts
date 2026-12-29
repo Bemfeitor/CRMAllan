@@ -70,7 +70,7 @@ export async function identificarTitular(
   try {
     const cfg = acessoDoTurno(t);
     const turno = await umaLinha<{ service_revision: string }>(pool, turnoSql, t);
-    if (!turno) return INDISPONIVEL;
+    if (!turno) return falhou(t, "identificar", new Error("turno"));
     // Só o que o CLIENTE escreveu ou falou neste atendimento. Texto extraído de imagem não identifica ninguém.
     const { rows } = await pool.query<{ texto: string | null }>(
       `select concat_ws(' ', m.body, case when m.type='audio' then m.media_derived_text end) as texto
