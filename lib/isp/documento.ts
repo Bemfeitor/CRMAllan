@@ -72,10 +72,10 @@ type Mensagem = { content: unknown };
 type Ferramenta = { execute?: unknown };
 
 /**
- * A entrada de uma chamada ao modelo sem CPF: as mensagens, e o que cada ferramenta devolver durante a
+ * A entrada de uma chamada ao modelo sem CPF: instruções, mensagens e o que cada ferramenta devolver durante a
  * chamada (o laço de ferramentas entrega esse resultado ao modelo sem voltar por aqui).
  */
-export function protegerCpfNaChamada<T extends { tenantId: string; messages: readonly Mensagem[]; tools?: unknown }>(
+export function protegerCpfNaChamada<T extends { tenantId: string; system?: string; messages: readonly Mensagem[]; tools?: unknown }>(
   input: T, raw = process.env.ISP_AGENTES_JSON,
 ): T {
   if (!organizacaoProtegida(input.tenantId, raw)) return input;
@@ -84,11 +84,12 @@ export function protegerCpfNaChamada<T extends { tenantId: string; messages: rea
     content: typeof m.content === "string" ? mascararCpf(m.content)
       : Array.isArray(m.content) ? m.content.map(mascararParte) : m.content,
   }));
-  if (!input.tools) return { ...input, messages };
+  const semCpf = { ...input, messages, ...(input.system ? { system: mascararCpf(input.system) } : {}) };
+  if (!input.tools) return semCpf;
   const tools = Object.fromEntries(Object.entries(input.tools as Record<string, Ferramenta>).map(([nome, f]) => {
     if (typeof f.execute !== "function") return [nome, f];
     const original = f.execute.bind(f) as (...args: unknown[]) => unknown;
     return [nome, { ...f, execute: async (...args: unknown[]) => mascararValor(await original(...args)) }];
   }));
-  return { ...input, messages, tools };
+  return { ...semCpf, tools };
 }

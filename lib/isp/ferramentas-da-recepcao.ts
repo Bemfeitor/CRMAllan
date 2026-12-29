@@ -12,8 +12,11 @@ import {
   consultarFinanceiro, identificarTitular, prepararCobranca, type CobrancaPronta, type ConsultaFinanceira,
 } from "@/lib/isp/recepcao";
 
-/** `parcial` = o texto saiu e o código não: o cliente viu uma cobrança incompleta. */
-export type DesfechoDoEnvio = "enviada" | "parcial" | "nao_enviada";
+/**
+ * `parcial` = o texto saiu e o código não: o cliente viu uma cobrança incompleta.
+ * `interrompida` = o cliente escreveu de novo ou uma pessoa assumiu: o turno acabou.
+ */
+export type DesfechoDoEnvio = "enviada" | "parcial" | "nao_enviada" | "interrompida";
 
 export interface MotorDaRecepcao {
   pool: pg.Pool;
@@ -93,6 +96,9 @@ export function ferramentasDaRecepcao({ pool, turno, registrar, enviar }: MotorD
           enviadas.delete(chave);
           throw causa;
         });
+        if (desfecho === "interrompida") {
+          return { resultado: desfecho, orientacao: "O cliente escreveu de novo ou uma pessoa assumiu. Não envie mais nada e encerre agora." };
+        }
         if (desfecho === "nao_enviada") {
           enviadas.delete(chave);
           return { resultado: desfecho, orientacao: "A cobrança não saiu. Não diga que enviou; passe para uma pessoa da equipe." };

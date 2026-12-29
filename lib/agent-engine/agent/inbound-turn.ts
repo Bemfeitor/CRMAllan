@@ -7042,7 +7042,21 @@ async function executarTurnoDoAgente(
     if (papel === 'resumo') {
       const enviarCobranca: MotorDaRecepcao['enviar'] = async ({ texto, codigo, pdf }) => {
         const partes = codigo === null ? 1 : 2;
-        if (falhaPermanenteNoTurno || turnoDescartado || seq + partes > maxSendsPerTurn) return 'nao_enviada';
+        tentativasDeEnvio += 1;
+        // O cliente pode ter corrigido o pedido enquanto o turno pensava: a mensagem nova tem turno próprio.
+        if (
+          seq === 0 &&
+          (await respostaFicouObsoleta(
+            pool,
+            { organizationId: tenantId, conversationId: input.conversationId, jobId: liveJob().id },
+            deps.knobs.respostaObsoletaTetoMs ?? 0,
+          ))
+        ) {
+          turnoDescartado = true;
+          motivoDoDescarte ??= 'resposta_obsoleta';
+        }
+        if (turnoDescartado) return 'interrompida';
+        if (falhaPermanenteNoTurno || seq + partes > maxSendsPerTurn) return 'nao_enviada';
         const media = pdf === null ? undefined : {
           storagePath: await uploadDaFatura({ tenantId, conversationId: input.conversationId, jobId: liveJob().id, ...pdf }),
           mime: 'application/pdf',
@@ -7068,6 +7082,7 @@ async function executarTurnoDoAgente(
             ...(anexo ? { media: anexo } : {}),
           });
           if (['sent', 'already_sent', 'queued'].includes(resultado.kind)) sairam += 1;
+          if (resultado.kind === 'failed' && resultado.permanente === true) falhaPermanenteNoTurno = true;
           return resultado;
         };
         const chain = await runBeforeSend({
@@ -7098,11 +7113,20 @@ async function executarTurnoDoAgente(
               (pacingDoTurno?.knobs.throttleMs ?? 1200) +
                 Math.floor(Math.random() * (pacingDoTurno?.knobs.jitterMaxMs ?? 800)),
             );
-            return enviarParte(codigo);
+            // Sem o código, o desfecho do envio continua sendo o da mensagem que o cliente recebeu.
+            const antes = sairam;
+            const segunda = await enviarParte(codigo);
+            return sairam > antes ? segunda : primeira;
           },
         });
         rastroDoEnvio.registrarCadeia(chain);
-        return sairam === partes ? 'enviada' : sairam > 0 ? 'parcial' : 'nao_enviada';
+        // É por aqui que o fim do turno sabe que o cliente foi respondido, ou que pediu para não receber.
+        if (chain.status !== 'vetoed') outcomes.push(chain.outcome);
+        else if (VETOS_IRREVOGAVEIS.has(chain.code)) vetoIrrevogavel = true;
+        if (sairam === partes) return 'enviada';
+        // `pessoaAssumiuDuranteOTurno` descarta o turno: quem chegou cuida do resto.
+        if (turnoDescartado) return 'interrompida';
+        return sairam > 0 ? 'parcial' : 'nao_enviada';
       };
       Object.assign(rawTools, ferramentasDaRecepcao({
         pool,

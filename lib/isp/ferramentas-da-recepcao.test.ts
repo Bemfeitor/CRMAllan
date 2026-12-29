@@ -40,6 +40,12 @@ it("o que não saiu pode ser tentado de novo e não é auditado", async () => {
   await expect(usar(f.enviar_cobranca, pedido)).rejects.toThrow("storage");
   expect((await usar(f.enviar_cobranca, pedido)).resultado).toBe("enviada");
 });
+it("turno interrompido encerra sem mandar chamar uma pessoa", async () => {
+  enviar.mockResolvedValueOnce("interrompida");
+  const r = await usar(montar().enviar_cobranca, pedido);
+  expect(r).toMatchObject({ resultado: "interrompida", orientacao: expect.stringContaining("encerre") });
+  expect(m.audit).not.toHaveBeenCalled();
+});
 it("cobrança que não ficou pronta não chama o envio", async () => {
   m.preparar.mockResolvedValue({ resultado: "forma_indisponivel" });
   expect(await usar(montar().enviar_cobranca, pedido)).toMatchObject({ resultado: "forma_indisponivel" });

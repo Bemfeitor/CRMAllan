@@ -38,6 +38,7 @@ describe("chamada ao modelo", () => {
   const bytes = new Uint8Array([1, 2]);
   const entrada = () => ({
     tenantId: ORG,
+    system: `memória: ${CPF}`,
     messages: [
       { role: "user", content: `cpf ${CPF}` },
       { role: "user", content: [{ type: "text", text: CPF }, { type: "file", data: bytes }] },
@@ -49,6 +50,7 @@ describe("chamada ao modelo", () => {
   it("não leva o CPF nas mensagens nem no que a ferramenta devolve", async () => {
     const original = entrada();
     const r = protegerCpfNaChamada(original, CONFIG);
+    expect(r.system).toBe(`memória: ${MARCADOR_DO_CPF}`);
     expect(r.messages[0]!.content).toBe(`cpf ${MARCADOR_DO_CPF}`);
     expect(r.messages[1]!.content).toEqual([{ type: "text", text: MARCADOR_DO_CPF }, { type: "file", data: bytes }]);
     // Raciocínio assinado: mudar o texto invalida a assinatura.
