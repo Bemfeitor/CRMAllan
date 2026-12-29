@@ -187,6 +187,7 @@ describe("#3876 F3 — cor da fila no card", () => {
       expect(apiClient.patch).toHaveBeenCalledWith(`/api/v1/attendants/sectors/${SETOR_SUPORTE}`, {
         name: "Suporte",
         description: null,
+        kind: "comercial",
         color: "#ab4aba",
       }),
     );
@@ -205,6 +206,7 @@ describe("#3876 F3 — cor da fila no card", () => {
       expect(apiClient.patch).toHaveBeenCalledWith(`/api/v1/attendants/sectors/${SETOR_COMERCIAL}`, {
         name: "Comercial",
         description: null,
+        kind: "comercial",
         color: null,
       }),
     );

@@ -51,7 +51,9 @@ function CartaoDaConversa({ c, agora, setor, aberto, onAbrir }: {
 }) {
   const t = useT();
   const nome = rotuloDoContato(c.contacts, t);
-  const quando = c.service_closed_at ?? c.last_message_at;
+  // Reaberta, a conversa guarda a hora do encerramento anterior.
+  const encerrada = ["closed", "resolved", "archived"].includes(c.status);
+  const quando = (encerrada ? c.service_closed_at : null) ?? c.last_message_at;
   const etiqueta = "max-w-full truncate rounded-full px-2 py-0.5 text-xs font-medium";
   return (
     <button

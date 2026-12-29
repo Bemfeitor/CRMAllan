@@ -49,6 +49,10 @@ function fakeSupabase(dados: Record<string, Linha[]>) {
         filtros.push((l) => l[coluna] === valor);
         return builder;
       };
+      builder.is = (coluna: string, valor: unknown) => {
+        filtros.push((l) => (l[coluna] ?? null) === valor);
+        return builder;
+      };
       builder.gte = (coluna: string, valor: unknown) => {
         registro.filtros.push([`${coluna} >=`, valor]);
         filtros.push((l) => typeof l[coluna] === "string" && String(l[coluna]) >= String(valor));

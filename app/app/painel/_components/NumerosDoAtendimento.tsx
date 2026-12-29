@@ -168,7 +168,7 @@ function Campeao({ titulo, linha }: { titulo: string; linha: LinhaNomeada | null
         <h2 className="text-xs text-muted-foreground">{titulo}</h2>
         {linha?.nome ? (
           <p className="truncate text-sm">
-            <span className="font-semibold">{linha.nome}</span> · {linha.encerrados_hoje} {t("encerrados")}
+            <span className="font-semibold">{linha.nome}</span> · {linha.encerrados_hoje} {linha.encerrados_hoje === 1 ? t("encerrado") : t("encerrados")}
           </p>
         ) : (
           <p className="text-sm text-muted-foreground">{t("Ninguém encerrou hoje ainda.")}</p>
@@ -353,7 +353,7 @@ export function NumerosDoAtendimento() {
             {resolucao !== null && <Barra valor={resolucao} rotulo={t("Resolução do dia")} />}
           </dd>
           <dd className="text-xs text-muted-foreground">
-            {n.iniciados_hoje} {t("iniciados")} · {totalEncerrado(n)} {t("encerrados")}
+            {n.iniciados_hoje} {t("iniciados")} · {totalEncerrado(n)} {totalEncerrado(n) === 1 ? t("encerrado") : t("encerrados")}
           </dd>
         </div>
       </dl>

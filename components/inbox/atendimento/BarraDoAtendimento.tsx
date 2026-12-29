@@ -16,6 +16,8 @@ import { textoDaConversa } from "@/lib/inbox/texto-da-conversa";
 import type { Message } from "@/lib/types/messaging";
 import { Clock, Copy, Printer, X } from "@/lib/ui/icons";
 
+const ESTADOS_ENCERRADOS: readonly string[] = ["closed", "resolved", "archived"];
+
 /** O alto da janela de atendimento: há quanto tempo ele dura, o protocolo e a saída. */
 export function BarraDoAtendimento({ conversa, onFechar, acoes }: { conversa: ConversationWithContact | null; onFechar: () => void; acoes?: ReactNode }) {
   const t = useT();
@@ -30,7 +32,9 @@ export function BarraDoAtendimento({ conversa, onFechar, acoes }: { conversa: Co
     const timer = setInterval(() => setAgora(new Date()), 1000);
     return () => clearInterval(timer);
   }, []);
-  const tempo = agora && conversa ? tempoDecorrido(conversa.service_started_at, conversa.service_closed_at, agora) : null;
+  // Reaberta, a conversa guarda a hora do encerramento anterior: quem diz que acabou é o status.
+  const fim = conversa && ESTADOS_ENCERRADOS.includes(conversa.status) ? conversa.service_closed_at : null;
+  const tempo = agora && conversa ? tempoDecorrido(conversa.service_started_at, fim, agora) : null;
 
   async function copiar(texto: string, aviso: string) {
     try {
@@ -61,7 +65,7 @@ export function BarraDoAtendimento({ conversa, onFechar, acoes }: { conversa: Co
       {tempo && (
         <p data-testid="tempo-do-atendimento" className="flex shrink-0 items-center gap-2 rounded-full bg-accent-soft px-3 py-1 text-xs font-medium text-accent">
           <Clock size={14} aria-hidden />
-          <span>{conversa?.service_closed_at ? t("Duração do atendimento") : t("Tempo decorrido")}</span>
+          <span>{fim ? t("Duração do atendimento") : t("Tempo decorrido")}</span>
           <span className="tabular-nums">
             {t("{d} dias {h} h {m} min {s} s")
               .replace("{d}", String(tempo.d)).replace("{h}", String(tempo.h))

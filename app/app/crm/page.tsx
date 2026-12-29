@@ -89,6 +89,7 @@ export default async function CrmHubPage({
       )}
       <NavHub
       group="crm"
+      atendimento={atende}
       capacidadesLigadas={capacidadesLigadas}
       isPlatformAdmin={user.is_platform_admin && !user.support}
       role={activeOrg?.role ?? null}

@@ -249,4 +249,7 @@ export const TEXTOS_ATENDIMENTO_EM_QUADRO = {
   "Sem escolha, o atendimento entra na primeira etapa aberta do funil.": { es: "Sin elección, la atención entra en la primera etapa abierta del embudo." },
   "Salve o atendimento antes de anexar arquivos.": { es: "Guarda la atención antes de adjuntar archivos." },
   "Onde o atendimento ao cliente é acompanhado, do primeiro contato até resolver.": { es: "Donde se sigue la atención al cliente, del primer contacto a la solución." },
+  "encerrado": { es: "cerrado" },
+  "O dia a dia do atendimento": { es: "El día a día de la atención" },
+  "Os funis do departamento — clique em um para abrir o quadro de atendimentos.": { es: "Los embudos del departamento: haz clic en uno para abrir el tablero de atenciones." },
 } as const;

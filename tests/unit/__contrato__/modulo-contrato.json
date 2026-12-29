@@ -241,6 +241,7 @@
       "GET /api/v1/settings/proposal-templates/[id]",
       "GET /api/v1/settings/proposals",
       "GET /api/v1/settings/prospeccao",
+      "GET /api/v1/settings/regras-do-atendimento",
       "GET /api/v1/settings/routing",
       "GET /api/v1/settings/routing/channels",
       "GET /api/v1/settings/sons",
@@ -256,6 +257,7 @@
       "PATCH /api/v1/settings/proposal-templates/[id]",
       "PATCH /api/v1/settings/proposals",
       "PATCH /api/v1/settings/prospeccao",
+      "PATCH /api/v1/settings/regras-do-atendimento",
       "PATCH /api/v1/settings/routing",
       "PATCH /api/v1/settings/routing/channels",
       "PATCH /api/v1/settings/task-plans",
@@ -325,6 +327,7 @@
       "DELETE /api/v1/messages/[id]/hide",
       "GET /api/v1/conversations",
       "GET /api/v1/conversations/[id]",
+      "GET /api/v1/conversations/[id]/atendimentos",
       "GET /api/v1/conversations/[id]/group-members",
       "GET /api/v1/conversations/[id]/instalacao",
       "GET /api/v1/conversations/[id]/messages",
@@ -338,6 +341,7 @@
       "GET /api/v1/conversations/[id]/sector",
       "GET /api/v1/conversations/[id]/transfer",
       "GET /api/v1/conversations/counts",
+      "GET /api/v1/conversations/painel",
       "PATCH /api/v1/conversations/[id]",
       "POST /api/v1/conversations/[id]/close",
       "POST /api/v1/conversations/[id]/drafts",
@@ -1539,7 +1543,7 @@
         {
           "nome": "bodySchema",
           "origem": "local",
-          "hash": "92be4922f328d60c"
+          "hash": "75ded833fd790fc9"
         }
       ],
       "resposta": []
@@ -1549,7 +1553,7 @@
         {
           "nome": "bodySchema",
           "origem": "local",
-          "hash": "42cafa75d55d39f6"
+          "hash": "d267058605a9e3d0"
         }
       ],
       "resposta": []
