@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { AttachMenu } from "@/components/inbox/composer/AttachMenu";
 import { AttachmentPreviewDialog, type AttachmentPreviewHandle } from "@/components/inbox/composer/AttachmentPreviewDialog";
+import { CobrancaProntaCard, type CobrancaPronta } from "@/components/inbox/composer/CobrancaPronta";
 import { ContactPickerDialog } from "@/components/inbox/composer/ContactPickerDialog";
 import { ProductPickerDialog } from "@/components/inbox/composer/ProductPickerDialog";
 import { AudioRecorder } from "@/components/inbox/composer/AudioRecorder";
@@ -96,8 +97,10 @@ export interface ComposerHandle {
   focus: () => void;
   estaEditando?: () => boolean;
   guardarRascunho?: () => RascunhoDoComposer;
-  /** Põe um texto pronto na resposta, sem enviar. `sozinho` troca o que havia no campo. `false` = a resposta está barrada. */
-  colocarNaResposta?: (texto: string, sozinho?: boolean) => boolean;
+  /** Põe um texto pronto na resposta, sem enviar. `false` = a resposta está barrada. */
+  colocarNaResposta?: (texto: string) => boolean;
+  /** Mostra um código de pagamento para conferir e enviar, sem edição. `false` = a resposta está barrada. */
+  cobrancaNaResposta?: (cobranca: CobrancaPronta) => boolean;
   /** Abre a prévia de envio com estes arquivos. `false` = a resposta está barrada. */
   anexarNaResposta?: (arquivos: File[]) => boolean;
 }
@@ -384,6 +387,9 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
     nome: string | null;
   } | null>(null);
   const continuaAqui = continua?.conversationId === conversationId ? continua : null;
+  // Com a conversa junto, pelo mesmo motivo: o Pix de um cliente não pode sair na conversa de outro.
+  const [cobranca, setCobranca] = useState<{ conversationId: string; pronta: CobrancaPronta } | null>(null);
+  const cobrancaAqui = mode === "reply" && cobranca?.conversationId === conversationId ? cobranca.pronta : null;
   useEffect(() => {
     onDraftChange?.(text, mode);
   }, [text, mode, onDraftChange]);
@@ -496,10 +502,17 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
       cursor: caret,
       sugestaoUsada: rascunhoUsado,
     }),
-    colocarNaResposta: (texto, sozinho = false) => {
+    colocarNaResposta: (texto) => {
       if (isDisabled || janelaFechada) return false;
       setMode("reply");
-      escreverNoCampo(sozinho || text.trim() === "" || mode === "note" ? texto : `${text.trimEnd()}\n${texto}`);
+      setCobranca(null);
+      escreverNoCampo(text.trim() === "" || mode === "note" ? texto : `${text.trimEnd()}\n${texto}`);
+      return true;
+    },
+    cobrancaNaResposta: (pronta) => {
+      if (isDisabled || janelaFechada) return false;
+      setMode("reply");
+      setCobranca({ conversationId, pronta });
       return true;
     },
     anexarNaResposta: (arquivos) => {
@@ -841,6 +854,26 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
           if (erro instanceof ApiError && erro.code === "citacao_apagada") {
             clearSubmittedQuote();
           }
+          const aviso = erro instanceof ApiError ? avisoDaContinua(erro.code, erro.details) : null;
+          if (aviso) setContinua({ conversationId, ...aviso });
+        },
+      },
+    );
+  }
+
+  /** O código sai como veio. `sem_assinatura`: com o nome de quem atende na frente, o banco recusa a cópia. */
+  function enviarCobranca(pronta: CobrancaPronta): void {
+    if (isDisabled || janelaFechada || send.isPending) return;
+    send.mutate(
+      { conversation_id: conversationId, type: "text", body: pronta.codigo, sem_assinatura: true },
+      {
+        onSuccess: () => {
+          setCobranca((atual) => (atual?.pronta === pronta ? null : atual));
+          setContinua(null);
+          devolverFocoAoCampo();
+        },
+        // O cartão fica: dá para tentar de novo sem buscar o código outra vez.
+        onError: (erro) => {
           const aviso = erro instanceof ApiError ? avisoDaContinua(erro.code, erro.details) : null;
           if (aviso) setContinua({ conversationId, ...aviso });
         },
@@ -1426,7 +1459,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
             NÃO envia: entrega o recurso ao MESMO `applyTemplate` que o `/` usa.
             Texto cai no campo editável; mídia (imagem OU áudio) entra na fila de
             anexos, com prévia e legenda — não há barra de anexo própria. */}
-        {mode === "reply" && (
+        {mode === "reply" && !cobrancaAqui && (
           <BarraDeRecursos
             recursos={templates.data ?? []}
             grupos={grupos.data ?? []}
@@ -1440,6 +1473,18 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
             }
             onEscolher={escolherRecurso}
             usuarioId={usuarioId}
+          />
+        )}
+        {cobrancaAqui && (
+          <CobrancaProntaCard
+            cobranca={cobrancaAqui}
+            enviando={send.isPending}
+            barrado={isDisabled || !!janelaFechada}
+            onEnviar={() => enviarCobranca(cobrancaAqui)}
+            onCancelar={() => {
+              setCobranca(null);
+              devolverFocoAoCampo();
+            }}
           />
         )}
         </>}
@@ -1464,7 +1509,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
           para a segunda linha e o botão continua de 44px. O que muda é onde a
           linha acaba, não o tamanho do alvo.
         */}
-        <div className="@container flex flex-wrap items-end gap-2">
+        <div className={cn("@container flex flex-wrap items-end gap-2", cobrancaAqui && "hidden")}>
           {!suspenso && <>
           {/* O "+" existe nos DOIS modos desde a F3 da #1863: em "Nota interna"
               ele abre o mesmo menu, com as DUAS primeiras opções — foto/vídeo e

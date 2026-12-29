@@ -43,6 +43,7 @@ import { CRMSidePanel } from "./CRMSidePanel";
 import { ColunaDaInbox } from "./ColunaDaInbox";
 import { BarraDoAtendimento } from "./atendimento/BarraDoAtendimento";
 import { EnviarCobranca } from "./atendimento/EnviarCobranca";
+import type { CobrancaPronta } from "./composer/CobrancaPronta";
 import { LinkDoChatWeb } from "./atendimento/LinkDoChatWeb";
 import { QuadroDeAtendimento } from "./atendimento/QuadroDeAtendimento";
 import type { FormatoDeAtendimento } from "@/lib/aparencia/catalogo";
@@ -985,11 +986,10 @@ function InboxNoEscopo({
         onColocarNaMensagem={(texto) => composerRef.current?.colocarNaResposta?.(texto) ?? false}
       />
     ) : null;
-  const levarPix = (codigo: string) => composerRef.current?.colocarNaResposta?.(codigo, true) ?? false;
+  const levarCobranca = (pronta: CobrancaPronta) => composerRef.current?.cobrancaNaResposta?.(pronta) ?? false;
   const levarFatura = (arquivos: File[]) => composerRef.current?.anexarNaResposta?.(arquivos) ?? false;
-  const levarTexto = (texto: string) => composerRef.current?.colocarNaResposta?.(texto) ?? false;
   const cobrancaDaJanela = podeEnviarNaJanela ? (
-    <EnviarCobranca key={selectedConversation?.id} onPix={levarPix} onFatura={levarFatura} />
+    <EnviarCobranca key={selectedConversation?.id} onPix={(codigo) => levarCobranca({ tipo: "pix", codigo })} onFatura={levarFatura} />
   ) : null;
   const ultimaNaJanela = useRef<string | null>(null);
   useEffect(() => {
@@ -1784,7 +1784,7 @@ function InboxNoEscopo({
           setor={filasDaOrganizacao?.data.find((f) => f.id === selectedConversation?.sector_id)?.name ?? null}
           vendas={!emJanela || mostraVendas(filasDaOrganizacao?.data ?? [], selectedConversation?.sector_id)}
           cobranca={cobrancaDaJanela}
-          enviosDeCobranca={podeEnviarNaJanela ? { onPix: levarPix, onFatura: levarFatura, onTexto: levarTexto } : undefined}
+          enviosDeCobranca={podeEnviarNaJanela ? { onCodigo: levarCobranca, onFatura: levarFatura } : undefined}
         />}
       </ColunaDaInbox>
 

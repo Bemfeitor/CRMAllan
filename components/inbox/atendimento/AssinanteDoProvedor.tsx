@@ -14,6 +14,7 @@ import { toast } from "sonner";
 
 import { FichaAssinante } from "@/components/inbox/FichaAssinante";
 import { SecaoDaFichaContext } from "@/components/inbox/atendimento/TrilhoDoContato";
+import type { CobrancaPronta } from "@/components/inbox/composer/CobrancaPronta";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,9 +33,8 @@ import { Barcode, FileText, IdentificationCard, MagnifyingGlass, QrCode } from "
 
 /** Levam a cobrança ao compositor; quem envia é a pessoa. `false` = a conversa não aceita resposta agora. */
 export interface EnviosDeCobranca {
-  onPix: (codigo: string) => boolean;
+  onCodigo: (cobranca: CobrancaPronta) => boolean;
   onFatura: (arquivos: File[]) => boolean;
-  onTexto: (texto: string) => boolean;
 }
 
 interface Props {
@@ -144,7 +144,7 @@ function LinhaDaFatura({ f, dinheiro, dia, hoje, ocupada, semMeio, envios, onPed
             size="sm" variant="outline" className={acao}
             onClick={async () => {
               if (envios) {
-                if (!envios.onTexto(linha)) toast.error(t("Esta conversa não aceita resposta agora."));
+                if (!envios.onCodigo({ tipo: "boleto", codigo: linha, fatura: f })) toast.error(t("Esta conversa não aceita resposta agora."));
               } else if (await copyToClipboard(linha)) toast.success(t("Linha digitável copiada."));
               else toast.error(t("Não foi possível copiar."));
             }}
@@ -239,7 +239,7 @@ export function AssinanteDoProvedor({ conversationId, contactId, revisao, envios
     onSuccess: (c) => {
       if (!envios) return;
       const levou = c.forma === "pix"
-        ? envios.onPix(c.codigo)
+        ? envios.onCodigo({ tipo: "pix", codigo: c.codigo, fatura: f })
         : envios.onFatura([new File([Uint8Array.from(atob(c.pdf), (b) => b.charCodeAt(0))], c.nome, { type: "application/pdf" })]);
       if (!levou) toast.error(t("Esta conversa não aceita resposta agora."));
     },

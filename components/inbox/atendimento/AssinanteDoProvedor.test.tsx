@@ -143,7 +143,7 @@ const aoVivo = () => vi.mocked(apiClient.get).mock.calls.filter(([u]) => u.endsW
 it("em dia, a cópia basta; abrir o Financeiro busca Pix e boleto no provedor", async () => {
   let entregar!: (v: unknown) => void;
   responder(daCopia(), () => new Promise((ok) => { entregar = ok; }));
-  const trocar = montar("cliente", { onPix: vi.fn(), onFatura: vi.fn(), onTexto: vi.fn() });
+  const trocar = montar("cliente", { onCodigo: vi.fn(), onFatura: vi.fn() });
   expect(await screen.findByText("Identificado")).toBeTruthy();
   expect(aoVivo()).toBe(0);
   trocar("financeiro");
@@ -196,11 +196,11 @@ it("trocado o cliente, a consulta do anterior não reaparece", async () => {
 
 it("a segunda via vai para a mensagem; nada sai sozinho", async () => {
   estado = identificado;
-  const envios = { onPix: vi.fn(() => true), onFatura: vi.fn(() => true), onTexto: vi.fn(() => true) };
+  const envios = { onCodigo: vi.fn(() => true), onFatura: vi.fn(() => true) };
   montar("financeiro", envios);
   vi.mocked(apiClient.post).mockResolvedValueOnce({ data: { forma: "pix", codigo: "PIX-FICTICIO" } });
   fireEvent.click(await screen.findByRole("button", { name: "Enviar Pix" }));
-  await waitFor(() => expect(envios.onPix).toHaveBeenCalledWith("PIX-FICTICIO"));
+  await waitFor(() => expect(envios.onCodigo).toHaveBeenCalledWith(expect.objectContaining({ tipo: "pix", codigo: "PIX-FICTICIO" })));
   vi.mocked(apiClient.post).mockResolvedValueOnce({ data: { forma: "boleto", nome: "fatura-1.pdf", pdf: btoa("%PDF") } });
   await waitFor(() => expect((screen.getByRole("button", { name: "Enviar boleto" }) as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(screen.getByRole("button", { name: "Enviar boleto" }));
@@ -208,12 +208,12 @@ it("a segunda via vai para a mensagem; nada sai sozinho", async () => {
   const [arquivo] = (envios.onFatura.mock.calls as unknown as [File[]][])[0]![0];
   expect([arquivo!.name, arquivo!.type, arquivo!.size]).toEqual(["fatura-1.pdf", "application/pdf", 4]);
   fireEvent.click(screen.getByRole("button", { name: "Enviar linha digitável" }));
-  expect(envios.onTexto).toHaveBeenCalledWith("1".repeat(47));
+  expect(envios.onCodigo).toHaveBeenLastCalledWith(expect.objectContaining({ tipo: "boleto", codigo: "1".repeat(47) }));
 });
 
 it("fatura que chega depois de trocar de conversa não cai na mensagem do outro cliente", async () => {
   estado = identificado;
-  const envios = { onPix: vi.fn(() => true), onFatura: vi.fn(() => true), onTexto: vi.fn(() => true) };
+  const envios = { onCodigo: vi.fn(() => true), onFatura: vi.fn(() => true) };
   let responder!: (v: unknown) => void;
   vi.mocked(apiClient.post).mockReturnValueOnce(new Promise((ok) => { responder = ok; }) as never);
   montar("financeiro", envios);
@@ -222,7 +222,7 @@ it("fatura que chega depois de trocar de conversa não cai na mensagem do outro 
   cleanup();
   responder({ data: { forma: "pix", codigo: "PIX-FICTICIO" } });
   await new Promise((r) => setTimeout(r, 20));
-  expect(envios.onPix).not.toHaveBeenCalled();
+  expect(envios.onCodigo).not.toHaveBeenCalled();
 });
 
 it("quem só lê vê a ficha carregada ao abrir a conversa, sem botão de envio", async () => {
