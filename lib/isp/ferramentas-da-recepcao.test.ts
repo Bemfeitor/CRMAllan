@@ -145,6 +145,17 @@ it("a consulta do direito diz ao modelo o que fazer e não libera", async () => 
   expect(m.liberar).not.toHaveBeenCalled();
   expect(m.audit).not.toHaveBeenCalled();
 });
+it.each(["usada_no_mes", "nao_permitido"])("sem direito (%s) explica primeiro e só passa se o cliente insistir", async (situacao) => {
+  m.liberar.mockResolvedValue({ resultado: "sem_direito", situacao });
+  m.confianca.mockResolvedValueOnce({ resultado: "consulta_ao_vivo", contratos: [{ contrato: "7", plano: "P", situacao, ultima_liberacao: null }] });
+  const f = montar();
+  const textos = [(await usar(f.consultar_confianca)).contratos[0].orientacao, (await usar(f.liberar_confianca)).orientacao];
+  for (const texto of textos) {
+    expect(texto).toMatch(/^Não tem direito/);
+    expect(texto).toMatch(/Não passe ainda para uma pessoa\. .*insiste na liberação, não libere: .*passe para ela/);
+  }
+  expect(m.audit).not.toHaveBeenCalled();
+});
 it("duas chamadas no mesmo turno fazem uma liberação só, auditada uma vez", async () => {
   m.liberar.mockResolvedValue({ resultado: "liberada", contrato: "7" });
   const f = montar();

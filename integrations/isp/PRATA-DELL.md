@@ -73,7 +73,9 @@ O formato da resposta de `get_pix` não aparece na documentação pública da AP
 
 O direito exige tudo isto, lido na hora: contrato ativo, bloqueio automático por atraso (`status_internet` = `CA`), desbloqueio permitido no contrato, sem restrição e sem uso no mês do calendário (`dt_ult_des_bloq_conf`). Bloqueio manual, campo ausente ou data ilegível não dão direito: uma pessoa confere.
 
-Antes de falar com o IXC, o Dell grava o pedido em `confianca.db`, com um registro por contrato e mês. Por isso um segundo pedido no mesmo mês não sai, mesmo com duas conversas ao mesmo tempo ou com o IXC sem responder. Depois do pedido o contrato é relido, e só ele diz se liberou. Sem confirmação, o agente não diz que liberou e chama uma pessoa. A quantidade de dias é a configurada no IXC.
+Antes de falar com o IXC, o Dell grava o pedido em `confianca.db`, com um registro por contrato e mês. Por isso um segundo pedido no mesmo mês não sai, mesmo com duas conversas ao mesmo tempo ou com o IXC sem responder. Depois do pedido o contrato é relido, e só ele diz se liberou. Sem confirmação, o agente não diz que liberou e chama uma pessoa. A quantidade de dias é a configurada no IXC, em Configurações > Parâmetros > Parâmetros gerais > Contratos 2, junto com o intervalo para usar de novo. A restrição do contrato também é do IXC: quem usou e não pagou só volta a ter direito depois do pagamento.
+
+Com direito, o agente libera sem passar para a equipe. Sem direito, explica e oferece o Pix; só passa para uma pessoa se o cliente insistir.
 
 | Comando em `~/.prata-isp` | Efeito |
 |---|---|

@@ -46,16 +46,22 @@ const ORIENTACAO = {
 const TESTAR =
   "Peça para testar. Se não voltar em alguns minutos: desligar da tomada os dois aparelhos, esperar 3 minutos e ligar de novo.";
 
+// Sem direito não é motivo para passar na hora: a equipe só entra se o cliente insistir.
+const SE_INSISTIR =
+  "Ofereça o Pix, que libera a internet sozinho. Não passe ainda para uma pessoa. Se ele já ouviu isso nesta conversa e " +
+  "insiste na liberação, não libere: avise que uma pessoa da equipe vai continuar por aqui e passe para ela.";
+
 const DIREITO: Record<SituacaoDaConfianca, string> = {
   tem_direito:
-    "Tem direito. Se o cliente já pediu para liberar, use liberar_confianca agora. Se só perguntou, responda que tem direito, " +
-    "que são 2 dias e só uma vez por mês, e pergunte se quer que libere agora. Não diga que já liberou.",
+    "Tem direito. Se o cliente já pediu para liberar, use liberar_confianca agora, sem passar para ninguém. " +
+    "Se só perguntou, responda que tem direito, que são 2 dias e só uma vez por mês, e pergunte se quer que libere agora. Não diga que já liberou.",
   usada_no_mes:
-    "Já usou neste mês, na data de ultima_liberacao. Explique que é uma vez por mês, sem prorrogação, e que a internet volta " +
-    "com o pagamento. Se ele ainda precisar da liberação, avise que uma pessoa da equipe vai continuar por aqui e passe para ela.",
+    `Não tem direito: já usou neste mês, na data de ultima_liberacao. Explique que é uma vez por mês, sem prorrogação. ${SE_INSISTIR}`,
   ativa: `O desbloqueio de confiança já está valendo agora. ${TESTAR}`,
   sem_bloqueio: "Este contrato não está bloqueado: não há o que liberar. Se está sem internet, trate como problema técnico.",
-  nao_permitido: `O contrato não permite a liberação automática. Não diga que liberou. ${AVISAR_E_PASSAR}`,
+  nao_permitido:
+    "Não tem direito agora: o sistema do provedor está com restrição para este contrato, que só sai com o pagamento das faturas " +
+    `em atraso. Explique isso sem julgar. ${SE_INSISTIR}`,
   conferir: `O sistema não confirma o direito. Não prometa nem diga que liberou. ${AVISAR_E_PASSAR}`,
 };
 
