@@ -27,7 +27,9 @@ export function primeiroNome(nome: string | null | undefined): string | null {
 export function telefonesDoEspelho(telefone: string | null): string[] {
   const d = (telefone ?? "").replace(/\D/g, "");
   if (!d) return [];
-  return phoneLookupVariants(/^\d{10,11}$/.test(d) ? `55${d}` : d)
+  // Com "+" o código do país já veio: 11 dígitos ali podem ser de fora do Brasil.
+  const semPais = /^\d{10,11}$/.test(d) && !telefone!.trim().startsWith("+");
+  return phoneLookupVariants(semPais ? `55${d}` : d)
     .map((v) => v.replace(/\D/g, "")).filter((v) => /^55\d{10,11}$/.test(v)).map((v) => v.slice(2));
 }
 
