@@ -70,15 +70,12 @@ export function ferramentasDaRecepcao({ pool, turno, registrar, enviar }: MotorD
         const a = await prepararAvisoDeAtraso(pool, turno, r.vocativo);
         if (a.consulta) registrar(a.consulta);
         const financeiro = a.consulta;
-        if (a.resultado === "sem_resposta") {
-          return { ...titular, financeiro, orientacao: "O financeiro não respondeu. Não diga que está em dia nem que há atraso." };
-        }
-        if (a.resultado === "em_dia") {
-          return { ...titular, financeiro, orientacao:
-            "Sem fatura em atraso. Confirme o primeiro nome e siga com o pedido do cliente. Não cite fatura a vencer sem ele perguntar." };
-        }
-        if (a.resultado === "bloqueado_sem_atraso") {
-          return { ...titular, financeiro, orientacao: `A internet consta bloqueada sem fatura vencida. ${AVISAR_E_PASSAR}` };
+        if (a.resultado !== "em_atraso") {
+          return { ...titular, financeiro, orientacao: {
+            sem_resposta: "O financeiro não respondeu. Não diga que está em dia nem que há atraso.",
+            em_dia: "Sem fatura em atraso. Confirme o primeiro nome e siga com o pedido do cliente. Não cite fatura a vencer sem ele perguntar.",
+            bloqueado_sem_atraso: `A internet consta bloqueada sem fatura vencida. ${AVISAR_E_PASSAR}`,
+          }[a.resultado] };
         }
         const aviso = { bloqueio_informado: a.bloqueada, faturas_vencidas: a.vencidas, fatura_enviada: a.fatura, forma: a.forma };
         if (r.repetido || avisou) {
