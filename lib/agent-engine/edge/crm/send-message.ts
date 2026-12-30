@@ -43,6 +43,7 @@ import { cancelPendingCronsForLead } from '../../cron/scheduler';
 import { CrmTransportError, type CrmEdgeConfig } from './mcp-client';
 import type { TipoDeMidiaComLegenda } from '@/lib/messaging/media/midia-com-legenda';
 import type { TipoDaMidiaEnviada } from '@/lib/messaging/media/enviar-como';
+import type { ApresentacaoDaMensagem } from '@/lib/messaging/apresentacao-da-mensagem';
 
 /** Erro de negócio não classificado do handler (ex.: conversa inexistente) — ledger fica 'requested'. */
 export class SendToolError extends Error {
@@ -150,6 +151,8 @@ export interface SendMessageInput {
    * Ausente = envio de hoje, byte a byte.
    */
   replyToMessageId?: string;
+  /** Vai ao `metadata` da linha; quem lê é `lerApresentacao`. */
+  apresentacao?: ApresentacaoDaMensagem;
 }
 
 /**
@@ -208,6 +211,7 @@ export function corpoDoEnvio(
     metadata: {
       idempotency_key: idempotencyKey,
       ...(input.materialId ? { material_id: input.materialId } : {}),
+      ...input.apresentacao,
     },
   };
 }

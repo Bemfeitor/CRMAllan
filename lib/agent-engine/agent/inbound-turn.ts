@@ -295,6 +295,7 @@ import {
 import { consultarDoTurno, papelDoTurno } from '@/lib/isp/agentes';
 import { blocoDoReconhecimento, reconhecerNumero } from '@/lib/isp/reconhecimento';
 import { ferramentasDaRecepcao, type MotorDaRecepcao } from '@/lib/isp/ferramentas-da-recepcao';
+import type { ApresentacaoDaMensagem } from '@/lib/messaging/apresentacao-da-mensagem';
 import { ferramentaDePassagemEntreAgentes } from './transferir-agente';
 import {
   hasOpenCaseForContact,
@@ -7018,6 +7019,7 @@ async function executarTurnoDoAgente(
     });
   }
 
+  let perguntaDaCobrancaSaiu = false;
   // Somente o turno publicado de um dos dois agentes configurados recebe uma consulta.
   if (!preview && routed.routerId && agentConfig && leadId && input.channelSessionId && process.env.ISP_AGENTES_JSON) {
     const turnoIsp = {
@@ -7041,7 +7043,7 @@ async function executarTurnoDoAgente(
       });
     }
     if (papel === 'resumo') {
-      const enviarCobranca: MotorDaRecepcao['enviar'] = async ({ texto, codigo, pdf }) => {
+      const enviarCobranca: MotorDaRecepcao['enviar'] = async ({ texto, codigo, cartao, pdf, pergunta }) => {
         const partes = codigo === null ? 1 : 2;
         tentativasDeEnvio += 1;
         // O cliente pode ter corrigido o pedido enquanto o turno pensava: a mensagem nova tem turno próprio.
@@ -7066,7 +7068,9 @@ async function executarTurnoDoAgente(
         };
         const envioSeq = seq + 1;
         let sairam = 0;
-        const enviarParte = async (corpo: string, anexo?: typeof media): Promise<ChannelSendResult> => {
+        const enviarParte = async (
+          corpo: string, anexo?: typeof media, apresentacao?: ApresentacaoDaMensagem,
+        ): Promise<ChannelSendResult> => {
           if (await pessoaAssumiuDuranteOTurno()) return ENVIO_ABORTADO_PELA_PESSOA;
           pararDigitando();
           seq += 1;
@@ -7081,6 +7085,7 @@ async function executarTurnoDoAgente(
             conversationId: input.conversationId,
             body: corpo,
             ...(anexo ? { media: anexo } : {}),
+            ...(apresentacao ? { apresentacao } : {}),
           });
           if (['sent', 'already_sent', 'queued'].includes(resultado.kind)) sairam += 1;
           if (resultado.kind === 'failed' && resultado.permanente === true) falhaPermanenteNoTurno = true;
@@ -7110,21 +7115,29 @@ async function executarTurnoDoAgente(
             const primeira = await enviarParte(finalBody, media);
             if (codigo === null || sairam === 0) return primeira;
             const dormir = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
-            await dormir(
+            const respiro = () => dormir(
               (pacingDoTurno?.knobs.throttleMs ?? 1200) +
                 Math.floor(Math.random() * (pacingDoTurno?.knobs.jitterMaxMs ?? 800)),
             );
+            await respiro();
             // Sem o código, o desfecho do envio continua sendo o da mensagem que o cliente recebeu.
             const antes = sairam;
-            const segunda = await enviarParte(codigo);
-            return sairam > antes ? segunda : primeira;
+            const segunda = await enviarParte(codigo, undefined, cartao ? { cobranca: cartao } : undefined);
+            if (sairam === antes) return primeira;
+            // A pergunta é a mais: sem lugar no teto ou sem sair, a cobrança continua entregue.
+            if (pergunta && seq < maxSendsPerTurn) {
+              await respiro();
+              await enviarParte(pergunta.texto, undefined, { opcoes: pergunta.opcoes });
+              perguntaDaCobrancaSaiu = sairam > partes;
+            }
+            return segunda;
           },
         });
         rastroDoEnvio.registrarCadeia(chain);
         // É por aqui que o fim do turno sabe que o cliente foi respondido, ou que pediu para não receber.
         if (chain.status !== 'vetoed') outcomes.push(chain.outcome);
         else if (VETOS_IRREVOGAVEIS.has(chain.code)) vetoIrrevogavel = true;
-        if (sairam === partes) return 'enviada';
+        if (sairam >= partes) return 'enviada';
         // `pessoaAssumiuDuranteOTurno` descarta o turno: quem chegou cuida do resto.
         if (turnoDescartado) return 'interrompida';
         return sairam > 0 ? 'parcial' : 'nao_enviada';
@@ -8281,10 +8294,11 @@ async function executarTurnoDoAgente(
     const paradaDoLaco =
       preview?.kind === 'assisted'
         ? { pararQuando: () => preview.result.candidates.length > 0 }
-        : rawTools.present_catalog_items
+        : rawTools.present_catalog_items || rawTools.enviar_cobranca
           ? {
+              // A pergunta do PDF também encerra: o próximo a falar é o cliente.
               pararQuando: (estado: Parameters<NonNullable<typeof paradaAposEnvio>>[0]) =>
-                apresentacaoAcionada || (paradaAposEnvio?.(estado) ?? false),
+                apresentacaoAcionada || perguntaDaCobrancaSaiu || (paradaAposEnvio?.(estado) ?? false),
             }
           : paradaAposEnvio
             ? { pararQuando: paradaAposEnvio }

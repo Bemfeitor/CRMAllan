@@ -173,17 +173,29 @@ export type CobrancaPronta = {
   texto: string;
   /** Pix copia e cola ou linha digitável: vai sozinho numa mensagem, para o cliente copiar inteiro. */
   codigo: string | null;
+  /** O código Pix em cartão, onde o canal desenha: número da cobrança e total. */
+  cartao: { numero: string; total_cents: number } | null;
   pdf: { nome: string; base64: string } | null;
+  /** Vai por último, sozinha, com as respostas prontas para tocar. */
+  pergunta?: { texto: string; opcoes: string[] } | null;
 };
 
-function textoDoPix(f: Fatura, codigo: string, hoje: string) {
+/** O valor anunciado é o que o banco vai cobrar. Sem ele no código, a fatura vencida pode ter acréscimo. */
+function valorDoPix(f: Fatura, codigo: string, hoje: string) {
   const doCodigo = valorDoCodigoPix(codigo);
+  return {
+    cents: doCodigo ?? f.valor_cents,
+    atualizado: doCodigo !== null && doCodigo !== f.valor_cents,
+    acrescimo: doCodigo === null && vencida(f.vencimento, hoje)
+      ? "Multa e juros, se houver, aparecem no aplicativo do seu banco." : "",
+  };
+}
+
+function textoDoPix(f: Fatura, codigo: string, hoje: string) {
+  const v = valorDoPix(f, codigo, hoje);
   const venc = f.vencimento ? ` com vencimento em ${diaBr(f.vencimento)}` : "";
-  // O valor anunciado é o que o banco vai cobrar. Sem ele no código, a fatura vencida pode ter acréscimo.
-  const valor = doCodigo !== null && doCodigo !== f.valor_cents ? "no valor atualizado de" : "no valor de";
-  const acrescimo = doCodigo === null && vencida(f.vencimento, hoje)
-    ? " Se houver multa e juros, o total aparece no aplicativo do seu banco antes de confirmar." : "";
-  return `Pix da fatura${venc}, ${valor} ${formatCentsBRL(doCodigo ?? f.valor_cents)}.${acrescimo} Copie o código abaixo:`;
+  return `Pix da fatura${venc}, no valor ${v.atualizado ? "atualizado " : ""}de ${formatCentsBRL(v.cents)}.` +
+    `${v.acrescimo && ` ${v.acrescimo}`} Copie o código abaixo:`;
 }
 
 function textoDoBoleto(f: Fatura, temCodigo: boolean) {
@@ -218,9 +230,14 @@ async function montarCobranca(
   const codigoDaCobranca = forma === "pix" ? (via?.forma === "pix" ? via.codigo : null) : f.linha_digitavel;
   if (!pdf && !codigoDaCobranca) return { resultado: "forma_indisponivel" };
   if (!mesmo(await lerVinculo(pool, t), lido.vinculo)) return INDISPONIVEL;
-  const texto = forma === "pix" && codigoDaCobranca
-    ? textoDoPix(f, codigoDaCobranca, hojeEm(agora)) : textoDoBoleto(f, codigoDaCobranca !== null);
-  return { resultado: "pronta", texto, codigo: codigoDaCobranca, pdf };
+  if (forma === "pix" && codigoDaCobranca) {
+    const hoje = hojeEm(agora);
+    return {
+      resultado: "pronta", texto: textoDoPix(f, codigoDaCobranca, hoje), codigo: codigoDaCobranca, pdf,
+      cartao: { numero: f.id, total_cents: valorDoPix(f, codigoDaCobranca, hoje).cents },
+    };
+  }
+  return { resultado: "pronta", texto: textoDoBoleto(f, codigoDaCobranca !== null), codigo: codigoDaCobranca, cartao: null, pdf };
 }
 
 export async function prepararCobranca(
@@ -250,6 +267,7 @@ export type Atraso =
 type ConsultaAoVivo = Extract<ConsultaFinanceira, { resultado: "consulta_ao_vivo" }>;
 
 const MAX_NA_LISTA = 5;
+const PERGUNTA_DO_PDF = { texto: "Deseja o PDF da fatura?", opcoes: ["Sim", "Não precisa"] };
 
 /**
  * O QUE O TITULAR PRECISA SABER LOGO DEPOIS DE IDENTIFICADO: fatura vencida e, se for o caso, o bloqueio que
@@ -287,20 +305,34 @@ export async function prepararAvisoDeAtraso(
     }
     if (!mesmo(await lerVinculo(pool, t), lido.vinculo)) return semResposta;
 
-    const comeco = (frase: string) => vocativo ? `${vocativo}, ${frase}` : frase[0]!.toUpperCase() + frase.slice(1);
-    const lista = vencidas.length === 1 ? "" : `\n${vencidas.slice(0, MAX_NA_LISTA)
-      .map((x) => `• ${diaBr(x.vencimento!)}: ${formatCentsBRL(x.valor_cents)}`).join("\n")}` +
-      (vencidas.length > MAX_NA_LISTA ? `\n• e mais ${vencidas.length - MAX_NA_LISTA}` : "");
-    const quantas = vencidas.length === 1 ? "uma fatura em aberto" : `${vencidas.length} faturas em aberto`;
-    const aviso = bloqueada
-      ? `${comeco(`sua internet está bloqueada por causa do atraso no pagamento. Identificamos ${quantas}`)}${lista ? `:${lista}` : "."}` +
-        "\n\nAssim que o pagamento for confirmado, a liberação é automática."
-      : `${comeco(`identificamos ${quantas}`)}${lista ? `:${lista}` : "."}`;
-    const daFatura = cobrada?.texto ??
-      `Fatura com vencimento em ${diaBr(f.vencimento!)}, no valor de ${formatCentsBRL(f.valor_cents)}.`;
+    const codigo = cobrada?.codigo ?? null;
+    const pix = forma === "pix" && codigo ? valorDoPix(f, codigo, hoje) : null;
+    const dia = `${diaBr(f.vencimento!)}${codigo ? ", já está disponível" : ""}`;
+    const linhas: string[] = [];
+    if (bloqueada) {
+      linhas.push(`${vocativo ? `${vocativo}, sua` : "Sua"} internet está bloqueada por causa do atraso no pagamento.`, "");
+    }
+    const comeco = vocativo && !bloqueada ? `${vocativo}, identificamos` : "Identificamos";
+    if (vencidas.length === 1) linhas.push(`${comeco} uma fatura em aberto: ${dia}.`);
+    else {
+      linhas.push(
+        `${comeco} ${vencidas.length} faturas em aberto:`,
+        ...vencidas.slice(0, MAX_NA_LISTA).map((x) => `• ${diaBr(x.vencimento!)}: ${formatCentsBRL(x.valor_cents)}`),
+        ...(vencidas.length > MAX_NA_LISTA ? [`• e mais ${vencidas.length - MAX_NA_LISTA}`] : []),
+        "", `Fatura de ${dia}.`,
+      );
+    }
+    linhas.push(`${pix?.atualizado ? "Valor atualizado" : "Valor"}: ${formatCentsBRL(pix?.cents ?? f.valor_cents)}`);
+    if (pix?.acrescimo) linhas.push(pix.acrescimo);
+    if (bloqueada) linhas.push("", "Assim que o pagamento for confirmado, a liberação é automática.");
+    if (codigo) linhas.push("", pix ? "Copie o código Pix abaixo:" : "Código de barras para copiar abaixo:");
     return {
       resultado: "em_atraso", consulta, bloqueada, vencidas: vencidas.length, fatura: f.id, forma,
-      cobranca: { resultado: "pronta", texto: `${aviso}\n\n${cobrada ? "Já está disponível para pagamento:\n" : ""}${daFatura}`, codigo: cobrada?.codigo ?? null, pdf: null },
+      cobranca: {
+        resultado: "pronta", texto: linhas.join("\n"), codigo, cartao: cobrada?.cartao ?? null, pdf: null,
+        // Sem código a conversa vai para uma pessoa: oferecer o PDF ali atrasaria a passagem.
+        pergunta: codigo && f.boleto ? PERGUNTA_DO_PDF : null,
+      },
     };
   } catch (causa) {
     falhou(t, "atraso", causa);

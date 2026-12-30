@@ -74,19 +74,27 @@ it("nenhuma ferramenta aceita cliente ou documento do modelo", () => {
 const consulta = { resultado: "consulta_ao_vivo", faturas_em_aberto: null };
 const atraso = {
   resultado: "em_atraso", consulta, bloqueada: true, vencidas: 1, fatura: "9", forma: "pix",
-  cobranca: { resultado: "pronta", texto: "Pedro, identificamos uma fatura", codigo: PIX, pdf: null },
+  cobranca: {
+    resultado: "pronta", texto: "Pedro, identificamos uma fatura", codigo: PIX, cartao: { numero: "9", total_cents: 9990 }, pdf: null,
+    pergunta: { texto: "Deseja o PDF da fatura?", opcoes: ["Sim", "Não precisa"] } as object | null,
+  },
 };
 const pedro = { resultado: "identificado", primeiro_nome: "Pedro", vocativo: "Pedro", repetido: false };
 
-it("identificou com atraso: o aviso com o Pix sai sozinho, uma vez, e o modelo só oferece o PDF", async () => {
+it("identificou com atraso: o aviso com o Pix sai sozinho, uma vez, e o modelo espera a resposta sobre o PDF", async () => {
   m.identificar.mockResolvedValue(pedro); m.atraso.mockResolvedValue(atraso);
   const f = montar();
   const r = await usar(f.identificar_titular);
   expect(enviar).toHaveBeenCalledExactlyOnceWith(atraso.cobranca);
   expect(registrar).toHaveBeenCalledWith(consulta);
-  expect(r).toMatchObject({ aviso_de_atraso: "enviada", bloqueio_informado: true, orientacao: expect.stringContaining("PDF") });
+  expect(r).toMatchObject({ aviso_de_atraso: "enviada", bloqueio_informado: true, orientacao: expect.stringContaining("Não escreva nada agora") });
   expect(JSON.stringify(r)).not.toContain(PIX);
   expect((await usar(f.enviar_cobranca, pedido)).resultado).toBe("ja_enviada");
+});
+it("sem PDF a oferecer, o modelo segue com o pedido", async () => {
+  m.identificar.mockResolvedValue(pedro);
+  m.atraso.mockResolvedValue({ ...atraso, cobranca: { ...atraso.cobranca, pergunta: null } });
+  expect((await usar(montar().identificar_titular)).orientacao).toMatch(/Siga com o pedido/);
 });
 it("duas identificações ao mesmo tempo mandam um aviso só", async () => {
   m.identificar.mockResolvedValue(pedro); m.atraso.mockResolvedValue(atraso);

@@ -43,7 +43,7 @@ const ORIENTACAO = {
 } as const;
 
 const INTERROMPIDA = "O cliente escreveu de novo ou uma pessoa assumiu. Não envie mais nada e encerre agora.";
-const OFERECER_PDF = "Pergunte só isto, numa mensagem curta: se deseja também o PDF da fatura.";
+const AGUARDAR_PDF = "O sistema também já perguntou se ele deseja o PDF da fatura. Não escreva nada agora: encerre e aguarde a resposta.";
 
 const comOrientacao = <R extends keyof typeof ORIENTACAO>(resultado: R) => ({ resultado, orientacao: ORIENTACAO[resultado] });
 
@@ -102,8 +102,7 @@ export function ferramentasDaRecepcao({ pool, turno, registrar, enviar }: MotorD
         }
         return { ...titular, financeiro, aviso_de_atraso: desfecho, ...aviso, orientacao:
           `O cliente JÁ recebeu o aviso com vencimento, valor e código${a.bloqueada ? ", e já sabe do bloqueio" : ""}. ` +
-          `Não repita nada disso. ${OFERECER_PDF}` +
-          (a.vencidas > 1 ? " Na mesma mensagem, diga que pode enviar o Pix das outras faturas." : "") };
+          `Não repita nada disso. ${a.cobranca.pergunta ? AGUARDAR_PDF : "Siga com o pedido dele; se ainda não disse, pergunte se pode ajudar em algo mais."}` };
       },
     }),
     consultar_financeiro: tool({

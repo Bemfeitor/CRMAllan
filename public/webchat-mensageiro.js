@@ -411,13 +411,25 @@
       return b;
     }
 
-    function pecaDoPix(pix) {
+    /** A cobrança em cartão: o número e o total vêm do servidor; sem eles, vale o que o código diz. */
+    function pecaDoPix(pix, cobranca) {
       const caixa = no("div", "pix");
-      caixa.appendChild(no("small", "", t("Código Pix")));
-      if (pix.valor !== null) {
-        caixa.appendChild(no("b", "", pix.valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })));
+      const resumo = no("div", "resumo");
+      const linha = (classe, rotulo, valor) => {
+        const p = no("p", classe);
+        p.append(no("span", "", rotulo), typeof valor === "string" ? no("b", "", valor) : valor);
+        resumo.appendChild(p);
+      };
+      if (cobranca) {
+        resumo.appendChild(no("small", "", t("Nº da cobrança:") + " " + cobranca.numero));
+        const item = no("p", "item");
+        item.append(no("span", "", t("Fatura")), no("small", "", t("Quantidade: 1")));
+        resumo.appendChild(item);
       }
-      caixa.appendChild(no("code", "", pix.codigo));
+      linha("", t("Pagar com"), no("b", "selo", "Pix"));
+      const total = cobranca ? cobranca.total_cents / 100 : pix.valor;
+      if (total !== null) linha("total", t("Total"), total.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }));
+      caixa.append(resumo, no("code", "", pix.codigo));
       const b = botao("", "", "copiar");
       b.appendChild(no("span", "", t("Copiar código Pix")));
       b.addEventListener("click", () =>
@@ -446,6 +458,18 @@
       }
     }
 
+    /** As respostas prontas valem até o visitante escrever: depois disso a pergunta já passou. */
+    function pecaDasOpcoes(opcoes) {
+      const caixa = no("div", "opcoes");
+      for (const opcao of opcoes) {
+        const b = botao();
+        b.textContent = opcao;
+        b.addEventListener("click", () => enviarTexto(opcao));
+        caixa.appendChild(b);
+      }
+      return caixa;
+    }
+
     function corpoDoTexto(conteudo) {
       const corpo = no("span", "corpo");
       for (const p of pedacosDoTexto(conteudo)) {
@@ -465,6 +489,7 @@
 
     function mostrar(m) {
       const seguir = m.de === "visitante" || pertoDoFim();
+      if (m.de === "visitante") for (const antigas of lista.querySelectorAll(".opcoes")) antigas.remove();
       const em = m.em ? new Date(m.em) : null;
       if (em) {
         const dia = em.toDateString();
@@ -484,7 +509,7 @@
       else if (m.tipo === "audio") balao.appendChild(pecaDoAudio(m));
       else if (m.tipo === "document") balao.appendChild(pecaDoDocumento(m));
       const pix = acharPix(m.texto || "");
-      if (pix) balao.appendChild(pecaDoPix(pix));
+      if (pix) balao.appendChild(pecaDoPix(pix, m.cobranca));
       const sobra = pix ? pix.resto : m.texto;
       if (sobra) balao.appendChild(corpoDoTexto(sobra));
       if (em) {
@@ -501,6 +526,7 @@
       m.balao = balao;
       if (m.de === "visitante") marcar(m, m.estado || "entregue");
       lista.appendChild(balao);
+      if (m.de !== "visitante" && m.opcoes) lista.appendChild(pecaDasOpcoes(m.opcoes));
       if (seguir) irParaOFim();
       else $("descer").hidden = false;
     }

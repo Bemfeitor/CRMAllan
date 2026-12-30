@@ -1,3 +1,4 @@
+import type { ApresentacaoDaMensagem } from '@/lib/messaging/apresentacao-da-mensagem';
 import type { FormatoDaVoz } from '@/lib/ai/voz/formato';
 import type { AgentOperationContext } from '@/lib/ai/agents/operation';
 import type { JobClaim } from './queue/claim';
@@ -132,6 +133,8 @@ export interface ChannelSendInput {
    * idêntico ao de hoje, e canal cujo adapter não lê a citação envia solto.
    */
   replyToMessageId?: string;
+  /** Cartão da cobrança e respostas em botão. Canal que não desenha entrega só o `body`, que se basta. */
+  apresentacao?: ApresentacaoDaMensagem;
 }
 
 /**

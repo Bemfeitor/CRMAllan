@@ -30,6 +30,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
 import { nomeOriginalDaMensagem } from "@/lib/messaging/media/nome-de-arquivo";
+import { lerApresentacao, type ApresentacaoDaMensagem } from "@/lib/messaging/apresentacao-da-mensagem";
 import { previaDaMensagem } from "@/lib/messaging/previa-da-mensagem";
 
 import {
@@ -87,7 +88,7 @@ export interface MidiaNaJanela {
   tamanho: number | null;
 }
 
-export interface SaidaParaEntregar {
+export interface SaidaParaEntregar extends ApresentacaoDaMensagem {
   id: string;
   texto: string;
   em: string;
@@ -111,7 +112,7 @@ export const COLUNAS_DA_JANELA = "id, body, created_at, type, media_mime, media_
 /** A mensagem no formato da janela: contato compartilhado vira texto, arquivo leva nome e tipo. */
 export function paraAJanela(l: LinhaDaMensagem): SaidaParaEntregar {
   const base = { id: l.id, texto: l.body ?? "", em: l.created_at };
-  if (!l.type || l.type === "text") return base;
+  if (!l.type || l.type === "text") return { ...base, ...lerApresentacao(l.metadata) };
   if (l.type === "contact") return { ...base, texto: previaDaMensagem(l.body, "contact") };
   return {
     ...base,

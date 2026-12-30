@@ -164,8 +164,8 @@ describe("preparar a cobrança", () => {
     expect((r as { texto: string }).texto).toMatch(/no valor atualizado de R\$\s99,90\. Copie/);
   });
   it("Pix sem valor no código: avisa do acréscimo só na fatura vencida", async () => {
-    expect((await pedirPix(SEM_VALOR) as { texto: string }).texto).toMatch(/R\$\s99,90\. Se houver multa e juros/);
-    expect((await pedirPix(SEM_VALOR, { vencimento: "2027-01-10" }) as { texto: string }).texto).not.toContain("multa");
+    expect((await pedirPix(SEM_VALOR) as { texto: string }).texto).toMatch(/R\$\s99,90\. Multa e juros, se houver/);
+    expect((await pedirPix(SEM_VALOR, { vencimento: "2027-01-10" }) as { texto: string }).texto).not.toMatch(/multa/i);
   });
   it("banco recusou o Pix: oferece a outra forma; sem resposta ou código corrompido: não", async () => {
     expect(await pedirPix(PIX, {}, 404)).toEqual({ resultado: "forma_indisponivel" });
@@ -221,16 +221,18 @@ describe("aviso de atraso logo depois de identificar", () => {
     const r = await avisar();
     expect(r).toMatchObject({ resultado: "em_atraso", bloqueada: true, vencidas: 1, forma: "pix", cobranca: { codigo: PIX, pdf: null } });
     const texto = (r as { cobranca: { texto: string } }).cobranca.texto;
-    expect(texto).toMatch(/^Pedro, sua internet está bloqueada por causa do atraso no pagamento\. Identificamos uma fatura em aberto\./);
-    expect(texto).toContain("10/12/2026");
-    expect(texto).toContain("99,90");
-    expect(texto).not.toContain(PIX);
+    expect(texto.replace(/\u00a0/g, " ")).toBe(
+      "Pedro, sua internet está bloqueada por causa do atraso no pagamento.\n\n" +
+      "Identificamos uma fatura em aberto: 10/12/2026, já está disponível.\nValor: R$ 99,90\n\n" +
+      "Assim que o pagamento for confirmado, a liberação é automática.\n\nCopie o código Pix abaixo:",
+    );
+    expect(r).toMatchObject({ cobranca: { cartao: { numero: "9", total_cents: 9990 }, pergunta: { opcoes: ["Sim", "Não precisa"] } } });
   });
   it("vencida sem bloqueio: não fala em bloqueio", async () => {
     responder({ ...lido([vencidaComPix()]), contratos: contratos("ativa") }); responder({ forma: "pix", codigo: PIX });
     const r = await avisar(null) as { bloqueada: boolean; cobranca: { texto: string } };
     expect(r.bloqueada).toBe(false);
-    expect(r.cobranca.texto).toMatch(/^Identificamos uma fatura em aberto\./);
+    expect(r.cobranca.texto).toMatch(/^Identificamos uma fatura em aberto: 10\/12\/2026, já está disponível\.\nValor: /);
     expect(r.cobranca.texto).not.toMatch(/bloque/i);
   });
   it("várias vencidas: lista todas e só gera o Pix da mais antiga", async () => {
@@ -238,7 +240,7 @@ describe("aviso de atraso logo depois de identificar", () => {
     responder({ forma: "pix", codigo: PIX });
     const r = await avisar() as { vencidas: number; fatura: string; cobranca: { texto: string } };
     expect(r).toMatchObject({ vencidas: 2, fatura: "8" });
-    expect(r.cobranca.texto).toMatch(/2 faturas em aberto:\n• 10\/11\/2026: .*\n• 10\/12\/2026: /);
+    expect(r.cobranca.texto).toMatch(/2 faturas em aberto:\n• 10\/11\/2026: .*\n• 10\/12\/2026: .*\n\nFatura de 10\/11\/2026, já está disponível\.\nValor: /);
     expect(r.cobranca.texto).not.toContain("10/01/2027");
     expect(chamadas().filter((c) => c.url.endsWith("cobranca"))).toHaveLength(1);
   });
@@ -249,12 +251,18 @@ describe("aviso de atraso logo depois de identificar", () => {
   });
   it("sem Pix, manda a linha digitável e não baixa o PDF", async () => {
     responder(lido([fatura()]));
-    expect(await avisar()).toMatchObject({ forma: "boleto", cobranca: { codigo: LINHA, pdf: null } });
+    expect(await avisar()).toMatchObject({ forma: "boleto", cobranca: { codigo: LINHA, cartao: null, pdf: null } });
     expect(chamadas()).toHaveLength(1);
   });
   it("sem código nenhum, o aviso ainda sai", async () => {
     responder(lido([fatura({ linha_digitavel: null })]));
-    expect(await avisar()).toMatchObject({ resultado: "em_atraso", forma: null, cobranca: { codigo: null } });
+    const r = await avisar() as { cobranca: { texto: string } };
+    expect(r).toMatchObject({ resultado: "em_atraso", forma: null, cobranca: { codigo: null, pergunta: null } });
+    expect(r.cobranca.texto).not.toMatch(/disponível|copi/i);
+  });
+  it("fatura sem PDF não oferece o PDF", async () => {
+    responder(lido([vencidaComPix({ boleto: false })])); responder({ forma: "pix", codigo: PIX });
+    expect(await avisar()).toMatchObject({ cobranca: { codigo: PIX, pergunta: null } });
   });
   it("a vencer não é atraso, e bloqueio sem atraso é outro caso", async () => {
     const futura = fatura({ vencimento: "2026-12-30" });
