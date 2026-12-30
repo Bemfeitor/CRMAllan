@@ -1,7 +1,9 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import type pg from "pg";
 
-const m = vi.hoisted(() => ({ identificar: vi.fn(), financeiro: vi.fn(), preparar: vi.fn(), atraso: vi.fn(), audit: vi.fn() }));
+const m = vi.hoisted(() => ({ identificar: vi.fn(), financeiro: vi.fn(), preparar: vi.fn(), atraso: vi.fn(), audit: vi.fn(),
+  confianca: vi.fn(), liberar: vi.fn() }));
+vi.mock("@/lib/isp/confianca", () => ({ consultarConfianca: m.confianca, liberarConfianca: m.liberar }));
 vi.mock("@/lib/isp/recepcao", () => ({
   identificarTitular: m.identificar, consultarFinanceiro: m.financeiro, prepararCobranca: m.preparar,
   prepararAvisoDeAtraso: m.atraso,
@@ -68,6 +70,9 @@ it("nenhuma ferramenta aceita cliente ou documento do modelo", () => {
   expect(aceita(f.identificar_titular, { documento: "52998224725" })).toBe(false);
   expect(aceita(f.consultar_financeiro, { cliente: "31" })).toBe(false);
   expect(aceita(f.enviar_cobranca, { ...pedido, cliente: "31" })).toBe(false);
+  expect(aceita(f.consultar_confianca, { cliente: "31" })).toBe(false);
+  expect(aceita(f.liberar_confianca, { cliente: "31" })).toBe(false);
+  expect(aceita(f.liberar_confianca, {})).toBe(true);
   expect(aceita(f.enviar_cobranca, pedido)).toBe(true);
 });
 
@@ -128,4 +133,36 @@ it("documento não encontrado não consulta o financeiro", async () => {
   m.identificar.mockResolvedValue({ resultado: "conferir_documento" });
   expect(await usar(montar().identificar_titular)).toMatchObject({ resultado: "conferir_documento" });
   expect(m.atraso).not.toHaveBeenCalled();
+});
+
+it("a consulta do direito diz ao modelo o que fazer e não libera", async () => {
+  const c = (situacao: string) => ({ contrato: "7", plano: "P", situacao, ultima_liberacao: null });
+  m.confianca.mockResolvedValueOnce({ resultado: "consulta_ao_vivo", contratos: [c("tem_direito"), c("usada_no_mes")] });
+  const r = await usar(montar().consultar_confianca);
+  expect(r.contratos).toMatchObject([
+    { orientacao: expect.stringContaining("pergunte se quer que libere") }, { orientacao: expect.stringContaining("uma vez por mês") },
+  ]);
+  expect(m.liberar).not.toHaveBeenCalled();
+  expect(m.audit).not.toHaveBeenCalled();
+});
+it("duas chamadas no mesmo turno fazem uma liberação só, auditada uma vez", async () => {
+  m.liberar.mockResolvedValue({ resultado: "liberada", contrato: "7" });
+  const f = montar();
+  const r = await Promise.all([usar(f.liberar_confianca), usar(f.liberar_confianca)]);
+  expect(r.map((x) => x.resultado)).toEqual(["liberada", "liberada"]);
+  expect(m.liberar).toHaveBeenCalledOnce();
+  expect(m.audit).toHaveBeenCalledOnce();
+  expect(m.audit.mock.calls[0]![0]).toMatchObject({ action: "isp.trust_unlock_requested", metadata: { contrato: "7", resultado: "liberada" } });
+});
+it.each([
+  [{ resultado: "incerta", contrato: "7" }, "incerta"],
+  [{ resultado: "desligada", contrato: "7" }, "nao_liberada"],
+  [{ resultado: "sem_direito", situacao: "conferir" }, "sem_direito"],
+  [{ resultado: "indisponivel" }, "indisponivel"],
+])("sem confirmação o modelo não diz que liberou: %o", async (volta, resultado) => {
+  m.liberar.mockResolvedValue(volta);
+  const r = await usar(montar().liberar_confianca);
+  expect(r).toMatchObject({ resultado, orientacao: expect.stringContaining("pessoa") });
+  expect(r.orientacao).not.toContain("Liberado agora");
+  expect(m.audit).toHaveBeenCalledTimes(resultado === "incerta" ? 1 : 0);
 });

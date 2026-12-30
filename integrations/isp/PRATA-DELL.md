@@ -27,13 +27,15 @@ O canal de atendimento e o processo dos agentes ficam na VPS. Só o Dell inicia 
 
 O ramo feat/prata-dell-leitura contém as ferramentas do processo de IA. Para usá-las, distribuir a versão revisada do processo, cadastrar versões dos dois agentes e o roteador no mesmo canal. Configurar ISP_AGENTES_JSON no processo dos agentes com organization_id, atendimento e suporte preenchidos com os UUIDs da organização e dos dois agentes publicados. Deixar em branco durante a montagem. A versão atual da VPS não contém essa alteração do motor.
 
-**Atendimento** é o destino padrão. O modelo recebe quatro ferramentas e nenhuma aceita documento ou código de cliente:
+**Atendimento** é o destino padrão. O modelo recebe seis ferramentas e nenhuma aceita documento ou código de cliente:
 
 | Ferramenta | O que faz | O que o modelo recebe |
 |---|---|---|
 | `identificar_titular` | Lê o último CPF ou CNPJ válido que o cliente escreveu neste atendimento, procura no IXC e grava o vínculo do contato | Primeiro nome, ou o próximo passo |
 | `consultar_financeiro` | Lê contratos e faturas em aberto na hora | Plano, bloqueio, vencimento, valor e situação de cada fatura |
 | `enviar_cobranca` | Busca o Pix ou o boleto e envia ao cliente em mensagem própria | Se saiu ou não |
+| `consultar_confianca` | Confere no IXC o direito ao desbloqueio de confiança | Situação de cada contrato e a última liberação |
+| `liberar_confianca` | Pede o desbloqueio de confiança do contrato com direito | Se liberou, se não liberou ou se ficou sem confirmação |
 | `consultar_resumo_do_acesso` | Resumo do espelho | Sessão recente e se há título aberto |
 
 A identificação vale por 30 minutos e é refeita sozinha com o documento que já está na conversa. Uma pessoa que assume o atendimento interrompe as três. Com `segunda_via` desligada no Dell, o Pix é recusado e o boleto sai só com a linha digitável. Fatura em aberto não é atraso, e baixa só com a fatura fora da lista. Não peça senhas. Para problemas técnicos, registre o sintoma e transfira a conversa pelo recurso nativo transfer_to_agent ao suporte. O agente de suporte assume no próximo turno. Em caso de falha, faça a transferência humana.
@@ -64,6 +66,20 @@ O conector lê as chaves a cada consulta, então ligar e desligar vale na hora. 
 3. `python3 -sB homologar.py ligar` ou `desligar`.
 
 O formato da resposta de `get_pix` não aparece na documentação pública da API. O leitor aceita o que foi observado em outra instalação, então o teste acima é obrigatório antes de ligar.
+
+## Desbloqueio de confiança
+
+É a única operação do conector que altera o IXC. Fica em `confianca.py`, no Dell; o leitor continua só com leitura. O CRM pede por `POST /v1/agente/confianca/liberar`, rota que só o processo dos agentes alcança.
+
+O direito exige tudo isto, lido na hora: contrato ativo, bloqueio automático por atraso (`status_internet` = `CA`), desbloqueio permitido no contrato, sem restrição e sem uso no mês do calendário (`dt_ult_des_bloq_conf`). Bloqueio manual, campo ausente ou data ilegível não dão direito: uma pessoa confere.
+
+Antes de falar com o IXC, o Dell grava o pedido em `confianca.db`, com um registro por contrato e mês. Por isso um segundo pedido no mesmo mês não sai, mesmo com duas conversas ao mesmo tempo ou com o IXC sem responder. Depois do pedido o contrato é relido, e só ele diz se liberou. Sem confirmação, o agente não diz que liberou e chama uma pessoa. A quantidade de dias é a configurada no IXC.
+
+| Comando em `~/.prata-isp` | Efeito |
+|---|---|
+| `python3 -sB confianca.py conferir` | Só lê e mostra contagens: direito, formato da data e prazo dado pelo IXC |
+| `python3 -sB confianca.py ligar [cliente...]` | Confere e, se o IXC mandou os campos necessários, liga. Os clientes citados ficam de fora |
+| `python3 -sB confianca.py desligar` | O agente volta a só consultar |
 
 ## Aceite da operação
 

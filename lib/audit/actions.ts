@@ -1940,6 +1940,8 @@ export const AUDIT_ACTIONS = [
   "isp.subscriber_linked",
   "isp.subscriber_unlinked",
   "isp.invoice_copy_read",
+  // Desbloqueio de confiança pedido ao agente. Metadata leva o contrato e o resultado (liberada ou incerta).
+  "isp.trust_unlock_requested",
   // Destino da venda Google por conta: cadastro/pausa, sem tokens nem dados do contato.
   "google_ads_purchase_destinations.updated",
   // O convite em aberto mandado pelo WhatsApp de um número conectado (#5714).

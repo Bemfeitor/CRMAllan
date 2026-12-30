@@ -8,6 +8,7 @@ import { z } from "zod";
 
 import { audit } from "@/lib/audit";
 import type { Turno } from "@/lib/isp/agentes";
+import { consultarConfianca, liberarConfianca, type Liberacao, type SituacaoDaConfianca } from "@/lib/isp/confianca";
 import {
   consultarFinanceiro, identificarTitular, prepararAvisoDeAtraso, prepararCobranca, type CobrancaPronta, type ConsultaFinanceira,
 } from "@/lib/isp/recepcao";
@@ -42,6 +43,22 @@ const ORIENTACAO = {
   indisponivel: `O sistema do provedor não respondeu. Não suponha a situação. ${AVISAR_E_PASSAR}`,
 } as const;
 
+const TESTAR =
+  "Peça para testar. Se não voltar em alguns minutos: desligar da tomada os dois aparelhos, esperar 3 minutos e ligar de novo.";
+
+const DIREITO: Record<SituacaoDaConfianca, string> = {
+  tem_direito:
+    "Tem direito. Se o cliente já pediu para liberar, use liberar_confianca agora. Se só perguntou, responda que tem direito, " +
+    "que são 2 dias e só uma vez por mês, e pergunte se quer que libere agora. Não diga que já liberou.",
+  usada_no_mes:
+    "Já usou neste mês, na data de ultima_liberacao. Explique que é uma vez por mês, sem prorrogação, e que a internet volta " +
+    "com o pagamento. Se ele ainda precisar da liberação, avise que uma pessoa da equipe vai continuar por aqui e passe para ela.",
+  ativa: `O desbloqueio de confiança já está valendo agora. ${TESTAR}`,
+  sem_bloqueio: "Este contrato não está bloqueado: não há o que liberar. Se está sem internet, trate como problema técnico.",
+  nao_permitido: `O contrato não permite a liberação automática. Não diga que liberou. ${AVISAR_E_PASSAR}`,
+  conferir: `O sistema não confirma o direito. Não prometa nem diga que liberou. ${AVISAR_E_PASSAR}`,
+};
+
 const INTERROMPIDA = "O cliente escreveu de novo ou uma pessoa assumiu. Não envie mais nada e encerre agora.";
 const AGUARDAR_PDF = "O sistema também já perguntou se ele deseja o PDF da fatura. Não escreva nada agora: encerre e aguarde a resposta.";
 
@@ -50,7 +67,8 @@ const comOrientacao = <R extends keyof typeof ORIENTACAO>(resultado: R) => ({ re
 export function ferramentasDaRecepcao({ pool, turno, registrar, enviar }: MotorDaRecepcao) {
   const enviadas = new Set<string>();
   let avisou = false;
-  const auditar = (action: "isp.subscriber_linked" | "isp.invoice_copy_read", metadata: Record<string, unknown>) =>
+  const liberacoes = new Map<string, Promise<Liberacao>>();
+  const auditar = (action: "isp.subscriber_linked" | "isp.invoice_copy_read" | "isp.trust_unlock_requested", metadata: Record<string, unknown>) =>
     void audit({
       action, organizationId: turno.org, resourceType: "contact", resourceId: turno.contato,
       metadata: { conversation_id: turno.conversa, agent_id: turno.agente, origem: "agente_ia", ...metadata },
@@ -117,6 +135,53 @@ export function ferramentasDaRecepcao({ pool, turno, registrar, enviar }: MotorD
         if (r.resultado !== "consulta_ao_vivo") return comOrientacao(r.resultado);
         registrar(r);
         return r;
+      },
+    }),
+    consultar_confianca: tool({
+      description:
+        "Confere agora, no sistema do provedor, se o titular identificado tem direito ao desbloqueio de confiança: 2 dias de " +
+        "internet para quem está bloqueado por atraso, uma vez por mês. Use sempre que o cliente perguntar por ele, pedir para " +
+        "liberar ou desbloquear, ou disser que vai pagar depois. Não altera nada. Siga a orientação de cada contrato.",
+      inputSchema: semArgumentos,
+      execute: async () => {
+        const r = await consultarConfianca(pool, turno);
+        if (r.resultado !== "consulta_ao_vivo") return comOrientacao(r.resultado);
+        if (r.contratos.length === 0) return { ...r, orientacao: DIREITO.conferir };
+        return { ...r, contratos: r.contratos.map((c) => ({ ...c, orientacao: DIREITO[c.situacao] })) };
+      },
+    }),
+    liberar_confianca: tool({
+      description:
+        "LIBERA a internet por 2 dias pelo desbloqueio de confiança. Gasta o direito do mês do cliente e não dá para desfazer. " +
+        "Use só quando o cliente pediu a liberação ou respondeu que quer. Perguntar se tem direito não é pedir: nesse caso use " +
+        "consultar_confianca. O sistema confere o direito de novo antes de liberar.",
+      inputSchema: z.object({
+        contrato: z.string().regex(/^[1-9]\d{0,14}$/).optional()
+          .describe("Campo contrato de consultar_confianca. Só quando mais de um contrato tem direito e o cliente disse qual."),
+      }).strict(),
+      execute: async ({ contrato }) => {
+        const chave = contrato ?? "";
+        const pedida = liberacoes.get(chave);
+        // Antes da espera: duas chamadas na mesma etapa rodam ao mesmo tempo e dividem a mesma resposta.
+        const pedido = pedida ?? liberarConfianca(pool, turno, { contrato });
+        liberacoes.set(chave, pedido);
+        const r = await pedido;
+        switch (r.resultado) {
+          case "indisponivel":
+          case "identificar_primeiro":
+            return comOrientacao(r.resultado);
+          case "escolher_contrato":
+            return { ...r, orientacao: "Mais de um contrato tem direito. Pergunte qual, pelo plano, e chame de novo com o contrato." };
+          case "sem_direito":
+            return { ...r, orientacao: DIREITO[r.situacao] };
+          case "desligada":
+            return { resultado: "nao_liberada", orientacao: `Tem direito, mas quem libera é a equipe. Não diga que liberou. ${AVISAR_E_PASSAR}` };
+        }
+        if (!pedida) auditar("isp.trust_unlock_requested", { contrato: r.contrato, resultado: r.resultado });
+        return r.resultado === "liberada"
+          ? { resultado: r.resultado, orientacao:
+            `Liberado agora. Diga que liberou por 2 dias e que essa liberação vale uma vez por mês. ${TESTAR}` }
+          : { resultado: r.resultado, orientacao: `O pedido saiu, mas o sistema não confirmou. Não diga que liberou nem tente de novo. ${AVISAR_E_PASSAR}` };
       },
     }),
     enviar_cobranca: tool({

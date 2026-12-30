@@ -40,7 +40,7 @@ const financeiro = z.object({
 const INDISPONIVEL = { resultado: "indisponivel" } as const;
 const IDENTIFICAR = { resultado: "identificar_primeiro" } as const;
 
-function falhou(t: Turno, passo: string, causa: unknown) {
+export function falhou(t: Turno, passo: string, causa: unknown) {
   logger.warn("isp.recepcao_indisponivel", {
     organization_id: t.org, conversation_id: t.conversa, passo, motivo: motivoDaFalha(causa),
   });
@@ -53,7 +53,7 @@ async function umaLinha<T>(pool: pg.Pool, sql: string, t: Turno): Promise<T | nu
 }
 
 type Vinculo = { customer_id: string };
-const lerVinculo = async (pool: pg.Pool, t: Turno) => {
+export const lerVinculo = async (pool: pg.Pool, t: Turno) => {
   const v = await umaLinha<Vinculo>(pool, escopoSql, t);
   return v && codigo.test(v.customer_id) ? v : null;
 };
@@ -61,7 +61,7 @@ const lerVinculo = async (pool: pg.Pool, t: Turno) => {
 export const jaLigadoSql = `select 1 from isp_vinculos v join conversations c on c.organization_id=v.organization_id
    and c.contact_id=v.contact_id
  where v.organization_id=$1 and c.id=$2 and v.contact_id=$3 and v.customer_id=$4 and v.confirmed_at>=c.service_started_at`;
-const mesmo = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+export const mesmo = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 export type Identificacao =
   | {
@@ -124,7 +124,7 @@ async function lerFinanceiro(pool: pg.Pool, t: Turno) {
   return { cfg, vinculo, dados };
 }
 
-const diaBr = (iso: string) => iso.split("-").reverse().join("/");
+export const diaBr = (iso: string) => iso.split("-").reverse().join("/");
 const hojeEm = (agora: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: FUSO }).format(agora);
 
 function situacao(vencimento: string | null, hoje: string) {

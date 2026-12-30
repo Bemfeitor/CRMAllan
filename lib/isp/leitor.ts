@@ -20,15 +20,18 @@ export function motivoDaFalha(causa: unknown): string {
   return /^leitor: status \d{3}$/.test(causa.message) ? causa.message : "leitor: falha interna";
 }
 
+/** O único caminho que altera o ERP. Os outros são GET, e a ponte recusa o verbo trocado. */
+const ALTERA = "agente/confianca/liberar";
+
 /**
- * Uma pergunta ao leitor do ERP, sempre GET e sempre em loopback. Os parâmetros vão em cabeçalho:
- * documento em URL fica em registro de acesso.
+ * Uma pergunta ao leitor do ERP, sempre em loopback. Os parâmetros vão em cabeçalho: documento em URL
+ * fica em registro de acesso.
  */
 export async function perguntarAoLeitor<T>(
   acesso: AcessoIsp,
   caminho: "identificar" | "assinante" | "cobranca" | "instalacao"
     // As do agente de IA: a ponte só abre estas ao processo dele, com resposta reduzida.
-    | "agente/identificar" | "agente/financeiro" | "agente/cobranca",
+    | "agente/identificar" | "agente/financeiro" | "agente/cobranca" | "agente/confianca" | typeof ALTERA,
   cabecalhos: Record<string, string>,
   schema: ZodType<T>,
   sinal?: AbortSignal,
@@ -36,7 +39,7 @@ export async function perguntarAoLeitor<T>(
 ): Promise<T> {
   const prazo = AbortSignal.timeout(prazoMs);
   const res = await fetch(`http://127.0.0.1:${acesso.port}/v1/${caminho}`, {
-    method: "GET", cache: "no-store", redirect: "error",
+    method: caminho === ALTERA ? "POST" : "GET", cache: "no-store", redirect: "error",
     signal: sinal ? AbortSignal.any([sinal, prazo]) : prazo,
     headers: { Authorization: "Bearer " + acesso.secret, "X-Organization": acesso.organization_id, ...cabecalhos },
   });
