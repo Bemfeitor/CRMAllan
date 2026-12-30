@@ -262,6 +262,69 @@ type ConsultaAoVivo = Extract<ConsultaFinanceira, { resultado: "consulta_ao_vivo
 const MAX_NA_LISTA = 5;
 const PERGUNTA_DO_PDF = { texto: "Deseja o PDF da fatura?", opcoes: ["Sim", "Não precisa"] };
 
+/** Regra da Prata: a internet é suspensa 15 dias depois do vencimento. */
+const DIAS_ATE_O_BLOQUEIO = 15;
+const diasEntre = (de: string, ate: string) => Math.round((Date.parse(ate) - Date.parse(de)) / 86_400_000);
+
+/** Redação escolhida pela Prata. O que muda com o caso é só o que deixaria de ser verdade se ficasse fixo. */
+function textoDoAviso(a: {
+  vocativo: string | null; vencidas: Fatura[]; f: Fatura; forma: "pix" | "boleto" | null;
+  pix: { cents: number; atualizado: boolean } | null; bloqueada: boolean; ativa: boolean; passouDoPrazo: boolean;
+}): string {
+  const { vencidas, f } = a;
+  const varias = vencidas.length > 1;
+  const oi = a.vocativo ? `Oi, ${a.vocativo}!` : "Oi!";
+  const venc = diaBr(f.vencimento!);
+  const atualizado = a.pix?.atualizado ? "atualizado " : "";
+  const valor = formatCentsBRL(a.pix?.cents ?? f.valor_cents);
+  const lista = [
+    ...vencidas.slice(0, MAX_NA_LISTA).map((x) => `📅 ${diaBr(x.vencimento!)} | 💰 ${formatCentsBRL(x.valor_cents)}`),
+    ...(vencidas.length > MAX_NA_LISTA ? [`e mais ${vencidas.length - MAX_NA_LISTA}`] : []),
+  ];
+  // Com várias faturas, o código abaixo é de uma só: diz de qual e por quanto.
+  const daFatura = varias ? ` da fatura de ${venc}, no valor ${atualizado}de ${valor},` : "";
+
+  if (a.bloqueada) {
+    const motivo = a.passouDoPrazo
+      ? " O nosso sistema faz esse bloqueio de forma automática quando uma fatura passa de 15 dias em aberto."
+      : "";
+    const religa = varias
+      ? "Assim que os pagamentos em atraso caírem, o sistema religa seu sinal automaticamente! ⚡"
+      : "Assim que o pagamento cair, o sistema religa seu sinal automaticamente! ⚡";
+    const codigo = a.forma === "pix" ? "o código Pix" : "o código de barras do boleto";
+    return [
+      `${oi} Tudo bem? 😊`, "",
+      `Acabei de consultar o seu cadastro aqui e notei que a sua conexão está temporariamente suspensa.${motivo}`, "",
+      ...(varias
+        ? ["Encontrei estas pendências aqui:", ...lista]
+        : ["Encontrei esta pendência aqui:", `📅 Vencimento: ${venc}`, `💰 Valor${atualizado && " atualizado"}: ${valor}`]),
+      "",
+      a.forma
+        ? `Para facilitar e normalizar sua internet o quanto antes, já deixei ${codigo}${daFatura} logo abaixo. ${religa}`
+        : religa,
+      "", "(Se você já fez o pagamento ou precisa falar sobre outro assunto, é só me avisar por aqui!)",
+    ].join("\n");
+  }
+
+  const lembrete = "o nosso sistema faz o bloqueio automático após 15 dias de atraso.";
+  const codigo = a.forma === "pix" ? "o Pix" : "o código de barras";
+  return [
+    `${oi} Localizei o seu cadastro por aqui. 😊`, "",
+    ...(varias
+      ? [`Aproveitando a consulta, vi que constam ${vencidas.length} faturas em aberto:`, ...lista]
+      : [`Aproveitando a consulta, vi que consta uma fatura em aberto com vencimento em ${venc} no valor ${atualizado}de ${valor}.`]),
+    "",
+    a.ativa
+      ? `Sua internet continua funcionando normalmente, tá? Só deixo o lembrete amigo de que ${lembrete}`
+      : `Só deixo o lembrete amigo de que ${lembrete}`,
+    "",
+    a.forma
+      ? `Caso você tenha entrado em contato justamente para pegar a 2ª via, já deixei ${codigo}${daFatura} aqui embaixo para facilitar. ` +
+        "Mas se precisar de ajuda com outro assunto, é só me dizer!"
+      : "Se precisar de ajuda com outro assunto, é só me dizer!",
+  ].join("\n");
+}
+
 /**
  * O QUE O TITULAR PRECISA SABER LOGO DEPOIS DE IDENTIFICADO: fatura vencida e, se for o caso, o bloqueio que
  * ela causou, já com o Pix. O texto é do sistema: valor, data e bloqueio não passam pela redação do modelo.
@@ -300,28 +363,17 @@ export async function prepararAvisoDeAtraso(
 
     const codigo = cobrada?.codigo ?? null;
     const pix = forma === "pix" && codigo ? valorDoPix(f, codigo) : null;
-    const dia = `${diaBr(f.vencimento!)}${codigo ? ", já está disponível" : ""}`;
-    const linhas: string[] = [];
-    if (bloqueada) {
-      linhas.push(`${vocativo ? `${vocativo}, sua` : "Sua"} internet está bloqueada por causa do atraso no pagamento.`, "");
-    }
-    const comeco = vocativo && !bloqueada ? `${vocativo}, identificamos` : "Identificamos";
-    if (vencidas.length === 1) linhas.push(`${comeco} uma fatura em aberto: ${dia}.`);
-    else {
-      linhas.push(
-        `${comeco} ${vencidas.length} faturas em aberto:`,
-        ...vencidas.slice(0, MAX_NA_LISTA).map((x) => `• ${diaBr(x.vencimento!)}: ${formatCentsBRL(x.valor_cents)}`),
-        ...(vencidas.length > MAX_NA_LISTA ? [`• e mais ${vencidas.length - MAX_NA_LISTA}`] : []),
-        "", `Fatura de ${dia}.`,
-      );
-    }
-    linhas.push(`${pix?.atualizado ? "Valor atualizado" : "Valor"}: ${formatCentsBRL(pix?.cents ?? f.valor_cents)}`);
-    if (bloqueada) linhas.push("", "Assim que o pagamento for confirmado, a liberação é automática.");
-    if (codigo) linhas.push("", pix ? "Copie o código Pix abaixo:" : "Código de barras para copiar abaixo:");
+    const texto = textoDoAviso({
+      vocativo, vencidas, f, forma: codigo ? forma : null, pix, bloqueada,
+      // Só afirma que a internet funciona quando o provedor disse isso do contrato da fatura.
+      ativa: bloqueados.size === 0 && (contratos ?? []).some((c) =>
+        c.status === "ativo" && c.internet === "ativa" && (f.contrato === null || f.contrato === c.id)),
+      passouDoPrazo: doBloqueio.some((x) => diasEntre(x.vencimento!, hoje) >= DIAS_ATE_O_BLOQUEIO),
+    });
     return {
       resultado: "em_atraso", consulta, bloqueada, vencidas: vencidas.length, fatura: f.id, forma,
       cobranca: {
-        resultado: "pronta", texto: linhas.join("\n"), codigo, cartao: cobrada?.cartao ?? null, pdf: null,
+        resultado: "pronta", texto, codigo, cartao: cobrada?.cartao ?? null, pdf: null,
         // Sem código a conversa vai para uma pessoa: oferecer o PDF ali atrasaria a passagem.
         pergunta: codigo && f.boleto ? PERGUNTA_DO_PDF : null,
       },

@@ -120,7 +120,7 @@ export function ferramentasDaRecepcao({ pool, turno, registrar, enviar }: MotorD
         }
         return { ...titular, financeiro, aviso_de_atraso: desfecho, ...aviso, orientacao:
           `O cliente JÁ recebeu o aviso com vencimento, valor e código${a.bloqueada ? ", e já sabe do bloqueio" : ""}. ` +
-          `Não repita nada disso. ${a.cobranca.pergunta ? AGUARDAR_PDF : "Siga com o pedido dele; se ainda não disse, pergunte se pode ajudar em algo mais."}` };
+          `Não repita nada disso. ${a.cobranca.pergunta ? AGUARDAR_PDF : "Siga com o pedido dele; se ainda não disse, encerre e aguarde: o aviso já ofereceu ajuda."}` };
       },
     }),
     consultar_financeiro: tool({
