@@ -157,15 +157,16 @@ describe("preparar a cobrança", () => {
   const pedirPix = async (codigo: unknown, mais: object = {}, status = 200) => {
     responder(lido([fatura({ pix: true, ...mais })]));
     responder(status === 200 ? { forma: "pix", codigo } : {}, status);
-    return prepararCobranca(db, t, { fatura: "9", forma: "pix" }, new Date("2026-12-28T12:00:00Z"));
+    return prepararCobranca(db, t, { fatura: "9", forma: "pix" });
   };
   it("Pix: anuncia o valor que está no código", async () => {
     const r = await pedirPix(PIX, { valor_cents: 9500 });
     expect((r as { texto: string }).texto).toMatch(/no valor atualizado de R\$\s99,90\. Copie/);
   });
-  it("Pix sem valor no código: avisa do acréscimo só na fatura vencida", async () => {
-    expect((await pedirPix(SEM_VALOR) as { texto: string }).texto).toMatch(/R\$\s99,90\. Multa e juros, se houver/);
-    expect((await pedirPix(SEM_VALOR, { vencimento: "2027-01-10" }) as { texto: string }).texto).not.toMatch(/multa/i);
+  it("Pix sem valor no código: anuncia o valor da fatura e não fala em multa nem juros", async () => {
+    const { texto } = await pedirPix(SEM_VALOR) as { texto: string };
+    expect(texto).toMatch(/no valor de R\$\s99,90\. Copie/);
+    expect(texto).not.toMatch(/multa|juros/i);
   });
   it("banco recusou o Pix: oferece a outra forma; sem resposta ou código corrompido: não", async () => {
     expect(await pedirPix(PIX, {}, 404)).toEqual({ resultado: "forma_indisponivel" });

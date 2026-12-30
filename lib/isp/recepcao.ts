@@ -180,22 +180,16 @@ export type CobrancaPronta = {
   pergunta?: { texto: string; opcoes: string[] } | null;
 };
 
-/** O valor anunciado é o que o banco vai cobrar. Sem ele no código, a fatura vencida pode ter acréscimo. */
-function valorDoPix(f: Fatura, codigo: string, hoje: string) {
-  const doCodigo = valorDoCodigoPix(codigo);
-  return {
-    cents: doCodigo ?? f.valor_cents,
-    atualizado: doCodigo !== null && doCodigo !== f.valor_cents,
-    acrescimo: doCodigo === null && vencida(f.vencimento, hoje)
-      ? "Multa e juros, se houver, aparecem no aplicativo do seu banco." : "",
-  };
+/** O valor anunciado é o que está no código. Sem valor nele, vale o da fatura, sem falar em acréscimo. */
+function valorDoPix(f: Fatura, codigo: string) {
+  const cents = valorDoCodigoPix(codigo) ?? f.valor_cents;
+  return { cents, atualizado: cents !== f.valor_cents };
 }
 
-function textoDoPix(f: Fatura, codigo: string, hoje: string) {
-  const v = valorDoPix(f, codigo, hoje);
+function textoDoPix(f: Fatura, codigo: string) {
+  const v = valorDoPix(f, codigo);
   const venc = f.vencimento ? ` com vencimento em ${diaBr(f.vencimento)}` : "";
-  return `Pix da fatura${venc}, no valor ${v.atualizado ? "atualizado " : ""}de ${formatCentsBRL(v.cents)}.` +
-    `${v.acrescimo && ` ${v.acrescimo}`} Copie o código abaixo:`;
+  return `Pix da fatura${venc}, no valor ${v.atualizado ? "atualizado " : ""}de ${formatCentsBRL(v.cents)}. Copie o código abaixo:`;
 }
 
 function textoDoBoleto(f: Fatura, temCodigo: boolean) {
@@ -207,7 +201,7 @@ function textoDoBoleto(f: Fatura, temCodigo: boolean) {
 type Lido = NonNullable<Awaited<ReturnType<typeof lerFinanceiro>>>;
 
 async function montarCobranca(
-  pool: pg.Pool, t: Turno, lido: Lido, f: Fatura, forma: "pix" | "boleto", agora: Date,
+  pool: pg.Pool, t: Turno, lido: Lido, f: Fatura, forma: "pix" | "boleto",
 ): Promise<CobrancaPronta | { resultado: "indisponivel" | "forma_indisponivel" }> {
   let via: z.infer<typeof cobranca> | null = null;
   let semResposta = false;
@@ -231,17 +225,16 @@ async function montarCobranca(
   if (!pdf && !codigoDaCobranca) return { resultado: "forma_indisponivel" };
   if (!mesmo(await lerVinculo(pool, t), lido.vinculo)) return INDISPONIVEL;
   if (forma === "pix" && codigoDaCobranca) {
-    const hoje = hojeEm(agora);
     return {
-      resultado: "pronta", texto: textoDoPix(f, codigoDaCobranca, hoje), codigo: codigoDaCobranca, pdf,
-      cartao: { numero: f.id, total_cents: valorDoPix(f, codigoDaCobranca, hoje).cents },
+      resultado: "pronta", texto: textoDoPix(f, codigoDaCobranca), codigo: codigoDaCobranca, pdf,
+      cartao: { numero: f.id, total_cents: valorDoPix(f, codigoDaCobranca).cents },
     };
   }
   return { resultado: "pronta", texto: textoDoBoleto(f, codigoDaCobranca !== null), codigo: codigoDaCobranca, cartao: null, pdf };
 }
 
 export async function prepararCobranca(
-  pool: pg.Pool, t: Turno, pedido: { fatura: string; forma: "pix" | "boleto" }, agora = new Date(),
+  pool: pg.Pool, t: Turno, pedido: { fatura: string; forma: "pix" | "boleto" },
 ): Promise<CobrancaPronta | { resultado: "indisponivel" | "identificar_primeiro" | "fatura_nao_encontrada" | "forma_indisponivel" }> {
   if (papelDoTurno(t) !== "resumo") return INDISPONIVEL;
   try {
@@ -251,7 +244,7 @@ export async function prepararCobranca(
     // O número da fatura vem do modelo: só vale se estiver entre as abertas do titular conferido.
     const f = lido.dados.faturas.itens.find((x) => x.id === pedido.fatura);
     if (!f) return { resultado: "fatura_nao_encontrada" };
-    return await montarCobranca(pool, t, lido, f, pedido.forma, agora);
+    return await montarCobranca(pool, t, lido, f, pedido.forma);
   } catch (causa) {
     return falhou(t, "cobranca", causa);
   }
@@ -300,13 +293,13 @@ export async function prepararAvisoDeAtraso(
     for (const tentativa of ["pix", "boleto"] as const) {
       // O PDF fica para quando a pessoa quiser: aqui o boleto vai só pela linha digitável.
       if (tentativa === "pix" ? !f.pix : f.linha_digitavel === null) continue;
-      const r = await montarCobranca(pool, t, lido, tentativa === "boleto" ? { ...f, boleto: false } : f, tentativa, agora);
+      const r = await montarCobranca(pool, t, lido, tentativa === "boleto" ? { ...f, boleto: false } : f, tentativa);
       if (r.resultado === "pronta") { forma = tentativa; cobrada = r; break; }
     }
     if (!mesmo(await lerVinculo(pool, t), lido.vinculo)) return semResposta;
 
     const codigo = cobrada?.codigo ?? null;
-    const pix = forma === "pix" && codigo ? valorDoPix(f, codigo, hoje) : null;
+    const pix = forma === "pix" && codigo ? valorDoPix(f, codigo) : null;
     const dia = `${diaBr(f.vencimento!)}${codigo ? ", já está disponível" : ""}`;
     const linhas: string[] = [];
     if (bloqueada) {
@@ -323,7 +316,6 @@ export async function prepararAvisoDeAtraso(
       );
     }
     linhas.push(`${pix?.atualizado ? "Valor atualizado" : "Valor"}: ${formatCentsBRL(pix?.cents ?? f.valor_cents)}`);
-    if (pix?.acrescimo) linhas.push(pix.acrescimo);
     if (bloqueada) linhas.push("", "Assim que o pagamento for confirmado, a liberação é automática.");
     if (codigo) linhas.push("", pix ? "Copie o código Pix abaixo:" : "Código de barras para copiar abaixo:");
     return {
