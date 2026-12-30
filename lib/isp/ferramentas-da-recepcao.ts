@@ -9,7 +9,7 @@ import { z } from "zod";
 import { audit } from "@/lib/audit";
 import type { Turno } from "@/lib/isp/agentes";
 import {
-  consultarFinanceiro, identificarTitular, prepararCobranca, type CobrancaPronta, type ConsultaFinanceira,
+  consultarFinanceiro, identificarTitular, prepararAvisoDeAtraso, prepararCobranca, type CobrancaPronta, type ConsultaFinanceira,
 } from "@/lib/isp/recepcao";
 
 /**
@@ -42,6 +42,9 @@ const ORIENTACAO = {
   indisponivel: `O sistema do provedor não respondeu. Não suponha a situação. ${AVISAR_E_PASSAR}`,
 } as const;
 
+const INTERROMPIDA = "O cliente escreveu de novo ou uma pessoa assumiu. Não envie mais nada e encerre agora.";
+const OFERECER_PDF = "Pergunte só isto, numa mensagem curta: se deseja também o PDF da fatura.";
+
 const comOrientacao = <R extends keyof typeof ORIENTACAO>(resultado: R) => ({ resultado, orientacao: ORIENTACAO[resultado] });
 
 export function ferramentasDaRecepcao({ pool, turno, registrar, enviar }: MotorDaRecepcao) {
@@ -56,11 +59,51 @@ export function ferramentasDaRecepcao({ pool, turno, registrar, enviar }: MotorD
     identificar_titular: tool({
       description:
         "Localiza o cadastro do titular pelo CPF ou CNPJ que o cliente já escreveu na conversa. O sistema lê o número " +
-        "direto da mensagem: não repita nem peça de novo se ele já veio. Confirme com o cliente só o primeiro nome.",
+        "direto da mensagem: não repita nem peça de novo se ele já veio. Use antes de escrever qualquer mensagem. Se houver " +
+        "fatura vencida, o próprio sistema já ENVIA ao cliente o aviso com o Pix, e o bloqueio se houver: siga a orientação da resposta.",
       inputSchema: semArgumentos,
       execute: async () => {
         const r = await identificarTitular(pool, turno, () => auditar("isp.subscriber_linked", {}));
-        return r.resultado === "identificado" ? r : comOrientacao(r.resultado);
+        if (r.resultado !== "identificado") return comOrientacao(r.resultado);
+        const titular = { resultado: r.resultado, primeiro_nome: r.primeiro_nome };
+        const a = await prepararAvisoDeAtraso(pool, turno, r.vocativo);
+        if (a.consulta) registrar(a.consulta);
+        const financeiro = a.consulta;
+        if (a.resultado === "sem_resposta") {
+          return { ...titular, financeiro, orientacao: "O financeiro não respondeu. Não diga que está em dia nem que há atraso." };
+        }
+        if (a.resultado === "em_dia") {
+          return { ...titular, financeiro, orientacao:
+            "Sem fatura em atraso. Confirme o primeiro nome e siga com o pedido do cliente. Não cite fatura a vencer sem ele perguntar." };
+        }
+        if (a.resultado === "bloqueado_sem_atraso") {
+          return { ...titular, financeiro, orientacao: `A internet consta bloqueada sem fatura vencida. ${AVISAR_E_PASSAR}` };
+        }
+        const aviso = { bloqueio_informado: a.bloqueada, faturas_vencidas: a.vencidas, fatura_enviada: a.fatura, forma: a.forma };
+        if (r.repetido) {
+          return { ...titular, financeiro, orientacao: "O aviso de atraso já foi dado neste atendimento. Não repita; siga com o pedido." };
+        }
+        const chave = a.forma && `${a.fatura}:${a.forma}`;
+        if (chave) enviadas.add(chave);
+        const desfecho = await enviar(a.cobranca).catch((causa: unknown) => {
+          if (chave) enviadas.delete(chave);
+          throw causa;
+        });
+        if (desfecho === "interrompida") return { ...titular, aviso_de_atraso: desfecho, orientacao: INTERROMPIDA };
+        if (desfecho === "nao_enviada") {
+          if (chave) enviadas.delete(chave);
+          return { ...titular, financeiro, aviso_de_atraso: desfecho, orientacao:
+            "O aviso não saiu. Informe você a fatura em atraso e envie a cobrança com enviar_cobranca." };
+        }
+        auditar("isp.invoice_copy_read", { forma: a.forma, desfecho, motivo: "aviso_de_atraso" });
+        if (desfecho === "parcial" || a.forma === null) {
+          return { ...titular, financeiro, aviso_de_atraso: "sem_codigo", ...aviso, orientacao:
+            `O cliente recebeu o aviso do atraso, mas sem código para pagar. ${AVISAR_E_PASSAR}` };
+        }
+        return { ...titular, financeiro, aviso_de_atraso: desfecho, ...aviso, orientacao:
+          `O cliente JÁ recebeu o aviso com vencimento, valor e código${a.bloqueada ? ", e já sabe do bloqueio" : ""}. ` +
+          `Não repita nada disso. ${OFERECER_PDF}` +
+          (a.vencidas > 1 ? " Na mesma mensagem, diga que pode enviar o Pix das outras faturas." : "") };
       },
     }),
     consultar_financeiro: tool({
@@ -81,7 +124,7 @@ export function ferramentasDaRecepcao({ pool, turno, registrar, enviar }: MotorD
       description:
         "Busca agora e ENVIA ao cliente o Pix ou o boleto de uma fatura em aberto. O sistema escreve a mensagem com " +
         "vencimento e valor e manda o código: não escreva código Pix nem código de barras. Use quando o cliente " +
-        "quiser pagar. Sem preferência, use pix se a fatura tiver; senão, boleto. O Pix é gerado na hora no banco e tem " +
+        "quiser pagar ou aceitar o PDF: a forma boleto manda o PDF da fatura. Sem preferência, use pix se a fatura tiver; senão, boleto. O Pix é gerado na hora no banco e tem " +
         "validade: se o cliente disser que o código venceu ou deu erro, envie de novo uma vez.",
       inputSchema: z.object({
         fatura: z.string().regex(/^[1-9]\d{0,14}$/).describe("Campo fatura devolvido por consultar_financeiro."),
@@ -102,7 +145,7 @@ export function ferramentasDaRecepcao({ pool, turno, registrar, enviar }: MotorD
           throw causa;
         });
         if (desfecho === "interrompida") {
-          return { resultado: desfecho, orientacao: "O cliente escreveu de novo ou uma pessoa assumiu. Não envie mais nada e encerre agora." };
+          return { resultado: desfecho, orientacao: INTERROMPIDA };
         }
         if (desfecho === "nao_enviada") {
           enviadas.delete(chave);

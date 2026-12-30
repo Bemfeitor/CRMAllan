@@ -1,9 +1,10 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import type pg from "pg";
 
-const m = vi.hoisted(() => ({ identificar: vi.fn(), financeiro: vi.fn(), preparar: vi.fn(), audit: vi.fn() }));
+const m = vi.hoisted(() => ({ identificar: vi.fn(), financeiro: vi.fn(), preparar: vi.fn(), atraso: vi.fn(), audit: vi.fn() }));
 vi.mock("@/lib/isp/recepcao", () => ({
   identificarTitular: m.identificar, consultarFinanceiro: m.financeiro, prepararCobranca: m.preparar,
+  prepararAvisoDeAtraso: m.atraso,
 }));
 vi.mock("@/lib/audit", () => ({ audit: m.audit }));
 import { ferramentasDaRecepcao } from "./ferramentas-da-recepcao";
@@ -68,4 +69,49 @@ it("nenhuma ferramenta aceita cliente ou documento do modelo", () => {
   expect(aceita(f.consultar_financeiro, { cliente: "31" })).toBe(false);
   expect(aceita(f.enviar_cobranca, { ...pedido, cliente: "31" })).toBe(false);
   expect(aceita(f.enviar_cobranca, pedido)).toBe(true);
+});
+
+const consulta = { resultado: "consulta_ao_vivo", faturas_em_aberto: null };
+const atraso = {
+  resultado: "em_atraso", consulta, bloqueada: true, vencidas: 1, fatura: "9", forma: "pix",
+  cobranca: { resultado: "pronta", texto: "Pedro, identificamos uma fatura", codigo: PIX, pdf: null },
+};
+const pedro = { resultado: "identificado", primeiro_nome: "Pedro", vocativo: "Pedro", repetido: false };
+
+it("identificou com atraso: o aviso com o Pix sai sozinho, uma vez, e o modelo só oferece o PDF", async () => {
+  m.identificar.mockResolvedValue(pedro); m.atraso.mockResolvedValue(atraso);
+  const f = montar();
+  const r = await usar(f.identificar_titular);
+  expect(enviar).toHaveBeenCalledExactlyOnceWith(atraso.cobranca);
+  expect(registrar).toHaveBeenCalledWith(consulta);
+  expect(r).toMatchObject({ aviso_de_atraso: "enviada", bloqueio_informado: true, orientacao: expect.stringContaining("PDF") });
+  expect(JSON.stringify(r)).not.toContain(PIX);
+  expect((await usar(f.enviar_cobranca, pedido)).resultado).toBe("ja_enviada");
+});
+it("identificado de novo no mesmo atendimento: não repete o aviso", async () => {
+  m.identificar.mockResolvedValue({ ...pedro, repetido: true }); m.atraso.mockResolvedValue(atraso);
+  expect(await usar(montar().identificar_titular)).toMatchObject({ orientacao: expect.stringContaining("Não repita") });
+  expect(enviar).not.toHaveBeenCalled();
+});
+it("em dia, sem resposta e bloqueio sem atraso não enviam nada", async () => {
+  m.identificar.mockResolvedValue(pedro);
+  for (const [resultado, dito] of [["em_dia", "Sem fatura em atraso"], ["sem_resposta", "não respondeu"], ["bloqueado_sem_atraso", "pessoa"]]) {
+    m.atraso.mockResolvedValue({ resultado, consulta: null });
+    expect(await usar(montar().identificar_titular)).toMatchObject({ resultado: "identificado", orientacao: expect.stringContaining(dito!) });
+  }
+  expect(enviar).not.toHaveBeenCalled();
+});
+it("aviso que não saiu libera o envio pelo modelo, e aviso sem código vai para uma pessoa", async () => {
+  m.identificar.mockResolvedValue(pedro); m.atraso.mockResolvedValue(atraso);
+  enviar.mockResolvedValueOnce("nao_enviada");
+  const f = montar();
+  expect(await usar(f.identificar_titular)).toMatchObject({ aviso_de_atraso: "nao_enviada" });
+  expect((await usar(f.enviar_cobranca, pedido)).resultado).toBe("enviada");
+  m.atraso.mockResolvedValue({ ...atraso, forma: null });
+  expect(await usar(montar().identificar_titular)).toMatchObject({ aviso_de_atraso: "sem_codigo", orientacao: expect.stringContaining("pessoa") });
+});
+it("documento não encontrado não consulta o financeiro", async () => {
+  m.identificar.mockResolvedValue({ resultado: "conferir_documento" });
+  expect(await usar(montar().identificar_titular)).toMatchObject({ resultado: "conferir_documento" });
+  expect(m.atraso).not.toHaveBeenCalled();
 });

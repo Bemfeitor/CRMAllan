@@ -293,6 +293,7 @@ import {
   textoDaPassagemAoCliente,
 } from './passagem-do-roteador';
 import { consultarDoTurno, papelDoTurno } from '@/lib/isp/agentes';
+import { blocoDoReconhecimento, reconhecerNumero } from '@/lib/isp/reconhecimento';
 import { ferramentasDaRecepcao, type MotorDaRecepcao } from '@/lib/isp/ferramentas-da-recepcao';
 import { ferramentaDePassagemEntreAgentes } from './transferir-agente';
 import {
@@ -8156,9 +8157,18 @@ async function executarTurnoDoAgente(
       });
     }
     const consultaObrigatoriaBlock = consultaObrigatoriaDoTurno?.bloco ?? '';
+    // O número de quem chama, conferido na cópia do cadastro do provedor. Fora do agente de recepção é ''.
+    const reconhecimentoBlock =
+      !preview && routed.routerId && agentConfig && leadId && input.channelSessionId && process.env.ISP_AGENTES_JSON
+        ? blocoDoReconhecimento(await reconhecerNumero(pool, {
+            org: tenantId, conversa: input.conversationId, contato: leadId, canal: input.channelSessionId,
+            agente: agentConfig.agentId, roteador: routed.routerId,
+          }))
+        : '';
     const openingSuffixes = [
       agoraBlock,
       feriadoBlock,
+      reconhecimentoBlock,
       matchedSkillsBlock,
       stageHintBlock,
       splitHint,

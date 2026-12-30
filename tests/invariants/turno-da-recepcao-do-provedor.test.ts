@@ -2,6 +2,8 @@ import { execFileSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 
 import { escopoSql, identificarSql, parametrosDoTurno, turnoSql } from "@/lib/isp/agentes";
+import { jaLigadoSql } from "@/lib/isp/recepcao";
+import { cadastrosSql, contatoSql } from "@/lib/isp/reconhecimento";
 
 /**
  * QUANDO o agente do provedor pode consultar o titular, medido no Postgres.
@@ -47,7 +49,7 @@ const SEMENTE = `
 const comValores = (sql: string, valores: unknown[]) =>
   sql.replace(/\$(\d+)/g, (_, n: string) => {
     const v = valores[Number(n) - 1];
-    return v === null || v === undefined ? "null" : `'${String(v)}'`;
+    return v === null || v === undefined ? "null" : `'${Array.isArray(v) ? `{${v.join()}}` : String(v)}'`;
   });
 
 /** Quantas linhas a consulta devolve depois da mudança pedida, sem deixar nada no banco. */
@@ -90,5 +92,36 @@ describe("turno da recepção do provedor no banco", () => {
     );
     expect(linhas(gravar)).toBe(1);
     expect(linhas(comValores(escopoSql, parametrosDoTurno(turno, false)), `${gravar};`)).toBe(1);
+  });
+
+  const contato = comValores(contatoSql, [ORG, CONVERSA, CONTATO, CANAL]);
+  const vinculo = (quando: string) => `insert into public.isp_vinculos (contact_id, organization_id, customer_id, confirmed_at)
+    values ('${CONTATO}', '${ORG}', '77', ${quando});`;
+
+  it("só o vínculo deste atendimento conta como já identificado", () => {
+    expect(linhas(contato)).toBe(1);
+    const identificado = `select 1 from (${contato}) x where x.identificado`;
+    expect(linhas(identificado)).toBe(0);
+    expect(linhas(identificado, vinculo("now()"))).toBe(1);
+    expect(linhas(identificado, vinculo("now() - interval '1 day'"))).toBe(0);
+  });
+
+  it("aviso de atraso repetido é só o do mesmo titular, no mesmo atendimento", () => {
+    const ligado = (titular: string) => comValores(jaLigadoSql, [ORG, CONVERSA, CONTATO, titular]);
+    expect(linhas(ligado("77"), vinculo("now()"))).toBe(1);
+    expect(linhas(ligado("78"), vinculo("now()"))).toBe(0);
+    expect(linhas(ligado("77"), vinculo("now() - interval '1 day'"))).toBe(0);
+  });
+
+  it("reconhece pelo telefone do espelho, só da própria organização e com cópia recente", () => {
+    const espelho = (coletado: string) => `insert into public.isp_espelho
+      (organization_id, customer_id, nome, documento_mascarado, telefones, contratos, financeiro, rede, coletado_em)
+      values ('${ORG}', '77', 'TITULAR SINTETICO', '***.000.000-**', '{43999990000}', '[{"id":"1","status":"A"}]', '{}', '{}', ${coletado});`;
+    const busca = (org: string, fone: string) =>
+      `select 1 from (${comValores(cadastrosSql, [org, [fone, "4399990000"]])}) x where x.ativo and x.pessoa`;
+    expect(linhas(busca(ORG, "43999990000"), espelho("now()"))).toBe(1);
+    expect(linhas(busca(ORG, "43999990001"), espelho("now()"))).toBe(0);
+    expect(linhas(busca(CANAL, "43999990000"), espelho("now()"))).toBe(0);
+    expect(linhas(busca(ORG, "43999990000"), espelho("now() - interval '2 days'"))).toBe(0);
   });
 });

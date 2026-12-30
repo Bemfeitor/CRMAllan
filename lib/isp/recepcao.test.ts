@@ -2,11 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type pg from "pg";
 
 import { escopoSql, identificarSql, turnoSql } from "./agentes";
-import { consultarFinanceiro, identificarTitular, prepararCobranca } from "./recepcao";
+import { consultarFinanceiro, identificarTitular, jaLigadoSql, prepararAvisoDeAtraso, prepararCobranca } from "./recepcao";
 
 const CPF = "52998224725";
 const OUTRO = "11144477735";
 const LINHA = "3".repeat(47);
+const PIX = "00020101021226580014br.gov.bcb.pix2536pix.example.com/v2/cobv/teste-000001520400005303986540599.905802BR5905PRATA6008LONDRINA62070503***6304ACAE";
 const t = {
   org: "00000000-0000-4000-8000-000000000001", agente: "00000000-0000-4000-8000-000000000002",
   canal: "a", conversa: "b", contato: "c", roteador: "r",
@@ -17,10 +18,12 @@ let mensagens: string[];
 let turnos: unknown[];
 let vinculos: unknown[];
 let gravou: boolean;
+let jaLigado: boolean;
 const query = vi.fn(async (sql: string, _params: unknown[]) => {
   if (sql === turnoSql) return { rows: turnos };
   if (sql === escopoSql) return { rows: vinculos.length > 1 ? [vinculos.shift()] : vinculos };
   if (sql === identificarSql) return { rows: gravou ? [{ contact_id: "c" }] : [] };
+  if (sql === jaLigadoSql) return { rows: jaLigado ? [{}] : [] };
   // O banco devolve da mais nova para a mais antiga.
   return { rows: [...mensagens].reverse().map((texto) => ({ texto })) };
 });
@@ -47,6 +50,7 @@ beforeEach(() => {
   turnos = [{ service_revision: "7" }];
   vinculos = [{ customer_id: "31" }];
   gravou = true;
+  jaLigado = false;
 });
 afterEach(() => {
   vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.restoreAllMocks(); http.mockReset(); query.mockClear();
@@ -57,7 +61,9 @@ describe("identificar o titular", () => {
   it("usa o número da mensagem, grava o vínculo e devolve só o primeiro nome", async () => {
     responder(maria);
     const avisar = vi.fn();
-    expect(await identificarTitular(db, t, avisar)).toEqual({ resultado: "identificado", primeiro_nome: "Maria" });
+    expect(await identificarTitular(db, t, avisar)).toEqual({
+      resultado: "identificado", primeiro_nome: "Maria", vocativo: "Maria", repetido: false,
+    });
     expect(chamadas()[0]!.url).toBe("http://127.0.0.1:18240/v1/agente/identificar");
     expect(chamadas()[0]!.h["X-Document"]).toBe(CPF);
     const gravacao = query.mock.calls.find(([sql]) => sql === identificarSql)!;
@@ -146,7 +152,6 @@ describe("financeiro na hora", () => {
 
 describe("preparar a cobrança", () => {
   // Fictícios, com dígito verificador válido: um com o valor da fatura e o exemplo do Banco Central, sem valor.
-  const PIX = "00020101021226580014br.gov.bcb.pix2536pix.example.com/v2/cobv/teste-000001520400005303986540599.905802BR5905PRATA6008LONDRINA62070503***6304ACAE";
   const SEM_VALOR =
     "00020126580014br.gov.bcb.pix0136123e4567-e12b-12d1-a456-4266554400005204000053039865802BR5913Fulano de Tal6008BRASILIA62070503***63041D3D";
   const pedirPix = async (codigo: unknown, mais: object = {}, status = 200) => {
@@ -202,5 +207,66 @@ describe("preparar a cobrança", () => {
     responder(lido());
     responder({ forma: "boleto", nome: "fatura-9.pdf", pdf: "JVBERg==" });
     expect(await prepararCobranca(db, t, { fatura: "9", forma: "boleto" })).toEqual({ resultado: "indisponivel" });
+  });
+});
+
+describe("aviso de atraso logo depois de identificar", () => {
+  const agora = new Date("2026-12-30T15:00:00Z");
+  const vencidaComPix = (mais: object = {}) => fatura({ pix: true, ...mais });
+  const contratos = (internet: string) => [{ id: "1", plano: "Plano 500", status: "ativo", internet }];
+  const avisar = (vocativo: string | null = "Pedro") => prepararAvisoDeAtraso(db, t, vocativo, agora);
+
+  it("bloqueado: conta o motivo, a fatura e o Pix, com o código separado", async () => {
+    responder(lido([vencidaComPix()])); responder({ forma: "pix", codigo: PIX });
+    const r = await avisar();
+    expect(r).toMatchObject({ resultado: "em_atraso", bloqueada: true, vencidas: 1, forma: "pix", cobranca: { codigo: PIX, pdf: null } });
+    const texto = (r as { cobranca: { texto: string } }).cobranca.texto;
+    expect(texto).toMatch(/^Pedro, sua internet está bloqueada por causa do atraso no pagamento\. Identificamos uma fatura em aberto\./);
+    expect(texto).toContain("10/12/2026");
+    expect(texto).toContain("99,90");
+    expect(texto).not.toContain(PIX);
+  });
+  it("vencida sem bloqueio: não fala em bloqueio", async () => {
+    responder({ ...lido([vencidaComPix()]), contratos: contratos("ativa") }); responder({ forma: "pix", codigo: PIX });
+    const r = await avisar(null) as { bloqueada: boolean; cobranca: { texto: string } };
+    expect(r.bloqueada).toBe(false);
+    expect(r.cobranca.texto).toMatch(/^Identificamos uma fatura em aberto\./);
+    expect(r.cobranca.texto).not.toMatch(/bloque/i);
+  });
+  it("várias vencidas: lista todas e só gera o Pix da mais antiga", async () => {
+    responder(lido([vencidaComPix(), vencidaComPix({ id: "8", vencimento: "2026-11-10" }), vencidaComPix({ id: "10", vencimento: "2027-01-10" })]));
+    responder({ forma: "pix", codigo: PIX });
+    const r = await avisar() as { vencidas: number; fatura: string; cobranca: { texto: string } };
+    expect(r).toMatchObject({ vencidas: 2, fatura: "8" });
+    expect(r.cobranca.texto).toMatch(/2 faturas em aberto:\n• 10\/11\/2026: .*\n• 10\/12\/2026: /);
+    expect(r.cobranca.texto).not.toContain("10/01/2027");
+    expect(chamadas().filter((c) => c.url.endsWith("cobranca"))).toHaveLength(1);
+  });
+  it("bloqueio de um contrato não é atribuído ao atraso de outro", async () => {
+    responder({ ...lido([vencidaComPix({ contrato: "2" })]), contratos: [...contratos("bloqueada"), { id: "2", plano: "Plano 100", status: "ativo", internet: "ativa" }] });
+    responder({ forma: "pix", codigo: PIX });
+    expect(await avisar()).toMatchObject({ resultado: "em_atraso", bloqueada: false });
+  });
+  it("sem Pix, manda a linha digitável e não baixa o PDF", async () => {
+    responder(lido([fatura()]));
+    expect(await avisar()).toMatchObject({ forma: "boleto", cobranca: { codigo: LINHA, pdf: null } });
+    expect(chamadas()).toHaveLength(1);
+  });
+  it("sem código nenhum, o aviso ainda sai", async () => {
+    responder(lido([fatura({ linha_digitavel: null })]));
+    expect(await avisar()).toMatchObject({ resultado: "em_atraso", forma: null, cobranca: { codigo: null } });
+  });
+  it("a vencer não é atraso, e bloqueio sem atraso é outro caso", async () => {
+    const futura = fatura({ vencimento: "2026-12-30" });
+    responder({ ...lido([futura]), contratos: contratos("ativa") });
+    expect(await avisar()).toMatchObject({ resultado: "em_dia" });
+    responder(lido([futura]));
+    expect(await avisar()).toMatchObject({ resultado: "bloqueado_sem_atraso" });
+  });
+  it("financeiro sem resposta nunca vira em dia", async () => {
+    responder(lido(null));
+    expect(await avisar()).toMatchObject({ resultado: "sem_resposta" });
+    responder({}, 503);
+    expect(await avisar()).toEqual({ resultado: "sem_resposta", consulta: null });
   });
 });

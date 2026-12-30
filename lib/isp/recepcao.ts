@@ -57,10 +57,20 @@ const lerVinculo = async (pool: pg.Pool, t: Turno) => {
   const v = await umaLinha<Vinculo>(pool, escopoSql, t);
   return v && codigo.test(v.customer_id) ? v : null;
 };
+/** O mesmo titular já ligado a este contato neste atendimento, sem o prazo de 30 minutos. */
+export const jaLigadoSql = `select 1 from isp_vinculos v join conversations c on c.organization_id=v.organization_id
+   and c.contact_id=v.contact_id
+ where v.organization_id=$1 and c.id=$2 and v.contact_id=$3 and v.customer_id=$4 and v.confirmed_at>=c.service_started_at`;
 const mesmo = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 export type Identificacao =
-  | { resultado: "identificado"; primeiro_nome: string }
+  | {
+    resultado: "identificado"; primeiro_nome: string;
+    /** Como chamar a pessoa. `null` para empresa: o nome é a razão social. */
+    vocativo: string | null;
+    /** O mesmo titular já tinha sido identificado neste atendimento: o aviso de atraso não se repete. */
+    repetido: boolean;
+  }
   | { resultado: "pedir_documento" | "conferir_documento" | "passar_para_pessoa" | "indisponivel" };
 
 export async function identificarTitular(
@@ -92,12 +102,13 @@ export async function identificarTitular(
       const conferir = achado.resultado === "nao_encontrado" && diferentes === 1;
       return { resultado: conferir ? "conferir_documento" : "passar_para_pessoa" };
     }
+    const repetido = (await pool.query(jaLigadoSql, [t.org, t.conversa, t.contato, achado.cliente])).rows.length > 0;
     const gravado = await pool.query(identificarSql, [
       ...parametrosDoTurno(t, false), achado.cliente, turno.service_revision,
     ]);
     if (gravado.rows.length !== 1) return INDISPONIVEL;
     aoIdentificar?.();
-    return { resultado: "identificado", primeiro_nome: achado.nome };
+    return { resultado: "identificado", primeiro_nome: achado.nome, vocativo: documento.length === 11 ? achado.nome || null : null, repetido };
   } catch (causa) {
     return falhou(t, "identificar", causa);
   }
@@ -122,32 +133,34 @@ function situacao(vencimento: string | null, hoje: string) {
   return vencimento === hoje ? ("vence_hoje" as const) : ("a_vencer" as const);
 }
 
+function resumir({ contratos, faturas, consulta }: z.infer<typeof financeiro>, hoje: string) {
+  const planoDe = new Map((contratos ?? []).map((c) => [c.id, c.plano]));
+  return {
+    resultado: "consulta_ao_vivo" as const,
+    consultado_em: consulta,
+    // `null` num bloco = o sistema do provedor não respondeu àquela parte.
+    contratos: contratos && contratos.map(({ plano, status, internet }) => ({ plano, status, internet })),
+    faturas_em_aberto: faturas && {
+      total: faturas.total,
+      lista: faturas.itens.map((f) => ({
+        fatura: f.id,
+        vencimento: f.vencimento && diaBr(f.vencimento),
+        situacao: situacao(f.vencimento, hoje),
+        valor: formatCentsBRL(f.valor_cents),
+        plano: (f.contrato && planoDe.get(f.contrato)) || null,
+        tem_pix: f.pix,
+        tem_boleto: f.boleto || f.linha_digitavel !== null,
+      })),
+    },
+  };
+}
+
 export async function consultarFinanceiro(pool: pg.Pool, t: Turno, agora = new Date()) {
   if (papelDoTurno(t) !== "resumo") return INDISPONIVEL;
   try {
     const lido = await lerFinanceiro(pool, t);
     if (!lido) return IDENTIFICAR;
-    const { contratos, faturas, consulta } = lido.dados;
-    const hoje = hojeEm(agora);
-    const planoDe = new Map((contratos ?? []).map((c) => [c.id, c.plano]));
-    return {
-      resultado: "consulta_ao_vivo" as const,
-      consultado_em: consulta,
-      // `null` num bloco = o sistema do provedor não respondeu àquela parte.
-      contratos: contratos && contratos.map(({ plano, status, internet }) => ({ plano, status, internet })),
-      faturas_em_aberto: faturas && {
-        total: faturas.total,
-        lista: faturas.itens.map((f) => ({
-          fatura: f.id,
-          vencimento: f.vencimento && diaBr(f.vencimento),
-          situacao: situacao(f.vencimento, hoje),
-          valor: formatCentsBRL(f.valor_cents),
-          plano: (f.contrato && planoDe.get(f.contrato)) || null,
-          tem_pix: f.pix,
-          tem_boleto: f.boleto || f.linha_digitavel !== null,
-        })),
-      },
-    };
+    return resumir(lido.dados, hojeEm(agora));
   } catch (causa) {
     return falhou(t, "financeiro", causa);
   }
@@ -179,6 +192,37 @@ function textoDoBoleto(f: Fatura, temCodigo: boolean) {
   return `Boleto da fatura${venc}, no valor de ${formatCentsBRL(f.valor_cents)}.${copie}`;
 }
 
+type Lido = NonNullable<Awaited<ReturnType<typeof lerFinanceiro>>>;
+
+async function montarCobranca(
+  pool: pg.Pool, t: Turno, lido: Lido, f: Fatura, forma: "pix" | "boleto", agora: Date,
+): Promise<CobrancaPronta | { resultado: "indisponivel" | "forma_indisponivel" }> {
+  let via: z.infer<typeof cobranca> | null = null;
+  let semResposta = false;
+  if (forma === "pix" ? f.pix : f.boleto) {
+    try {
+      via = await perguntarAoLeitor(lido.cfg, "agente/cobranca", {
+        "X-Customer": lido.vinculo.customer_id, "X-Invoice": f.id, "X-Kind": forma,
+      }, cobranca);
+    } catch (causa) {
+      // Segunda via desligada ou PDF fora do ar: no boleto, a linha digitável que acabou de ser lida resolve.
+      semResposta = !(causa instanceof NadaNoLeitor);
+      if (semResposta) falhou(t, "cobranca", causa);
+    }
+    if (via && via.forma !== forma) return INDISPONIVEL;
+    // O leitor recusa (404) quando o banco não gera o Pix; qualquer outra falha é falta de resposta.
+    if (via?.forma === "pix" && !ehCodigoPix(via.codigo)) return INDISPONIVEL;
+    if (semResposta && forma === "pix") return INDISPONIVEL;
+  }
+  const pdf = via?.forma === "boleto" ? { nome: via.nome, base64: via.pdf } : null;
+  const codigoDaCobranca = forma === "pix" ? (via?.forma === "pix" ? via.codigo : null) : f.linha_digitavel;
+  if (!pdf && !codigoDaCobranca) return { resultado: "forma_indisponivel" };
+  if (!mesmo(await lerVinculo(pool, t), lido.vinculo)) return INDISPONIVEL;
+  const texto = forma === "pix" && codigoDaCobranca
+    ? textoDoPix(f, codigoDaCobranca, hojeEm(agora)) : textoDoBoleto(f, codigoDaCobranca !== null);
+  return { resultado: "pronta", texto, codigo: codigoDaCobranca, pdf };
+}
+
 export async function prepararCobranca(
   pool: pg.Pool, t: Turno, pedido: { fatura: string; forma: "pix" | "boleto" }, agora = new Date(),
 ): Promise<CobrancaPronta | { resultado: "indisponivel" | "identificar_primeiro" | "fatura_nao_encontrada" | "forma_indisponivel" }> {
@@ -190,31 +234,76 @@ export async function prepararCobranca(
     // O número da fatura vem do modelo: só vale se estiver entre as abertas do titular conferido.
     const f = lido.dados.faturas.itens.find((x) => x.id === pedido.fatura);
     if (!f) return { resultado: "fatura_nao_encontrada" };
-    let via: z.infer<typeof cobranca> | null = null;
-    let semResposta = false;
-    if (pedido.forma === "pix" ? f.pix : f.boleto) {
-      try {
-        via = await perguntarAoLeitor(lido.cfg, "agente/cobranca", {
-          "X-Customer": lido.vinculo.customer_id, "X-Invoice": f.id, "X-Kind": pedido.forma,
-        }, cobranca);
-      } catch (causa) {
-        // Segunda via desligada ou PDF fora do ar: no boleto, a linha digitável que acabou de ser lida resolve.
-        semResposta = !(causa instanceof NadaNoLeitor);
-        if (semResposta) falhou(t, "cobranca", causa);
-      }
-      if (via && via.forma !== pedido.forma) return INDISPONIVEL;
-      // O leitor recusa (404) quando o banco não gera o Pix; qualquer outra falha é falta de resposta.
-      if (via?.forma === "pix" && !ehCodigoPix(via.codigo)) return INDISPONIVEL;
-      if (semResposta && pedido.forma === "pix") return INDISPONIVEL;
-    }
-    const pdf = via?.forma === "boleto" ? { nome: via.nome, base64: via.pdf } : null;
-    const codigoDaCobranca = pedido.forma === "pix" ? (via?.forma === "pix" ? via.codigo : null) : f.linha_digitavel;
-    if (!pdf && !codigoDaCobranca) return { resultado: "forma_indisponivel" };
-    if (!mesmo(await lerVinculo(pool, t), lido.vinculo)) return INDISPONIVEL;
-    const texto = pedido.forma === "pix" && codigoDaCobranca
-      ? textoDoPix(f, codigoDaCobranca, hojeEm(agora)) : textoDoBoleto(f, codigoDaCobranca !== null);
-    return { resultado: "pronta", texto, codigo: codigoDaCobranca, pdf };
+    return await montarCobranca(pool, t, lido, f, pedido.forma, agora);
   } catch (causa) {
     return falhou(t, "cobranca", causa);
+  }
+}
+
+export type Atraso =
+  | { resultado: "em_dia" | "bloqueado_sem_atraso" | "sem_resposta"; consulta: ConsultaAoVivo | null }
+  | {
+    resultado: "em_atraso"; consulta: ConsultaAoVivo; bloqueada: boolean; vencidas: number; fatura: string;
+    /** `null` = o aviso sai sem código, porque nem o Pix nem a linha digitável vieram. */
+    forma: "pix" | "boleto" | null; cobranca: CobrancaPronta;
+  };
+type ConsultaAoVivo = Extract<ConsultaFinanceira, { resultado: "consulta_ao_vivo" }>;
+
+const MAX_NA_LISTA = 5;
+
+/**
+ * O QUE O TITULAR PRECISA SABER LOGO DEPOIS DE IDENTIFICADO: fatura vencida e, se for o caso, o bloqueio que
+ * ela causou, já com o Pix. O texto é do sistema: valor, data e bloqueio não passam pela redação do modelo.
+ * Só a cobrança mais antiga ganha código aqui; gerar todas registraria no banco Pix que ninguém pediu.
+ */
+export async function prepararAvisoDeAtraso(
+  pool: pg.Pool, t: Turno, vocativo: string | null, agora = new Date(),
+): Promise<Atraso> {
+  const semResposta = { resultado: "sem_resposta", consulta: null } as const;
+  if (papelDoTurno(t) !== "resumo") return semResposta;
+  try {
+    const lido = await lerFinanceiro(pool, t);
+    if (!lido) return semResposta;
+    const hoje = hojeEm(agora);
+    const consulta = resumir(lido.dados, hoje);
+    const { contratos, faturas } = lido.dados;
+    if (!faturas) return { resultado: "sem_resposta", consulta };
+    const bloqueados = new Set((contratos ?? []).filter((c) => c.status === "ativo" && c.internet === "bloqueada").map((c) => c.id));
+    const vencidas = faturas.itens.filter((f) => vencida(f.vencimento, hoje))
+      .sort((a, b) => a.vencimento!.localeCompare(b.vencimento!));
+    if (!vencidas.length) return { resultado: bloqueados.size ? "bloqueado_sem_atraso" : "em_dia", consulta };
+    // O bloqueio só é explicado pelo atraso quando a fatura vencida é do contrato bloqueado.
+    const doBloqueio = vencidas.filter((f) => bloqueados.size > 0 && (f.contrato === null || bloqueados.has(f.contrato)));
+    const f = doBloqueio[0] ?? vencidas[0]!;
+    const bloqueada = doBloqueio.length > 0;
+
+    let forma: "pix" | "boleto" | null = null;
+    let cobrada: CobrancaPronta | null = null;
+    for (const tentativa of ["pix", "boleto"] as const) {
+      // O PDF fica para quando a pessoa quiser: aqui o boleto vai só pela linha digitável.
+      if (tentativa === "pix" ? !f.pix : f.linha_digitavel === null) continue;
+      const r = await montarCobranca(pool, t, lido, tentativa === "boleto" ? { ...f, boleto: false } : f, tentativa, agora);
+      if (r.resultado === "pronta") { forma = tentativa; cobrada = r; break; }
+    }
+    if (!mesmo(await lerVinculo(pool, t), lido.vinculo)) return semResposta;
+
+    const comeco = (frase: string) => vocativo ? `${vocativo}, ${frase}` : frase[0]!.toUpperCase() + frase.slice(1);
+    const lista = vencidas.length === 1 ? "" : `\n${vencidas.slice(0, MAX_NA_LISTA)
+      .map((x) => `• ${diaBr(x.vencimento!)}: ${formatCentsBRL(x.valor_cents)}`).join("\n")}` +
+      (vencidas.length > MAX_NA_LISTA ? `\n• e mais ${vencidas.length - MAX_NA_LISTA}` : "");
+    const quantas = vencidas.length === 1 ? "uma fatura em aberto" : `${vencidas.length} faturas em aberto`;
+    const aviso = bloqueada
+      ? `${comeco(`sua internet está bloqueada por causa do atraso no pagamento. Identificamos ${quantas}`)}${lista ? `:${lista}` : "."}` +
+        "\n\nAssim que o pagamento for confirmado, a liberação é automática."
+      : `${comeco(`identificamos ${quantas}`)}${lista ? `:${lista}` : "."}`;
+    const daFatura = cobrada?.texto ??
+      `Fatura com vencimento em ${diaBr(f.vencimento!)}, no valor de ${formatCentsBRL(f.valor_cents)}.`;
+    return {
+      resultado: "em_atraso", consulta, bloqueada, vencidas: vencidas.length, fatura: f.id, forma,
+      cobranca: { resultado: "pronta", texto: `${aviso}\n\n${cobrada ? "Já está disponível para pagamento:\n" : ""}${daFatura}`, codigo: cobrada?.codigo ?? null, pdf: null },
+    };
+  } catch (causa) {
+    falhou(t, "atraso", causa);
+    return semResposta;
   }
 }
