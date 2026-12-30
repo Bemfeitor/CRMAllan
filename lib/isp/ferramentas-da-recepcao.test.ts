@@ -88,6 +88,12 @@ it("identificou com atraso: o aviso com o Pix sai sozinho, uma vez, e o modelo s
   expect(JSON.stringify(r)).not.toContain(PIX);
   expect((await usar(f.enviar_cobranca, pedido)).resultado).toBe("ja_enviada");
 });
+it("duas identificações ao mesmo tempo mandam um aviso só", async () => {
+  m.identificar.mockResolvedValue(pedro); m.atraso.mockResolvedValue(atraso);
+  const f = montar();
+  await Promise.all([usar(f.identificar_titular), usar(f.identificar_titular)]);
+  expect(enviar).toHaveBeenCalledOnce();
+});
 it("identificado de novo no mesmo atendimento: não repete o aviso", async () => {
   m.identificar.mockResolvedValue({ ...pedro, repetido: true }); m.atraso.mockResolvedValue(atraso);
   expect(await usar(montar().identificar_titular)).toMatchObject({ orientacao: expect.stringContaining("Não repita") });

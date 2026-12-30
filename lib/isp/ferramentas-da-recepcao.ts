@@ -49,6 +49,7 @@ const comOrientacao = <R extends keyof typeof ORIENTACAO>(resultado: R) => ({ re
 
 export function ferramentasDaRecepcao({ pool, turno, registrar, enviar }: MotorDaRecepcao) {
   const enviadas = new Set<string>();
+  let avisou = false;
   const auditar = (action: "isp.subscriber_linked" | "isp.invoice_copy_read", metadata: Record<string, unknown>) =>
     void audit({
       action, organizationId: turno.org, resourceType: "contact", resourceId: turno.contato,
@@ -80,9 +81,11 @@ export function ferramentasDaRecepcao({ pool, turno, registrar, enviar }: MotorD
           return { ...titular, financeiro, orientacao: `A internet consta bloqueada sem fatura vencida. ${AVISAR_E_PASSAR}` };
         }
         const aviso = { bloqueio_informado: a.bloqueada, faturas_vencidas: a.vencidas, fatura_enviada: a.fatura, forma: a.forma };
-        if (r.repetido) {
+        if (r.repetido || avisou) {
           return { ...titular, financeiro, orientacao: "O aviso de atraso já foi dado neste atendimento. Não repita; siga com o pedido." };
         }
+        // Antes da espera, como em enviar_cobranca: duas chamadas na mesma etapa rodam ao mesmo tempo.
+        avisou = true;
         const chave = a.forma && `${a.fatura}:${a.forma}`;
         if (chave) enviadas.add(chave);
         const desfecho = await enviar(a.cobranca).catch((causa: unknown) => {
