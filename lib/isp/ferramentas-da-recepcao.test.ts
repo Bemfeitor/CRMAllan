@@ -86,20 +86,20 @@ const atraso = {
 };
 const pedro = { resultado: "identificado", primeiro_nome: "Pedro", vocativo: "Pedro", repetido: false };
 
-it("identificou com atraso: o aviso com o Pix sai sozinho, uma vez, e o modelo espera a resposta sobre o PDF", async () => {
+it("identificou com atraso: o aviso com o Pix sai sozinho, uma vez, e o modelo retoma a demanda inicial", async () => {
   m.identificar.mockResolvedValue(pedro); m.atraso.mockResolvedValue(atraso);
   const f = montar();
   const r = await usar(f.identificar_titular);
   expect(enviar).toHaveBeenCalledExactlyOnceWith(atraso.cobranca);
   expect(registrar).toHaveBeenCalledWith(consulta);
-  expect(r).toMatchObject({ aviso_de_atraso: "enviada", bloqueio_informado: true, orientacao: expect.stringContaining("Não escreva nada agora") });
+  expect(r).toMatchObject({ aviso_de_atraso: "enviada", bloqueio_informado: true, orientacao: expect.stringContaining("Retome a primeira demanda") });
   expect(JSON.stringify(r)).not.toContain(PIX);
   expect((await usar(f.enviar_cobranca, pedido)).resultado).toBe("ja_enviada");
 });
 it("sem PDF a oferecer, o modelo segue com o pedido", async () => {
   m.identificar.mockResolvedValue(pedro);
   m.atraso.mockResolvedValue({ ...atraso, cobranca: { ...atraso.cobranca, pergunta: null } });
-  expect((await usar(montar().identificar_titular)).orientacao).toMatch(/Siga com o pedido/);
+  expect((await usar(montar().identificar_titular)).orientacao).toMatch(/Retome a primeira demanda/);
 });
 it("duas identificações ao mesmo tempo mandam um aviso só", async () => {
   m.identificar.mockResolvedValue(pedro); m.atraso.mockResolvedValue(atraso);

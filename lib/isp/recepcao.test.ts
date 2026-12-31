@@ -231,7 +231,7 @@ describe("aviso de atraso logo depois de identificar", () => {
       "Assim que o pagamento cair, o sistema religa seu sinal automaticamente! ⚡\n\n" +
       "(Se você já fez o pagamento ou precisa falar sobre outro assunto, é só me avisar por aqui!)",
     );
-    expect(r).toMatchObject({ cobranca: { cartao: { numero: "9", total_cents: 9990 }, pergunta: { opcoes: ["Sim", "Não precisa"] } } });
+    expect(r).toMatchObject({ cobranca: { cartao: { numero: "9", total_cents: 9990 }, pergunta: null } });
   });
   it("bloqueado antes dos 15 dias: não atribui à regra dos 15 dias", async () => {
     responder(lido([vencidaComPix({ vencimento: "2026-12-20" })])); responder({ forma: "pix", codigo: PIX });
@@ -247,7 +247,7 @@ describe("aviso de atraso logo depois de identificar", () => {
     expect(r.cobranca.texto.replace(/\u00a0/g, " ")).toBe(
       "Oi, Pedro! Localizei o seu cadastro por aqui. 😊\n\n" +
       "Aproveitando a consulta, vi que consta uma fatura em aberto com vencimento em 10/12/2026 no valor de *R$ 99,90*.\n\n" +
-      "Sua internet continua funcionando normalmente, tá? Só deixo o lembrete amigo de que o nosso sistema faz o " +
+      "Seu contrato consta liberado no sistema. o nosso sistema faz o " +
       "bloqueio automático após 15 dias de atraso.\n\n" +
       "Caso você tenha entrado em contato justamente para pegar a 2ª via, já deixei o Pix aqui embaixo para facilitar. " +
       "Mas se precisar de ajuda com outro assunto, é só me dizer!",
