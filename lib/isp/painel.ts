@@ -6,7 +6,7 @@
 import { z } from "zod";
 
 import { vencida, type Fatura } from "@/lib/isp/assinante";
-import { recente, type Ficha } from "@/lib/isp/ficha";
+import { recente, sessaoNaHora, type Ficha } from "@/lib/isp/ficha";
 
 const id = z.string().regex(/^[1-9]\d{0,14}$/);
 const instante = z.string().datetime();
@@ -99,7 +99,7 @@ export const MUITAS_QUEDAS = 3;
 export function analisar(p: Painel, agora: number): { nivel: Nivel; frases: string[] } {
   const achados: { nivel: Nivel; frase: string }[] = [];
   const add = (nivel: Nivel, frase: string) => achados.push({ nivel, frase });
-  const sessao = p.rede && recente(p.rede.atualizacao, agora) ? p.rede.sessao : "indefinida";
+  const sessao = sessaoNaHora(p.rede, p.consulta, agora);
   const sinal = nivelDoSinal(p.rede, agora);
   const wifi = qualidadeDoWifi(p.wifi, agora);
   const bloqueada = BLOQUEIOS.has(p.internet);

@@ -5,7 +5,7 @@ import { SecaoDaFichaContext } from "@/components/inbox/atendimento/TrilhoDoCont
 import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
 import { copyToClipboard } from "@/lib/clipboard";
-import { internetDoContrato, partesDaOrientacao, recente, resumoParaTransferencia, rotuloColetivo, situacaoColetiva, type Bloqueio, type Ficha } from "@/lib/isp/ficha";
+import { internetDoContrato, partesDaOrientacao, recente, resumoParaTransferencia, rotuloColetivo, sessaoNaHora, situacaoColetiva, type Bloqueio, type Ficha } from "@/lib/isp/ficha";
 
 export type ConsultaIsp = (id: string | null, signal: AbortSignal) => Promise<Ficha>;
 
@@ -86,7 +86,7 @@ export function FichaAssinante({ consultar, automatico = false, bloqueios }: Pro
 
   const linha = dados?.contratos.find(c => c.id === escolha);
   const rede = dados?.leitura;
-  const sessaoAtual = rede && recente(rede.atualizacao, agora);
+  const sessaoAtual = dados ? sessaoNaHora(rede, dados.consulta, agora) : null;
   const rxAtual = rede && recente(rede.sinal_em, agora) && rede.rx !== null;
   const botao = "rounded-md border border-border bg-surface px-3 py-1.5 font-medium hover:underline disabled:opacity-50";
   return <section aria-label={t("Ficha do assinante")} className="space-y-3 rounded-lg border border-border bg-surface p-3 text-xs text-text">
@@ -117,7 +117,7 @@ export function FichaAssinante({ consultar, automatico = false, bloqueios }: Pro
             </>}
             {mostra("cliente", "rede") && <><dt>{t("Internet no IXC")}</dt><dd>{t(internetDoContrato(linha, bloqueios?.[linha.id]))}</dd></>}
             {mostra("rede") && <>
-            <dt>{t("Sessão")}</dt><dd>{sessaoAtual ? t(rede.sessao) : t("Sem leitura recente")}<br/><small>{hora(rede.atualizacao)}</small></dd>
+            <dt>{t("Sessão")}</dt><dd>{sessaoAtual && rede ? t(rede.sessao) : t("Sem leitura recente")}<br/><small>{hora(rede.atualizacao)}</small></dd>
             <dt>{t("Potência RX")}</dt><dd>{rxAtual ? rede.rx + " dBm" : t("Sem leitura recente")}<br/><small>{hora(rede.sinal_em)}</small></dd>
             </>}
             {mostra("rede", "incidentes") && <>

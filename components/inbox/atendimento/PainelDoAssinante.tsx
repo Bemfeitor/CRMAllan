@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
 import type { Assinante } from "@/lib/isp/assinante";
-import { recente, type Bloqueio } from "@/lib/isp/ficha";
+import { sessaoNaHora, type Bloqueio } from "@/lib/isp/ficha";
 import {
   analisar, CONFIANCA, INTERNET_NO_IXC, MUITAS_QUEDAS, nivelDoSinal, qualidadeDoWifi, resumoFinanceiro, type Nivel, type Painel,
 } from "@/lib/isp/painel";
@@ -105,7 +105,7 @@ export function PainelDoAssinante({ chave, cliente, contratos, faturas, bloqueio
     ? (`bloqueio_${bloqueios[contrato.id]!}` as const) : p.internet);
   const f = contrato && faturas ? resumoFinanceiro(faturas.itens, p?.pagas ?? null, contrato.id, hoje) : null;
   const incompleta = !!faturas && faturas.total > faturas.itens.length;
-  const sessao = p?.rede && recente(p.rede.atualizacao, quando) ? p.rede.sessao : null;
+  const sessao = p ? sessaoNaHora(p.rede, p.consulta, quando) : null;
   const wifi = p ? qualidadeDoWifi(p.wifi, quando) : null;
   const analise = p ? analisar(p, quando) : null;
   const geral: Nivel = f && f.vencidas > 0 && analise?.nivel !== "ruim" ? "atencao" : analise?.nivel ?? "neutro";
@@ -179,13 +179,13 @@ export function PainelDoAssinante({ chave, cliente, contratos, faturas, bloqueio
           <Quadro titulo={t("Diagnóstico da conexão")}>
             <Linha
               nome={t("Internet")} nivel={sessao === "online" ? "bom" : sessao === "offline" ? "ruim" : undefined}
-              detalhe={p?.rede?.atualizacao ? hora(p.rede.atualizacao) : null}
+              detalhe={p?.rede?.atualizacao ? `${sessao === "offline" ? `${t("Desde")} ` : ""}${hora(p.rede.atualizacao)}` : null}
             >
               {sessao === "online" ? t("Online") : sessao === "offline" ? t("Offline") : semLeitura}
             </Linha>
             <Linha
               nome={t("Potência óptica")} nivel={p?.rede?.rx != null ? nivelDoSinal(p.rede, quando) : undefined}
-              detalhe={p?.rede?.rx != null && p.rede.sinal_em ? hora(p.rede.sinal_em) : null}
+              detalhe={p?.rede?.rx != null ? (p.rede.sinal_em ? hora(p.rede.sinal_em) : t("Sem a hora da leitura")) : null}
             >
               {p?.rede?.rx != null ? `${p.rede.rx.toLocaleString(idioma)} dBm` : semLeitura}
             </Linha>

@@ -67,6 +67,11 @@ describe("incidente coletivo e resumo",()=>{
     const velho = resumoParaTransferencia(base({}),t+31*60_000,"pt-BR")!;
     expect(velho).not.toMatch(/-22|offline/);
     expect(velho).toMatch(/Sessão: sem leitura recente/);
+    const caiuOntem = base();
+    Object.assign(caiuOntem.leitura!,{atualizacao:new Date(t-86_400_000).toISOString(),sinal_em:null,rx:null});
+    expect(resumoParaTransferencia(caiuOntem,t,"pt-BR")).toMatch(/Sessão: offline.*Sessão ausente/);
+    Object.assign(caiuOntem.leitura!,{sessao:"online"});
+    expect(resumoParaTransferencia(caiuOntem,t,"pt-BR")).toMatch(/Sessão: sem leitura recente.*Diagnóstico parcial/);
     const longo = base({},"bloqueada");
     longo.contratos[0]!.local = "L".repeat(80);
     const texto = resumoParaTransferencia(longo,t,"pt-BR")!;

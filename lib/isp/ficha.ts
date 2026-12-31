@@ -51,6 +51,17 @@ export function recente(data: string | null, agora: number, minutos = 30) {
   return idade >= 0 && idade <= minutos * 60_000;
 }
 
+/**
+ * O IXC renova a hora de quem está online a cada 20 minutos, mais ou menos. De quem caiu, guarda a hora
+ * da queda. Por isso "offline" vale pela hora da consulta, e "online" só com a hora renovada.
+ */
+export function sessaoNaHora(
+  rede: { sessao: "online" | "offline" | "indefinida"; atualizacao: string | null } | null | undefined, consulta: string, agora: number,
+): "online" | "offline" | null {
+  if (!rede || rede.sessao === "indefinida") return null;
+  return recente(rede.sessao === "offline" ? consulta : rede.atualizacao, agora) ? rede.sessao : null;
+}
+
 // O observador óptico lê a cada 5 minutos. Três ciclos perdidos invalidam a situação da porta.
 export const VALIDADE_COLETIVO_MIN = 15;
 
@@ -74,10 +85,12 @@ export function partesDaOrientacao(data: Ficha, agora: number): string[] {
     return ["Porta em recuperação após suspeita de falha coletiva. Aguarde a confirmação antes de propor manutenção individual.", ...bloqueio];
   if (rede.vinculo === "ambiguo") return ["Mais de um equipamento possível. Encaminhe para conferência."];
   if (linha.internet === "bloqueada") return ["Confira o motivo do bloqueio no ERP."];
-  if (!recente(rede.atualizacao, agora) || !recente(rede.sinal_em, agora) || rede.rx === null || rede.sessao === "indefinida")
+  const sessao = sessaoNaHora(rede, data.consulta, agora);
+  // Aparelho desligado não manda sinal novo: a falta dele não esconde a queda.
+  if (sessao === "offline") return ["Sessão ausente no cadastro. Confira incidentes na região."];
+  if (!sessao || !recente(rede.sinal_em, agora) || rede.rx === null)
     return ["Diagnóstico parcial. Verifique as fontes antes de concluir."];
-  return [rede.sessao === "offline" ? "Sessão ausente no cadastro. Confira incidentes na região."
-    : "Sessão ativa no cadastro. Verifique se o sintoma ocorre também por cabo."];
+  return ["Sessão ativa no cadastro. Verifique se o sintoma ocorre também por cabo."];
 }
 export function orientacao(data: Ficha, agora: number): string {
   return partesDaOrientacao(data, agora).join(" ");
@@ -101,7 +114,7 @@ export function resumoParaTransferencia(data: Ficha, agora: number, idioma: stri
   const hora = new Date(data.consulta).toLocaleString(idioma, { dateStyle: "short", timeStyle: "short" });
   return [
     `Contrato #${linha.id} (${linha.local}), ${linha.status}. ${internetDoContrato(linha, motivo)} no IXC.`,
-    `Sessão: ${recente(rede.atualizacao, agora) ? rede.sessao : "sem leitura recente"}.`,
+    `Sessão: ${sessaoNaHora(rede, data.consulta, agora) ?? "sem leitura recente"}.`,
     `RX: ${recente(rede.sinal_em, agora) && rede.rx !== null ? rede.rx + " dBm" : "sem leitura recente"}.`,
     `Porta: ${rotuloColetivo(data, agora)}.`,
     orientacao(data, agora),

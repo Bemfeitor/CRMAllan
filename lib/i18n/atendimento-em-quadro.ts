@@ -193,6 +193,7 @@ export const TEXTOS_ATENDIMENTO_EM_QUADRO = {
   "Vários clientes da mesma porta de fibra caíram. Fale com a operação de rede antes de agendar visita.": { es: "Varios clientes del mismo puerto de fibra se cayeron. Habla con la operación de red antes de agendar una visita." },
   "com sinal fraco": { es: "con señal débil" },
   "vizinhos sem conexão": { es: "vecinos sin conexión" },
+  "Sem a hora da leitura": { es: "Sin la hora de la lectura" },
   "Última em": { es: "Última el" },
   "Última fatura": { es: "Última factura" },
   "Último em": { es: "Último el" },

@@ -21,13 +21,16 @@ it("aceita a resposta do leitor e recusa campo a mais", () => {
 it("falta de leitura nunca vira tudo certo", () => {
   expect(analisar(base({ rede: null }), t)).toEqual({ nivel: "neutro", frases: ["Faltam leituras recentes para analisar a conexão."] });
   expect(analisar(base({ rede: rede({ atualizacao: ha(31) }) }), t).nivel).toBe("neutro");
-  expect(analisar(base({ rede: rede({ sessao: "offline", atualizacao: ha(31) }) }), t).nivel).toBe("neutro");
   expect(analisar(base(), t).nivel).toBe("bom");
 });
 
 it("o bloqueio e a falha na região vêm antes de culpar o aparelho", () => {
   const offline = rede({ sessao: "offline" });
   expect(analisar(base({ rede: offline }), t).frases[0]).toMatch(/offline/);
+  // O IXC guarda a hora da queda de quem caiu: hora antiga é queda antiga. Consulta antiga é que não vale.
+  const haDias = base({ rede: rede({ sessao: "offline", atualizacao: ha(4_000) }) });
+  expect(analisar(haDias, t).frases[0]).toMatch(/offline/);
+  expect(analisar(haDias, t + 31 * 60_000).nivel).toBe("neutro");
   const bloqueado = analisar(base({ rede: offline, internet: "bloqueio_atraso" }), t);
   expect(bloqueado.frases).toHaveLength(1);
   expect(bloqueado.frases[0]).toMatch(/bloqueada no IXC/);
