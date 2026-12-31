@@ -110,6 +110,11 @@
     return aceito || convidado || convite === "aceito" || convite === "ja_e_seu";
   }
 
+  /** O que ainda se pede ao visitante. Vazio = a conversa abre direto, com o aviso de privacidade no topo. */
+  function camposDaColeta(base, coleta, convidado) {
+    return convidado ? [] : ["nome", "telefone", "email"].filter((c) => base.modoDaColeta(coleta, c) !== "oculto");
+  }
+
   /** O token do link pessoal, que vem no fragmento (`#c=…`) e por isso não chega a log nenhum. */
   function conviteDoFragmento(fragmento) {
     const achado = /^#c=([A-Za-z0-9_-]{43})$/.exec(String(fragmento || ""));
@@ -131,6 +136,7 @@
     rotuloDoDia,
     conviteDoFragmento,
     temConversaAnterior,
+    camposDaColeta,
     tipoDoArquivo,
   };
 
@@ -567,12 +573,13 @@
       if (encerrado) return marcar(m, "alerta");
       const corpo = { mensagem_id: m.id };
       if (m.texto) corpo.texto = m.texto;
-      if (!aceito) {
+      const comoPrimeira = () => {
         corpo.aceite = { versao: config.versaoDoAviso };
         if (contato) corpo.contato = contato;
         const paraEnvio = base.contextoParaEnvio(contexto);
         if (paraEnvio) corpo.contexto = paraEnvio;
-      }
+      };
+      if (!aceito) comoPrimeira();
       for (;;) {
         let resp;
         if (m.arquivo) {
@@ -599,6 +606,12 @@
         if (resp.status === 429) {
           avisar(t("Muitas mensagens em pouco tempo. Vou tentar de novo em instantes."));
           await esperar(Math.min(base.esperaDoRetryAfter(resp), 60000));
+          continue;
+        }
+        if (resp.status === 422 && !corpo.aceite && camposDaColeta(base, config.coleta, convidado).length === 0) {
+          // O aparelho lembrava de uma conversa que o servidor já não tem. Sem dado a pedir e com o
+          // aviso na tela, a mensagem segue como a primeira.
+          comoPrimeira();
           continue;
         }
         marcar(m, "alerta");
@@ -890,7 +903,7 @@
       $("rapidas").hidden = true;
       form.replaceChildren(avisoDePrivacidade("p"));
       const entradas = {};
-      const campos = convidado ? [] : ["nome", "telefone", "email"].filter((c) => base.modoDaColeta(config.coleta, c) !== "oculto");
+      const campos = camposDaColeta(base, config.coleta, convidado);
       for (const campo of campos) {
         const obrigatorio = base.modoDaColeta(config.coleta, campo) === "obrigatorio";
         const rotulo = no("label", "", base.rotuloDoCampo(campo) + (obrigatorio ? " " + t("(obrigatório)") : ""));
@@ -1059,7 +1072,8 @@
           mostrar(m);
         }
       }
-      if (aceito) lista.prepend(avisoDePrivacidade("p", "sistema"));
+      const direto = aceito || camposDaColeta(base, config.coleta, convidado).length === 0;
+      if (direto) lista.prepend(avisoDePrivacidade("p", "sistema"));
       if (vistas.size === 0 && config.saudacao) doAtendente(String(config.saudacao));
       if (dados.convite === "invalido") {
         lista.appendChild(no("p", "sistema", t("Este link já foi usado ou venceu. Peça outro ao atendente ou continue por aqui.")));
@@ -1067,7 +1081,7 @@
       if (atendimento && atendimento.estado === "fechado") {
         doAtendente(atendimento.aviso !== null ? atendimento.aviso : base.textoDaVolta(atendimento.abreEm));
       }
-      if (aceito) conversar();
+      if (direto) conversar();
       else pedirDados();
     }
 

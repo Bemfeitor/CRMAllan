@@ -186,16 +186,19 @@ function valorDoPix(f: Fatura, codigo: string) {
   return { cents, atualizado: cents !== f.valor_cents };
 }
 
+/** Entre asteriscos: é o negrito do WhatsApp, que a janela do chat também desenha. */
+const emNegrito = (cents: number) => `*${formatCentsBRL(cents)}*`;
+
 function textoDoPix(f: Fatura, codigo: string) {
   const v = valorDoPix(f, codigo);
   const venc = f.vencimento ? ` com vencimento em ${diaBr(f.vencimento)}` : "";
-  return `Pix da fatura${venc}, no valor ${v.atualizado ? "atualizado " : ""}de ${formatCentsBRL(v.cents)}. Copie o código abaixo:`;
+  return `Pix da fatura${venc}, no valor ${v.atualizado ? "atualizado " : ""}de ${emNegrito(v.cents)}. Copie o código abaixo:`;
 }
 
 function textoDoBoleto(f: Fatura, temCodigo: boolean) {
   const venc = f.vencimento ? ` com vencimento em ${diaBr(f.vencimento)}` : "";
   const copie = temCodigo ? " Código de barras para copiar abaixo:" : "";
-  return `Boleto da fatura${venc}, no valor de ${formatCentsBRL(f.valor_cents)}.${copie}`;
+  return `Boleto da fatura${venc}, no valor de ${emNegrito(f.valor_cents)}.${copie}`;
 }
 
 type Lido = NonNullable<Awaited<ReturnType<typeof lerFinanceiro>>>;
@@ -276,9 +279,9 @@ function textoDoAviso(a: {
   const oi = a.vocativo ? `Oi, ${a.vocativo}!` : "Oi!";
   const venc = diaBr(f.vencimento!);
   const atualizado = a.pix?.atualizado ? "atualizado " : "";
-  const valor = formatCentsBRL(a.pix?.cents ?? f.valor_cents);
+  const valor = emNegrito(a.pix?.cents ?? f.valor_cents);
   const lista = [
-    ...vencidas.slice(0, MAX_NA_LISTA).map((x) => `📅 ${diaBr(x.vencimento!)} | 💰 ${formatCentsBRL(x.valor_cents)}`),
+    ...vencidas.slice(0, MAX_NA_LISTA).map((x) => `${diaBr(x.vencimento!)} | ${emNegrito(x.valor_cents)}`),
     ...(vencidas.length > MAX_NA_LISTA ? [`e mais ${vencidas.length - MAX_NA_LISTA}`] : []),
   ];
   // Com várias faturas, o código abaixo é de uma só: diz de qual e por quanto.
@@ -296,8 +299,8 @@ function textoDoAviso(a: {
       `${oi} Tudo bem? 😊`, "",
       `Acabei de consultar o seu cadastro aqui e notei que a sua conexão está temporariamente suspensa.${motivo}`, "",
       ...(varias
-        ? ["Encontrei estas pendências aqui:", ...lista]
-        : ["Encontrei esta pendência aqui:", `📅 Vencimento: ${venc}`, `💰 Valor${atualizado && " atualizado"}: ${valor}`]),
+        ? ["Encontrei estas faturas em aberto aqui:", ...lista]
+        : ["Encontrei esta fatura em aberto aqui:", `Vencimento: ${venc}`, `Valor${atualizado && " atualizado"}: ${valor}`]),
       "",
       a.forma
         ? `Para facilitar e normalizar sua internet o quanto antes, já deixei ${codigo}${daFatura} logo abaixo. ${religa}`

@@ -39,7 +39,7 @@ main:before{content:"";margin-top:auto}
 [data-sistema=android] .primeira.atendente:before,[data-sistema=android] .primeira.visitante:before{content:"";position:absolute;top:0;border:8px solid transparent;border-bottom-width:0}
 [data-sistema=android] .primeira.atendente:before{left:-8px;border-top-color:var(--recebida);border-left-width:8px;border-right-width:0}
 [data-sistema=android] .primeira.visitante:before{right:-8px;border-top-color:var(--enviada);border-right-width:8px;border-left-width:0}
-.corpo{white-space:pre-wrap}.corpo a{color:var(--link)}
+.corpo{white-space:pre-wrap}.corpo strong{font-weight:700;font-size:1.06em}.corpo a{color:var(--link)}
 .pe{float:right;display:inline-flex;align-items:center;gap:3px;margin:6px 0 -2px 10px;font-size:11.5px;color:var(--suave)}
 .pe .icone{width:16px;height:16px}
 .repetir{display:block;clear:both;width:100%;min-height:32px;margin-top:4px;text-align:left;font-size:13px;color:#b3261e}
@@ -110,4 +110,13 @@ main:before{content:"";margin-top:auto}
 .tela-cheia .conteudo{flex:1;min-height:0;display:grid;place-items:center;padding:8px;text-align:center}
 .tela-cheia img,.tela-cheia video{max-width:100%;max-height:100%;object-fit:contain;min-height:0}
 .tela-cheia .icone{margin:auto}
+@media (max-width:640px){
+body{font-size:18px}
+.marca strong{font-size:18.5px}.marca span{font-size:14.5px}
+.balao{max-width:86%}
+.pe{font-size:13px}.data,.sistema{font-size:14px}
+.pix .total{font-size:19px}.pix .selo{font-size:15.5px}.pix code{font-size:13.5px}
+.voz .tempo{font-size:13.5px}.repetir,.anexos button,.cartao .erro{font-size:14.5px}
+.cartao p,.cartao label,#aviso-curto{font-size:15.5px}
+}
 `;

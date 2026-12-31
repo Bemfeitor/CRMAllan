@@ -22,6 +22,7 @@ const m = createRequire(CAMINHO)(CAMINHO) as {
   relogio: (s: number) => string;
   rotuloDoDia: (d: Date, agora: Date, idioma: string, t: (f: string) => string) => string;
   conviteDoFragmento: (f: string) => string | null;
+  camposDaColeta: (base: unknown, coleta: unknown, convidado: boolean) => string[];
 };
 
 /** Pix fictício com CRC calculado pela régua do servidor. */
@@ -91,6 +92,29 @@ describe("regras do script", () => {
     expect(m.temConversaAnterior(false, false, "invalido")).toBe(false);
     // A regra é a que a abertura usa, com o que o aparelho lembrou.
     expect(FONTE).toContain("if (temConversaAnterior(aceito, convidado, dados.convite)) {");
+  });
+});
+
+describe("abertura da conversa", () => {
+  const base = { modoDaColeta: (coleta: Record<string, string> | undefined, campo: string) => coleta?.[campo] ?? "opcional" };
+  const oculta = { nome: "oculto", telefone: "oculto", email: "oculto" };
+
+  it("sem campo a pedir, ou com link pessoal, a conversa abre direto", () => {
+    expect(m.camposDaColeta(base, oculta, false)).toEqual([]);
+    expect(m.camposDaColeta(base, undefined, true)).toEqual([]);
+    expect(m.camposDaColeta(base, { ...oculta, telefone: "obrigatorio" }, false)).toEqual(["telefone"]);
+    expect(m.camposDaColeta(base, undefined, false)).toEqual(["nome", "telefone", "email"]);
+  });
+
+  it("abrindo direto, o aviso de privacidade fica na conversa e a primeira mensagem leva o aceite", () => {
+    expect(FONTE).toContain('if (direto) lista.prepend(avisoDePrivacidade("p", "sistema"));');
+    expect(FONTE).toContain("if (!aceito) comoPrimeira();");
+  });
+
+  it("no celular a letra da conversa é maior que no computador", () => {
+    const { html: pagina } = html();
+    expect(pagina).toContain("body{font:16px/1.35");
+    expect(pagina).toMatch(/@media \(max-width:640px\)\{\s*body\{font-size:18px\}/);
   });
 });
 

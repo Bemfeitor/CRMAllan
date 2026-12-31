@@ -226,7 +226,7 @@ describe("aviso de atraso logo depois de identificar", () => {
       "Oi, Pedro! Tudo bem? 😊\n\n" +
       "Acabei de consultar o seu cadastro aqui e notei que a sua conexão está temporariamente suspensa. " +
       "O nosso sistema faz esse bloqueio de forma automática quando uma fatura passa de 15 dias em aberto.\n\n" +
-      "Encontrei esta pendência aqui:\n📅 Vencimento: 10/12/2026\n💰 Valor: R$ 99,90\n\n" +
+      "Encontrei esta fatura em aberto aqui:\nVencimento: 10/12/2026\nValor: *R$ 99,90*\n\n" +
       "Para facilitar e normalizar sua internet o quanto antes, já deixei o código Pix logo abaixo. " +
       "Assim que o pagamento cair, o sistema religa seu sinal automaticamente! ⚡\n\n" +
       "(Se você já fez o pagamento ou precisa falar sobre outro assunto, é só me avisar por aqui!)",
@@ -246,7 +246,7 @@ describe("aviso de atraso logo depois de identificar", () => {
     expect(r.bloqueada).toBe(false);
     expect(r.cobranca.texto.replace(/\u00a0/g, " ")).toBe(
       "Oi, Pedro! Localizei o seu cadastro por aqui. 😊\n\n" +
-      "Aproveitando a consulta, vi que consta uma fatura em aberto com vencimento em 10/12/2026 no valor de R$ 99,90.\n\n" +
+      "Aproveitando a consulta, vi que consta uma fatura em aberto com vencimento em 10/12/2026 no valor de *R$ 99,90*.\n\n" +
       "Sua internet continua funcionando normalmente, tá? Só deixo o lembrete amigo de que o nosso sistema faz o " +
       "bloqueio automático após 15 dias de atraso.\n\n" +
       "Caso você tenha entrado em contato justamente para pegar a 2ª via, já deixei o Pix aqui embaixo para facilitar. " +
@@ -265,9 +265,9 @@ describe("aviso de atraso logo depois de identificar", () => {
     const r = await avisar() as { vencidas: number; fatura: string; cobranca: { texto: string } };
     expect(r).toMatchObject({ vencidas: 2, fatura: "8" });
     expect(r.cobranca.texto.replace(/\u00a0/g, " ")).toContain(
-      "Encontrei estas pendências aqui:\n📅 10/11/2026 | 💰 R$ 99,90\n📅 10/12/2026 | 💰 R$ 99,90\n\n",
+      "Encontrei estas faturas em aberto aqui:\n10/11/2026 | *R$ 99,90*\n10/12/2026 | *R$ 99,90*\n\n",
     );
-    expect(r.cobranca.texto).toMatch(/código Pix da fatura de 10\/11\/2026, no valor de R\$\s99,90, logo abaixo\. Assim que os pagamentos/);
+    expect(r.cobranca.texto).toMatch(/código Pix da fatura de 10\/11\/2026, no valor de \*R\$\s99,90\*, logo abaixo\. Assim que os pagamentos/);
     expect(r.cobranca.texto).not.toContain("10/01/2027");
     expect(chamadas().filter((c) => c.url.endsWith("cobranca"))).toHaveLength(1);
   });
