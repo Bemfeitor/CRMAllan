@@ -328,12 +328,12 @@ it("sem a lista de contratos, o resumo avisa em vez de quebrar", async () => {
   expect(resumo.textContent).toContain("O provedor não devolveu esta parte");
 });
 
-it("quem caiu há horas aparece Offline, com a hora da queda", async () => {
+it("quem caiu há horas aparece Offline, sem afirmar a hora da queda", async () => {
   estado = identificado;
   const queda = new Date(Date.now() - 4 * 3_600_000).toISOString();
   painel = { ...painel, internet: "ativa", consulta: new Date().toISOString(), rede: { sessao: "offline", atualizacao: queda, rx: null, sinal_em: null } };
   montar("inicio");
   expect(await screen.findByText("Offline")).toBeTruthy();
-  expect(screen.getByRole("rowheader", { name: "Internet" }).parentElement!.textContent).toContain("Desde");
+  expect(screen.getByRole("rowheader", { name: "Internet" }).parentElement!.textContent).toContain("Último registro no IXC em");
   expect(screen.getByText(/A conexão está offline/)).toBeTruthy();
 });

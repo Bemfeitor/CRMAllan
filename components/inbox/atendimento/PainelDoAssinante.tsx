@@ -179,7 +179,7 @@ export function PainelDoAssinante({ chave, cliente, contratos, faturas, bloqueio
           <Quadro titulo={t("Diagnóstico da conexão")}>
             <Linha
               nome={t("Internet")} nivel={sessao === "online" ? "bom" : sessao === "offline" ? "ruim" : undefined}
-              detalhe={p?.rede?.atualizacao ? `${sessao === "offline" ? `${t("Desde")} ` : ""}${hora(p.rede.atualizacao)}` : null}
+              detalhe={p?.rede?.atualizacao ? `${sessao === "offline" ? `${t("Último registro no IXC em")} ` : ""}${hora(p.rede.atualizacao)}` : null}
             >
               {sessao === "online" ? t("Online") : sessao === "offline" ? t("Offline") : semLeitura}
             </Linha>

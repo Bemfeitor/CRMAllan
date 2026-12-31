@@ -52,8 +52,9 @@ export function recente(data: string | null, agora: number, minutos = 30) {
 }
 
 /**
- * O IXC renova a hora de quem está online a cada 20 minutos, mais ou menos. De quem caiu, guarda a hora
- * da queda. Por isso "offline" vale pela hora da consulta, e "online" só com a hora renovada.
+ * O IXC renova a hora de quem está online a cada 20 minutos, mais ou menos, e para de renovar quando o acesso cai.
+ * Essa hora parada não prova a hora da queda: outra mudança no cadastro também a altera.
+ * Por isso "offline" vale pela hora da consulta, e "online" só com a hora renovada.
  */
 export function sessaoNaHora(
   rede: { sessao: "online" | "offline" | "indefinida"; atualizacao: string | null } | null | undefined, consulta: string, agora: number,

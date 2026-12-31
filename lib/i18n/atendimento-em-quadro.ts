@@ -194,6 +194,7 @@ export const TEXTOS_ATENDIMENTO_EM_QUADRO = {
   "com sinal fraco": { es: "con señal débil" },
   "vizinhos sem conexão": { es: "vecinos sin conexión" },
   "Sem a hora da leitura": { es: "Sin la hora de la lectura" },
+  "Último registro no IXC em": { es: "Último registro en el IXC el" },
   "Última em": { es: "Última el" },
   "Última fatura": { es: "Última factura" },
   "Último em": { es: "Último el" },

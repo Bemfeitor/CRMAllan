@@ -59,7 +59,7 @@ A aba Início mostra o resumo do contrato, pela rota `/v1/painel` (`painel.py` n
 | Mensalidade, próximo vencimento, atraso | Faturas do IXC | A mensalidade é o valor da próxima fatura ou, sem ela, da última paga |
 | Última fatura paga, desbloqueio de confiança | IXC, na hora | Exige `painel.py` no Dell |
 | Internet no IXC | `status_internet` | `CA` é bloqueio por atraso; `CM`, bloqueio manual |
-| Sessão e potência óptica | IXC, na hora | "Online" vale 30 minutos. "Offline" traz a hora da queda, que o IXC não renova. Potência vale um dia. Quando o IXC não a tem, entra a da OLT Cloud, sem hora e por isso sem cor |
+| Sessão e potência óptica | IXC, na hora | "Online" vale 30 minutos. "Offline" vale enquanto a consulta for recente e mostra o último registro do IXC, que nem sempre é a hora da queda. Potência vale um dia. Quando o IXC não a tem, entra a da OLT Cloud, sem hora e por isso sem cor |
 | Quedas em 24 horas | OLT Cloud ou, sem ela, as leituras de 15 minutos do Dell | Pela leitura, queda curta pode não aparecer |
 | Incidente na região | IXC e leituras do Dell | Suspeita com três ou mais clientes da mesma porta caindo juntos nas últimas duas horas |
 | Wi-Fi e dispositivos | OLT Cloud | Só com o acesso ligado e o aparelho no ACS |
