@@ -38,6 +38,14 @@ describe("consulta limitada ao turno",()=>{
     query.mockResolvedValueOnce({rows:[linha]}).mockResolvedValueOnce({rows:[{...linha,service_revision:2}]});
     expect(await consultarDoTurno(db,t,"resumo")).toEqual({resultado:"indisponivel"});
   });
+  it("recebe diagnóstico sem identificadores do equipamento",async()=>{
+    const diagnostico={wifi:null,quedas:{total:1,ultima:null,fonte:"leituras"},regiao:null,consulta:new Date().toISOString(),sinal_em:null};
+    const payload={resultado:"consulta_ao_vivo",sessao:"online",rx:null,diagnostico};
+    mockFetch.mockResolvedValue({ok:true,json:async()=>payload});
+    expect(await consultarDoTurno(db,{...t,agente:especialista},"suporte")).toEqual(payload);
+    Object.assign(diagnostico,{serial:"proibido"});
+    expect(await consultarDoTurno(db,{...t,agente:especialista},"suporte")).toEqual({resultado:"indisponivel"});
+  });
   it("impede campos livres",async()=>{
     mockFetch.mockResolvedValue({ok:true,json:async()=>({resultado:"espelho",sessao:"online",titulos_abertos:true,cpf:"proibido"})});
     expect(await consultarDoTurno(db,t,"resumo")).toEqual({resultado:"indisponivel"});

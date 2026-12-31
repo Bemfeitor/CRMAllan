@@ -118,7 +118,7 @@ export function FichaAssinante({ consultar, automatico = false, bloqueios }: Pro
             {mostra("cliente", "rede") && <><dt>{t("Internet no IXC")}</dt><dd>{t(internetDoContrato(linha, bloqueios?.[linha.id]))}</dd></>}
             {mostra("rede") && <>
             <dt>{t("Sessão")}</dt><dd>{sessaoAtual ? t(rede.sessao) : t("Sem leitura recente")}<br/><small>{hora(rede.atualizacao)}</small></dd>
-            <dt>{t("Potência RX")}</dt><dd>{rxAtual ? rede.rx + " dBm" : t("Sem leitura recente")}<br/><small>{hora(rede.sinal_em)}</small></dd>
+            <dt>{t("Potência RX")}</dt><dd>{rxAtual ? rede.rx + " dBm" : rede?.rx != null && rede.sinal_em ? t("Sem leitura recente") + " · " + t("Último registro") + " " + rede.rx + " dBm" : t("Sem leitura recente")}<br/><small>{hora(rede.sinal_em)}</small></dd>
             </>}
             {mostra("rede", "incidentes") && <>
             <dt>{t("Porta óptica")}</dt><dd>{t(rotuloColetivo(dados, agora))}{["suspeita","recuperacao"].includes(situacaoColetiva(dados, agora)) && dados.coletivo

@@ -7033,7 +7033,7 @@ async function executarTurnoDoAgente(
       rawTools[nome] = tool({
         description: papel === 'resumo'
           ? 'Consulta resumo recente do assinante confirmado. Para suporte, use transfer_to_agent. Título aberto não significa atraso.'
-          : 'Lê sessão e sinal do contrato confirmado após transferência. Dados incertos exigem atendimento humano. Sem alterações.',
+          : 'Após transferência, consulta sessão, potência RX em dBm, Wi-Fi, quedas em 24 h e indício coletivo do contrato confirmado. Leituras são estimativas quando a fonte é leituras. Nulo significa indisponível. Não afirme causa nem falha coletiva confirmada. Dados incertos exigem atendimento humano. Sem alterações.',
         inputSchema: z.object({}).strict(),
         execute: async () => {
           if (solicitado) return { resultado: 'ja_consultado' };
