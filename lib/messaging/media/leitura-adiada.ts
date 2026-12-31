@@ -145,6 +145,9 @@ export const LEITORES_DA_DESCRICAO: Record<string, string> = {
   "app/api/v1/lgpd/requests/[id]/preview/route.ts": "minimização",
   "lib/lgpd/cascata.ts": "só zera",
   "lib/conversas/exporta-pdf.ts": "fora: decisão do dono",
+  // Procuram o CPF/CNPJ do titular: leem o texto derivado só quando a mensagem é áudio.
+  "lib/isp/documento-da-conversa.ts": "provedor: só áudio",
+  "lib/isp/recepcao.ts": "provedor: só áudio",
   "workers/media-derive-worker.ts": "escritor",
   "lib/messaging/media/escada-de-transcricao.ts": "escritor (áudio)",
   "lib/api/handlers/types.ts": "tipo",

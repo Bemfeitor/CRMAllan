@@ -75,6 +75,12 @@ type Devida = { arquivo: string; nome: string; motivo: string };
 
 const DEVIDAS: readonly Devida[] = [
   {
+    arquivo: "lib/isp/recepcao.ts",
+    nome: "ate",
+    motivo:
+      "`diasEntre` recebe o vencimento da fatura e o dia de hoje como AAAA-MM-DD: vêm do leitor do provedor (JSON validado por Zod) e de `toISOString`, nunca de coluna lida pelo driver",
+  },
+  {
     arquivo: "lib/agent-engine/agent/human-handoff.ts",
     nome: "sent_at",
     motivo:

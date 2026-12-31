@@ -58,6 +58,7 @@ mover/reexportar fica para a limpeza do passivo, fora desta fatia.
 | `lib/contacts/diagnostico-do-contato.ts` | `crm-b2b` | normalizador puro de CNPJ (`crm-b2b/normalize`) |
 | `lib/conversoes/historico.ts` | `propostas` | utilitário de data no fuso (`data-no-fuso`) |
 | `lib/inbox/painel-de-atendimento.ts` | `propostas` | utilitário de data no fuso (`data-no-fuso`) |
+| `lib/isp/documento.ts` | `cobranca` | validador puro de CNPJ (`isValidCnpj`, `cobranca/documento`) |
 | `lib/leads/previsao.ts` | `propostas` | utilitário de data no fuso (`data-no-fuso`) |
 | `lib/mcp/tools/evolucao.ts` | `propostas` | utilitário de data no fuso (`data-no-fuso`) |
 | `lib/prospecting/exportar.ts` | `propostas` | utilitário de data no fuso (`data-no-fuso`) |

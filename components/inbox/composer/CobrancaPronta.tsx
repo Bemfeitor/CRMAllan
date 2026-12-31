@@ -44,7 +44,7 @@ export function CobrancaProntaCard({ cobranca, enviando, barrado, onEnviar, onCa
   return (
     <section
       ref={cartao} tabIndex={-1} aria-label={titulo} data-testid="cobranca-pronta"
-      className="flex flex-col gap-2 rounded-md border border-border bg-surface p-3 text-sm text-text outline-none focus-visible:ring-1 focus-visible:ring-ring"
+      className="flex flex-col gap-2 rounded-md border border-border bg-surface p-3 text-sm text-text outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
     >
       <h3 className="flex items-center gap-1.5 font-semibold"><Icone size={16} aria-hidden />{titulo}</h3>
       {fatura && (

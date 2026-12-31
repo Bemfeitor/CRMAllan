@@ -216,7 +216,7 @@ export function PainelDoAssinante({ chave, cliente, contratos, faturas, bloqueio
           {analise && (
             <div className={cn("rounded-md border p-2 text-xs text-text", AVISO[analise.nivel])}>
               <p className="flex items-start gap-1.5 font-semibold"><Ponto nivel={analise.nivel} />{t("Análise automática")}</p>
-              <ul className="mt-1 flex flex-col gap-1">{analise.frases.map((frase) => <li key={frase}>{t(frase)}</li>)}</ul>
+              <ul className="mt-1 flex flex-col gap-1">{analise.frases.map((_, i) => <li key={i}>{t(analise.frases[i]!)}</li>)}</ul>
             </div>
           )}
         </>

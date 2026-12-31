@@ -111,6 +111,7 @@ const EXCECOES: readonly Excecao[] = [
   "lib/event-log/register-handlers.ts -> propostas",
   "lib/followup/atendimento.ts -> revisao-por-km",
   "lib/inbox/painel-de-atendimento.ts -> propostas",
+  "lib/isp/documento.ts -> cobranca",
   "lib/leads/encerramento.ts -> financeiro",
   "lib/leads/previsao.ts -> propostas",
   "lib/lgpd/export-collector.ts -> hotelaria",
