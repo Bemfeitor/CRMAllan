@@ -282,6 +282,21 @@ export function passagemExplicitaPendente(
   return passagem === new Date(activeAgentSetAt).getTime();
 }
 
+/** O classificador não pode pular a identificação e a triagem da recepção.
+ * A ferramenta de transferência continua vendo todos os membros cadastrados. */
+export function membrosDaTriagem<T extends {agentId:string}>(
+  membros:T[], org:string, atual:string|null, transferencia:boolean, raw=process.env.ISP_AGENTES_JSON,
+):T[] {
+  if (!raw) return membros;
+  try {
+    const p=JSON.parse(raw);
+    if (p.organization_id!==org || !p.suporte || p.atendimento===p.suporte ||
+        !membros.some(m=>m.agentId===p.atendimento)) return membros;
+    if (transferencia && atual===p.suporte) return membros;
+    return membros.filter(m=>m.agentId!==p.suporte);
+  } catch { return membros; }
+}
+
 export function destinoDoVeredito(
   router: LoadedRouter,
   stickyMember: RouterMember | undefined,
@@ -554,7 +569,9 @@ export async function resolveTurnAgent(
       return fatosDoPublicoPromessa;
     };
     const filtroDoPublico = await filtrarMembrosPeloPublico(roteadorDoNumero, lerFatosDoPublico);
-    const router = filtroDoPublico.router;
+    const filtrado = filtroDoPublico.router;
+    const router = { ...filtrado, members: membrosDaTriagem(filtrado.members, input.tenantId,
+      input.stickyAgentId, input.passagemExplicita === true) };
 
     // O fallback do router, quando o público o avalia: entra no MESMO rastro dos
     // membros (`posicao` logo depois deles) para o operador ver por que ele não
