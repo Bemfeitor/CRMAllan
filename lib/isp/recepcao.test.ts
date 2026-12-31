@@ -161,11 +161,11 @@ describe("preparar a cobrança", () => {
   };
   it("Pix: anuncia o valor que está no código", async () => {
     const r = await pedirPix(PIX, { valor_cents: 9500 });
-    expect((r as { texto: string }).texto).toMatch(/no valor atualizado de R\$\s99,90\. Copie/);
+    expect((r as { texto: string }).texto).toMatch(/no valor atualizado de \*R\$\s99,90\*\. Copie/);
   });
   it("Pix sem valor no código: anuncia o valor da fatura e não fala em multa nem juros", async () => {
     const { texto } = await pedirPix(SEM_VALOR) as { texto: string };
-    expect(texto).toMatch(/no valor de R\$\s99,90\. Copie/);
+    expect(texto).toMatch(/no valor de \*R\$\s99,90\*\. Copie/);
     expect(texto).not.toMatch(/multa|juros/i);
   });
   it("banco recusou o Pix: oferece a outra forma; sem resposta ou código corrompido: não", async () => {
@@ -178,7 +178,7 @@ describe("preparar a cobrança", () => {
     responder({ forma: "pix", codigo: PIX });
     const r = await prepararCobranca(db, t, { fatura: "9", forma: "pix" });
     expect(r).toMatchObject({ resultado: "pronta", codigo: PIX, pdf: null });
-    expect((r as { texto: string }).texto).toMatch(/^Pix da fatura com vencimento em 10\/12\/2026, no valor de R\$\s99,90\. Copie/);
+    expect((r as { texto: string }).texto).toMatch(/^Pix da fatura com vencimento em 10\/12\/2026, no valor de \*R\$\s99,90\*\. Copie/);
     expect(chamadas()[1]!.h).toMatchObject({ "X-Customer": "31", "X-Invoice": "9", "X-Kind": "pix" });
   });
   it("boleto com PDF e linha digitável", async () => {
