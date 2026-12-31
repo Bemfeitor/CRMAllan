@@ -52,6 +52,8 @@ interface Props {
   identidade: ReactNode;
   topo?: ReactNode;
   aviso?: ReactNode;
+  /** O que a aba Início mostra primeiro, acima da ficha do assinante. */
+  abertura?: ReactNode;
   modulos: readonly ModuloDaLateral[];
   conteudo: Record<IdModuloDaLateral, ReactNode>;
   /** O que uma aba mostra acima dos seus blocos. */
@@ -62,7 +64,7 @@ interface Props {
 }
 
 export function TrilhoDoContato({
-  identidade, topo, aviso, modulos, conteudo, destaques, provedor, recolhido = false, onAlternarRecolhido,
+  identidade, topo, aviso, abertura, modulos, conteudo, destaques, provedor, recolhido = false, onAlternarRecolhido,
 }: Props) {
   const t = useT();
   const base = useId();
@@ -126,10 +128,11 @@ export function TrilhoDoContato({
           {identidade}
         </div>
         {aviso}
+        {abertura && <div hidden={atual.id !== "inicio"}>{abertura}</div>}
         <SecaoDaFichaContext.Provider value={secao}>
           <div hidden={secao === "nenhuma" || !ficha}>{ficha}</div>
         </SecaoDaFichaContext.Provider>
-        {provedor && secao !== "nenhuma" && !ficha && (
+        {provedor && secao !== "nenhuma" && secao !== "inicio" && !ficha && (
           <p className="rounded-md border border-border bg-surface p-3 text-xs text-text-muted">
             {t("A ficha do assinante só pode ser consultada com o atendimento aberto e o contato identificado.")}
           </p>

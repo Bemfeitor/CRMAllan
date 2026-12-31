@@ -107,6 +107,8 @@ interface Props {
    * abas. Ausente = as quatro abas de sempre (e sempre assim na gaveta do celular).
    */
   formato?: FormatoDeAtendimento | null;
+  /** Fora da janela (lista), põe os dados do atendimento e o histórico no alto da aba Resumo. */
+  dadosDoAtendimento?: boolean;
   /** O nome do departamento da conversa, para o cartão Atendimento da janela. */
   setor?: string | null;
   /** `false` = departamento de atendimento: nada de negócio, valor ou venda no painel. */
@@ -1302,6 +1304,7 @@ export function CRMSidePanel({
   onAlternarRecolhido,
   modulosIniciais,
   formato = null,
+  dadosDoAtendimento = false,
   setor = null,
   vendas = true,
   cobranca,
@@ -1658,6 +1661,7 @@ export function CRMSidePanel({
           conversationId={conversation.id}
           contactId={contactId}
           revisao={conversation.service_revision}
+          recebidaEm={conversation.last_inbound_at}
           envios={enviosDeCobranca}
         />
       ) : null,
@@ -2244,18 +2248,14 @@ export function CRMSidePanel({
           identidade={identidade}
           topo={<DialogoDosModulos modulos={modulos} capacidades={capacidades} onSalvos={setModulos} />}
           aviso={avisoDaLeitura}
+          abertura={<DadosDoAtendimento conversation={conversation} setor={setor} />}
           modulos={vendas ? modulos : modulos.filter((m) => !BLOCOS_DE_VENDA.has(m.id))}
           conteudo={conteudo}
           provedor={capacidades.includes("provedor")}
           recolhido={recolhido}
           onAlternarRecolhido={onAlternarRecolhido}
           destaques={{
-            inicio: (
-              <>
-                <DadosDoAtendimento conversation={conversation} setor={setor} />
-                <HistoricoDeAtendimentos conversation={conversation} />
-              </>
-            ),
+            inicio: <HistoricoDeAtendimentos conversation={conversation} />,
             cliente: vendas ? negocioEmDestaque : null,
             financeiro: cobranca,
           }}
@@ -2280,7 +2280,13 @@ export function CRMSidePanel({
         modulos={modulos}
         conteudo={conteudo}
         destaques={{
-          resumo: negocioEmDestaque,
+          resumo: dadosDoAtendimento ? (
+            <>
+              <DadosDoAtendimento conversation={conversation} setor={setor} />
+              <HistoricoDeAtendimentos conversation={conversation} />
+              {negocioEmDestaque}
+            </>
+          ) : negocioEmDestaque,
         }}
       />
       )}

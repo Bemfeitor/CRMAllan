@@ -5,6 +5,8 @@ export const contrato = z.object({
   id, local: z.string().max(60), plano: z.string().max(80),
   status: z.enum(["ativo","inativo","outro"]),
   internet: z.enum(["ativa","bloqueada","indefinida"]),
+  // Por que está bloqueada. Ausente em leitor antigo.
+  bloqueio: z.enum(["atraso","manual"]).nullable().optional(),
 }).strict();
 
 export const ficha = z.object({
@@ -35,6 +37,13 @@ export function validarFicha(raw: unknown, escolha: string | null) {
   if (ids.size !== data.contratos.length || (data.leitura?.contrato ?? null) !== escolha ||
       (escolha && !ids.has(escolha)) || (!escolha && data.coletivo)) throw Error("vinculo");
   return data;
+}
+export type Bloqueio = "atraso" | "manual";
+/** `motivo` completa a leitura que não diz por que a internet está bloqueada. */
+export function internetDoContrato(c: Pick<z.infer<typeof contrato>, "internet" | "bloqueio">, motivo?: Bloqueio | null): string {
+  if (c.internet !== "bloqueada") return c.internet === "ativa" ? "Internet liberada" : "Internet sem situação clara";
+  const por = c.bloqueio ?? motivo;
+  return por === "atraso" ? "Internet bloqueada por atraso" : por === "manual" ? "Internet com bloqueio manual" : "Internet bloqueada";
 }
 export function recente(data: string | null, agora: number, minutos = 30) {
   if (!data) return false;
@@ -85,13 +94,13 @@ export function rotuloColetivo(data: Ficha, agora: number) {
 const TETO_DO_MOTIVO = 500; // transferConversationSchema.reason
 
 // Texto para o motivo da transferência. Leitura vencida sai como desconhecida.
-export function resumoParaTransferencia(data: Ficha, agora: number, idioma: string): string | null {
+export function resumoParaTransferencia(data: Ficha, agora: number, idioma: string, motivo?: Bloqueio | null): string | null {
   const rede = data.leitura;
   const linha = data.contratos.find(c => c.id === rede?.contrato);
   if (!rede || !linha) return null;
   const hora = new Date(data.consulta).toLocaleString(idioma, { dateStyle: "short", timeStyle: "short" });
   return [
-    `Contrato #${linha.id} (${linha.local}), ${linha.status}, acesso no ERP: ${linha.internet}.`,
+    `Contrato #${linha.id} (${linha.local}), ${linha.status}. ${internetDoContrato(linha, motivo)} no IXC.`,
     `Sessão: ${recente(rede.atualizacao, agora) ? rede.sessao : "sem leitura recente"}.`,
     `RX: ${recente(rede.sinal_em, agora) && rede.rx !== null ? rede.rx + " dBm" : "sem leitura recente"}.`,
     `Porta: ${rotuloColetivo(data, agora)}.`,

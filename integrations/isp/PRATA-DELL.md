@@ -4,7 +4,7 @@
 
 O Dell lê o cadastro, os contratos e a rede no IXC em ciclos de 15 minutos, relê os títulos em aberto de hora em hora e guarda o cadastro completo na sua base privada. A VPS recebe somente nome, documento mascarado, telefones normalizados, contratos, títulos abertos resumidos e indicadores da sessão. Nenhuma senha, token, IP de gerência ou comando de equipamento entra em `isp_espelho`. A sincronização usa lotes de até 100 assinantes pela ponte já autenticada. Uma falha durante a varredura preserva os registros anteriores com horário visível.
 
-O atendimento abre a ficha automaticamente ao selecionar a conversa. A busca por telefone mostra candidatos. A confirmação do titular continua necessária para revelar a ficha financeira de um assinante. A cópia não traz Pix, boleto, linha digitável, chamados nem ordens. A tela busca isso no IXC, pelo Dell, quando há fatura vencida, quando não dá para saber se há, ou quando a aba Financeiro ou Suporte é aberta. O botão Atualizar repete essa consulta. Se o IXC não responder, a cópia continua na tela com o horário dela. A ficha espelhada vale 35 minutos e os títulos, duas horas. Os horários do espelho e da sessão precisam ser tratados separadamente.
+O atendimento abre a ficha automaticamente ao selecionar a conversa. A busca por telefone mostra candidatos. A ficha financeira só abre com o titular identificado: pelo documento que ele escreveu na conversa ou pela confirmação do atendente. A cópia não traz Pix, boleto, linha digitável, chamados nem ordens. A tela busca isso no IXC, pelo Dell, quando há fatura vencida, quando não dá para saber se há, ou quando a aba Financeiro ou Suporte é aberta. O botão Atualizar repete essa consulta. Se o IXC não responder, a cópia continua na tela com o horário dela. A ficha espelhada vale 35 minutos e os títulos, duas horas. Os horários do espelho e da sessão precisam ser tratados separadamente.
 
 Na VPS, `prata-espelho.timer` executa `/opt/prata-isp/sincronizar_vps.py` a cada 15 minutos. A tabela possui acesso exclusivo ao serviço do backend. Para conferir a carga, compare a contagem da tabela com o relatório da sincronização e teste contatos com número exclusivo e compartilhado. A instalação deve validar a migração 9813 antes de iniciar o temporizador.
 
@@ -47,6 +47,26 @@ Essas ferramentas usam `/v1/agente/identificar`, `/v1/agente/financeiro` e `/v1/
 **Roteador** deve manter o agente de destino na conversa com sticky. O suporte exige transferência explícita, portanto a classificação inicial deve manter o primeiro atendimento. Classifique pedidos de suporte como triagem. Faça a passagem explícita antes do diagnóstico. Use o responsável humano para exceções. Com dois agentes sem router ativo ou versão publicada não ocorre passagem.
 
 **Jev** é opcional. O cliente existente aceita a TypeSafe ou OpenRouter. A integração padrão pode enviar a mensagem higienizada e contexto comercial para fora da rede. Mantenha desligado com a exigência atual de privacidade. Para futura homologação use casos sintéticos em modo observação, avalie erros por classe e ambiguidade e revise o conjunto de dados enviados antes da ativação. O classificador não confere titularidade nem autoriza operações. A inferência generativa do próprio CRM também pode usar provedores externos.
+
+## Identificação automática e resumo do assinante
+
+Quando o cliente escreve um CPF ou CNPJ, ou o diz num áudio transcrito, a tela do atendimento identifica o titular sem ninguém digitar. O servidor relê as mensagens recebidas neste atendimento e usa o último documento válido. Com um titular só, ou um só com contrato ativo, o vínculo é gravado e auditado. Com mais de um, a tela mostra os cadastros para o atendente confirmar. Mais de três documentos no mesmo atendimento não identificam ninguém. Enquanto o agente atende, a identificação é dele; a tela acompanha e só age se ele não identificar em 90 segundos. "Alterar cliente" desfaz o vínculo, e o documento que já estava na conversa não o refaz. O número não sai do servidor nem entra na auditoria.
+
+A aba Início mostra o resumo do contrato, pela rota `/v1/painel` (`painel.py` no Dell). Bloco sem resposta aparece como "Sem leitura".
+
+| Informação | Fonte | Observação |
+|---|---|---|
+| Mensalidade, próximo vencimento, atraso | Faturas do IXC | A mensalidade é o valor da próxima fatura ou, sem ela, da última paga |
+| Última fatura paga, desbloqueio de confiança | IXC, na hora | Exige `painel.py` no Dell |
+| Internet no IXC | `status_internet` | `CA` é bloqueio por atraso; `CM`, bloqueio manual |
+| Sessão e potência óptica | IXC, na hora | Sessão vale 30 minutos; potência, um dia |
+| Quedas em 24 horas | OLT Cloud ou, sem ela, as leituras de 15 minutos do Dell | Pela leitura, queda curta pode não aparecer |
+| Incidente na região | IXC e leituras do Dell | Suspeita com três ou mais clientes da mesma porta caindo juntos nas últimas duas horas |
+| Wi-Fi e dispositivos | OLT Cloud | Só com o acesso ligado e o aparelho no ACS |
+
+O acesso da OLT Cloud fica só no Dell, em `~/.prata-isp/oltcloud`. `python3 -sB painel.py ligar` pede usuário e senha, testa uma leitura e só então guarda. `python3 -sB painel.py desligar` apaga. O programa só autentica e lê três listagens; não há caminho de escrita. Os limites de sinal (-25 e -27 dBm) e de Wi-Fi estão em `lib/isp/painel.ts`.
+
+Se o Dell ainda não tiver `painel.py`, a tela monta o resumo com o que a consulta da instalação já traz.
 
 ## Pix e boleto
 

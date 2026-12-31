@@ -37,6 +37,8 @@ describe("areaDaPorta: casos concretos", () => {
     ["conversations/[id]/assinante", "GET", null, null],
     ["conversations/[id]/assinante", "PUT", null, null],
     ["conversations/[id]/assinante/cobranca", "POST", null, null],
+    ["conversations/[id]/assinante/documento", "POST", null, null],
+    ["conversations/[id]/assinante/painel", "GET", null, null],
     ["messages/[id]/hide", "POST", "conversas", "escrita"],
     ["messages", "POST", null, null],
     ["messages/[id]", "POST", null, null],

@@ -3,16 +3,20 @@
 /**
  * O CLIENTE DO PROVEDOR na janela de atendimento: quem é, o que deve, o que pediu e como está a rede.
  *
+ * O CPF ou CNPJ que o cliente escreve na conversa identifica sozinho: o servidor o lê e, com um titular só,
+ * a ficha abre. O campo abaixo é para quando ele não foi escrito ou deixou dúvida.
+ *
  * Três momentos. Sem vínculo, a tela mostra o que o telefone achou no ERP e sempre o campo de CPF ou
  * CNPJ. Achado, o atendente confere e salva. Salvo, cada aba mostra o seu recorte da mesma consulta.
  * O documento digitado não é guardado, nem aqui nem no CRM.
  */
 
-import { useContext, useId, useState, type FormEvent, type ReactNode } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { FichaAssinante } from "@/components/inbox/FichaAssinante";
+import { PainelDoAssinante } from "@/components/inbox/atendimento/PainelDoAssinante";
 import { SecaoDaFichaContext } from "@/components/inbox/atendimento/TrilhoDoContato";
 import type { CobrancaPronta } from "@/components/inbox/composer/CobrancaPronta";
 import { Badge } from "@/components/ui/badge";
@@ -26,9 +30,11 @@ import { ApiError } from "@/lib/api/types";
 import { copyToClipboard } from "@/lib/clipboard";
 import { documentoDoPagador } from "@/lib/cobranca/documento";
 import {
-  formatarDocumento, vencida, type Assinante, type Candidato, type Cobranca, type EstadoDoAssinante, type Fatura,
+  formatarDocumento, vencida, type Assinante, type Candidato, type Cobranca, type DocumentoNaConversa,
+  type EstadoDoAssinante, type Fatura, type IdentificacaoAutomatica,
 } from "@/lib/isp/assinante";
-import type { Ficha } from "@/lib/isp/ficha";
+import { internetDoContrato, type Bloqueio, type Ficha } from "@/lib/isp/ficha";
+import type { Painel } from "@/lib/isp/painel";
 import { Barcode, FileText, IdentificationCard, MagnifyingGlass, QrCode } from "@/lib/ui/icons";
 
 /** Levam a cobrança ao compositor; quem envia é a pessoa. `false` = a conversa não aceita resposta agora. */
@@ -41,10 +47,13 @@ interface Props {
   conversationId: string;
   contactId: string;
   revisao: number;
+  /** Última mensagem do cliente: a conversa é relida na hora em que chega outra. */
+  recebidaEm?: string | null;
   envios?: EnviosDeCobranca;
 }
 
 const PRAZO_MS = 14_000;
+const ABAS_DA_INSTALACAO = ["cliente", "rede", "incidentes"] as const;
 const CARTAO = "flex flex-col gap-3 rounded-lg border border-border bg-surface p-3 text-sm text-text";
 
 const CHAMADO: Record<string, string> = {
@@ -55,7 +64,8 @@ const ORDEM: Record<string, string> = {
   reagendar: "Aguardando reagendamento", deslocamento: "Técnico a caminho", execucao: "Em execução", finalizada: "Finalizada", outro: "Sem status",
 };
 const CONTRATO = { ativo: "Contrato ativo", inativo: "Contrato inativo", outro: "Contrato em outra situação" } as const;
-const INTERNET = { ativa: "Internet liberada", bloqueada: "Internet bloqueada", indefinida: "Internet sem situação clara" } as const;
+const PROCURA_MS = 8_000;
+const ACOMPANHA_MS = 30_000;
 
 const mensagemDe = (erro: unknown, padrao: string) =>
   erro instanceof ApiError && !erro.semEnvelope && erro.message ? erro.message : padrao;
@@ -88,7 +98,7 @@ function Achado({ c, salvando, onSalvar }: { c: Candidato; salvando: boolean; on
           <ul className="mt-1 flex flex-col gap-2">
             {ativos.map((k) => <li key={k.id} className="border-l-2 border-accent pl-2">
               <span className="block font-medium">#{k.id} · {k.plano || t("Plano não informado")}</span>
-              <span className="text-text-muted">{t(INTERNET[k.internet])}</span>
+              <span className="text-text-muted">{t(internetDoContrato(k))}</span>
             </li>)}
           </ul>
         ) : <p className="text-text-muted">{t("Nenhum contrato ativo neste cadastro.")}</p>}
@@ -158,7 +168,7 @@ function LinhaDaFatura({ f, dinheiro, dia, hoje, ocupada, semMeio, envios, onPed
   );
 }
 
-export function AssinanteDoProvedor({ conversationId, contactId, revisao, envios }: Props) {
+export function AssinanteDoProvedor({ conversationId, contactId, revisao, recebidaEm = null, envios }: Props) {
   const t = useT();
   const idioma = useTagDeIdioma();
   const fuso = useAuth().activeOrg?.timezone ?? "America/Sao_Paulo";
@@ -174,6 +184,9 @@ export function AssinanteDoProvedor({ conversationId, contactId, revisao, envios
   const [aberta, setAberta] = useState(true);
   const pedida = aberta || (secao !== "tudo" && secao !== "nenhuma");
   if (pedida && !aberta) setAberta(true);
+
+  const [fichaVista, setFichaVista] = useState(false);
+  if (!fichaVista && mostra(...ABAS_DA_INSTALACAO)) setFichaVista(true);
 
   const chave = ["isp-assinante", conversationId, contactId, revisao];
   const consulta = useQuery({
@@ -206,6 +219,53 @@ export function AssinanteDoProvedor({ conversationId, contactId, revisao, envios
     queryFn: async ({ signal }) => (await apiClient.get<{ data: EstadoDoAssinante }>(`${base}?ao_vivo=1`, { ...opcoes, signal })).data,
   });
 
+  // Sem identificação a conversa é relida em segundos; com ela, só para notar outro documento ou quem o agente achou.
+  const identificado = consulta.data?.estado === "identificado";
+  const chaveDoDocumento = [...chave, "documento"];
+  const naConversa = useQuery<DocumentoNaConversa>({
+    queryKey: [...chaveDoDocumento, recebidaEm],
+    enabled: !consulta.isPending,
+    retry: false,
+    gcTime: 0,
+    refetchInterval: (q) => (identificado || q.state.status === "error" ? ACOMPANHA_MS : PROCURA_MS),
+    placeholderData: keepPreviousData,
+    queryFn: async ({ signal }) => (await apiClient.get<{ data: DocumentoNaConversa }>(`${base}/documento`, { ...opcoes, signal })).data,
+  });
+  const automatica = useMutation({
+    // `em` só para a tela saber de qual mensagem é o resultado: o servidor relê a conversa.
+    mutationFn: async (_em: string) =>
+      (await apiClient.post<{ data: IdentificacaoAutomatica }>(`${base}/documento`, {}, opcoes)).data,
+    retry: 1,
+    retryDelay: 4_000,
+    onSuccess: async (r) => {
+      if (r.resultado === "identificado") {
+        busca.reset();
+        toast.success(t("Cliente identificado pelo documento informado na conversa."));
+      }
+      if (r.resultado === "identificado" || r.resultado === "nada") await cache.invalidateQueries({ queryKey: chaveDoDocumento });
+    },
+  });
+  const { em, pendente, aguardar_agente: aguardarAgente, vinculado_em: vinculadoEm } = naConversa.data ?? {};
+  const tentado = useRef<string | null>(null);
+  const { mutate: identificarSozinho } = automatica;
+  useEffect(() => {
+    if (!em || !pendente || aguardarAgente || tentado.current === em) return;
+    tentado.current = em;
+    identificarSozinho(em);
+  }, [em, pendente, aguardarAgente, identificarSozinho]);
+
+  // O agente, ou outra pessoa, também identifica: a ficha aberta acompanha.
+  const visto = useRef<string | null | undefined>(undefined);
+  const chaveDaFicha = chave.join(":");
+  useEffect(() => {
+    if (vinculadoEm === undefined || visto.current === vinculadoEm) return;
+    const primeira = visto.current === undefined;
+    visto.current = vinculadoEm;
+    if (!primeira || (vinculadoEm !== null) !== identificado) {
+      void cache.invalidateQueries({ predicate: (q) => q.queryKey.join(":") === chaveDaFicha });
+    }
+  }, [vinculadoEm, identificado, cache, chaveDaFicha]);
+
   const [documento, setDocumento] = useState("");
   const [invalido, setInvalido] = useState(false);
   const busca = useMutation({
@@ -224,7 +284,12 @@ export function AssinanteDoProvedor({ conversationId, contactId, revisao, envios
   });
   const alterar = useMutation({
     mutationFn: () => apiClient.delete(base, undefined, opcoes),
-    onSuccess: () => cache.invalidateQueries({ queryKey: chave, exact: true }),
+    onSuccess: async () => {
+      // O documento que já estava na conversa não religa o cliente que a pessoa acabou de tirar.
+      tentado.current = em ?? null;
+      automatica.reset();
+      await cache.invalidateQueries({ queryKey: chave, exact: true });
+    },
     onError: (e) => toast.error(mensagemDe(e, t("Não foi possível salvar. Tente de novo."))),
   });
   const segundaVia = useMutation({
@@ -273,7 +338,9 @@ export function AssinanteDoProvedor({ conversationId, contactId, revisao, envios
   const estado = sumiu ? undefined : aoVivo.data ?? consulta.data;
   if (estado?.estado !== "identificado") {
     const sugestoes = estado?.sugestoes ?? [];
-    const achadosPeloDocumento = busca.data;
+    const daConversa = automatica.data?.resultado === "escolher" ? automatica.data.candidatos : undefined;
+    const achadosPeloDocumento = busca.data ?? daConversa;
+    const procurandoSozinho = automatica.isPending || (!!pendente && !!aguardarAgente);
     const lista = achadosPeloDocumento ?? sugestoes;
     // O vínculo existe, mas o ERP não respondeu: pedir o CPF de novo trocaria um cliente já confirmado.
     if (consulta.isError && !sumiu) {
@@ -286,6 +353,17 @@ export function AssinanteDoProvedor({ conversationId, contactId, revisao, envios
     }
     return (
       <Cartao titulo={lista.length > 0 ? t("Confirme o cliente") : t("Cliente não identificado")}>
+        {procurandoSozinho && (
+          <p role="status" className="rounded-md bg-accent-soft p-2 text-xs font-medium text-accent">
+            {aguardarAgente ? t("O cliente informou o documento. O agente está identificando…") : t("O cliente informou o documento. Identificando…")}
+          </p>
+        )}
+        {!busca.data && automatica.data?.resultado === "nao_encontrado" && (
+          <p role="alert" className="text-xs text-destructive">{t("O documento que o cliente informou não está no cadastro do provedor. Confira os números.")}</p>
+        )}
+        {!busca.data && automatica.isError && (
+          <p role="alert" className="text-xs text-destructive">{mensagemDe(automatica.error, t("O sistema do provedor não respondeu. Tente de novo em instantes."))}</p>
+        )}
         {!achadosPeloDocumento && sugestoes.length > 0 && (
           <p className="text-xs text-text-muted">{t("Este número está no cadastro do provedor. Confira com o cliente antes de salvar.")}</p>
         )}
@@ -311,7 +389,7 @@ export function AssinanteDoProvedor({ conversationId, contactId, revisao, envios
           <p role="alert" className="text-xs text-destructive">{t("Nenhum assinante com este documento. Confira os números com o cliente.")}</p>
         )}
         {achadosPeloDocumento && achadosPeloDocumento.length > 0 ? (
-          <Button size="sm" variant="outline" className="self-start" onClick={() => { busca.reset(); setDocumento(""); }}>
+          <Button size="sm" variant="outline" className="self-start" onClick={() => { busca.reset(); automatica.reset(); setDocumento(""); }}>
             {t("Buscar outro documento")}
           </Button>
         ) : <form onSubmit={identificar} autoComplete="off" className="flex flex-col gap-2">
@@ -336,6 +414,10 @@ export function AssinanteDoProvedor({ conversationId, contactId, revisao, envios
 
   const a: Assinante = estado.assinante;
   const daCopia = estado.origem === "espelho";
+  // Leitor antigo diz só "bloqueada". A cópia do CRM traz o motivo.
+  const bloqueios: Record<string, Bloqueio> = Object.fromEntries(
+    [...(a.contratos ?? []), ...((consulta.data?.estado === "identificado" && consulta.data.assinante.contratos) || [])]
+      .flatMap((c) => (c.bloqueio ? [[c.id, c.bloqueio]] : [])));
   const buscando = daCopia && aoVivo.isFetching;
   const vencidas = a.faturas?.itens.filter((f) => vencida(f.vencimento, hoje)).length ?? 0;
   const falhou = buscando
@@ -350,7 +432,16 @@ export function AssinanteDoProvedor({ conversationId, contactId, revisao, envios
 
   return (
     <div className="flex flex-col gap-3">
-      <section aria-label={t("Cliente identificado")} className={CARTAO}>
+      {mostra("inicio") && (
+        <PainelDoAssinante
+          chave={chave} cliente={a.cliente} contratos={a.contratos} faturas={a.faturas} bloqueios={bloqueios} hoje={hoje}
+          consultar={async (contrato, signal) =>
+            (await apiClient.get<{ data: Painel }>(`${base}/painel`, {
+              signal, timeoutMs: PRAZO_MS, headers: { ...cabecalhos, "x-isp-contrato": contrato },
+            })).data}
+        />
+      )}
+      {secao !== "inicio" && <section aria-label={t("Cliente identificado")} className={CARTAO}>
         <div className="flex items-start gap-2">
           <IdentificationCard size={20} aria-hidden className="mt-0.5 shrink-0 text-accent" />
           <div className="min-w-0 flex-1">
@@ -364,7 +455,7 @@ export function AssinanteDoProvedor({ conversationId, contactId, revisao, envios
             {t("Alterar cliente")}
           </Button>
         )}
-      </section>
+      </section>}
 
       {aoVivo.isError && (
         <p role="alert" className="rounded-md border border-warning/40 bg-warning-bg p-2 text-xs text-warning-fg">
@@ -430,16 +521,17 @@ export function AssinanteDoProvedor({ conversationId, contactId, revisao, envios
         </>
       )}
 
-      {/* Montada sempre: trocar de aba não pode refazer a consulta nem perder o contrato escolhido. */}
-      <div hidden={!mostra("cliente", "rede", "incidentes")}>
+      {/* Aberta uma vez, fica montada: trocar de aba não pode refazer a consulta nem perder o contrato escolhido. */}
+      {fichaVista && <div hidden={!mostra(...ABAS_DA_INSTALACAO)}>
         <FichaAssinante
           automatico
+          bloqueios={bloqueios}
           consultar={async (id, signal) =>
             (await apiClient.get<{ data: Ficha }>(`/api/v1/conversations/${conversationId}/instalacao`, {
               signal, timeoutMs: PRAZO_MS, headers: { ...cabecalhos, ...(id ? { "x-isp-contrato": id } : {}) },
             })).data}
         />
-      </div>
+      </div>}
       <p className="text-xs text-text-muted">{t("Dados do IXC em")} {hora(a.consulta)} · {t("somente leitura")}</p>
     </div>
   );

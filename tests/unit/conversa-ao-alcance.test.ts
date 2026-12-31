@@ -143,6 +143,8 @@ describe("censo das rotas", () => {
     "messages/route.ts": "listMessagesHandler aplica marcaPermite",
     "reply-address/route.ts": "a rota aplica podeVerPessoal",
     "assinante/cobranca/route.ts": "contextoIsp (lib/isp/contexto.ts) aplica marcaPermite antes e depois da consulta ao leitor",
+    "assinante/documento/route.ts": "contextoIsp (lib/isp/contexto.ts) aplica marcaPermite antes e depois da consulta ao leitor",
+    "assinante/painel/route.ts": "contextoIsp (lib/isp/contexto.ts) aplica marcaPermite antes e depois da consulta ao leitor",
     "assinante/route.ts": "contextoIsp (lib/isp/contexto.ts) aplica marcaPermite antes e depois da consulta ao leitor",
     "instalacao/route.ts": "contextoIsp (lib/isp/contexto.ts) aplica marcaPermite antes e depois da consulta ao leitor",
     "participants/route.ts": "contato pessoal não tem participante, em nenhum papel",

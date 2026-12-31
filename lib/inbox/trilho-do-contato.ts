@@ -5,7 +5,7 @@
  * É o mesmo contrato de `abas-do-contato.ts` (um `Record` fechado no catálogo de
  * módulos, então bloco novo sem aba não compila), com outra divisão. A ficha do
  * assinante (`instalacao`) não entra no mapa: ela é UMA consulta que vale para
- * cinco abas, e por isso o trilho a mantém montada e só troca o recorte.
+ * seis abas, e por isso o trilho a mantém montada e só troca o recorte.
  */
 
 import type { IdModuloDaLateral } from "./modulos-da-lateral";
@@ -42,7 +42,7 @@ export const ABA_DO_BLOCO_NO_TRILHO: Record<Exclude<IdModuloDaLateral, "instalac
   followup: "agendar",
 };
 
-const ABAS_DA_FICHA = ["cliente", "financeiro", "suporte", "incidentes", "rede"] as const;
+const ABAS_DA_FICHA = ["inicio", "cliente", "financeiro", "suporte", "incidentes", "rede"] as const;
 
 /** O recorte da ficha do assinante em cada aba. `nenhuma` = montada, mas a aba aberta não a mostra. */
 export type SecaoDaFicha = "tudo" | "nenhuma" | (typeof ABAS_DA_FICHA)[number];

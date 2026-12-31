@@ -64,6 +64,18 @@ export type EstadoDoAssinante =
   /** `respondeu: false` = o ERP não atendeu à busca pelo telefone; o campo de documento continua valendo. */
   | { estado: "nao_identificado"; sugestoes: Candidato[]; respondeu: boolean };
 
+/** O CPF ou CNPJ que o cliente escreveu. O número fica no servidor. */
+export interface DocumentoNaConversa {
+  em: string | null;
+  pendente: boolean;
+  /** A conversa está com o agente de IA, e a identificação é dele. */
+  aguardar_agente: boolean;
+  vinculado_em: string | null;
+}
+export type IdentificacaoAutomatica =
+  | { resultado: "identificado" | "nada" | "nao_encontrado" }
+  | { resultado: "escolher"; candidatos: Candidato[] };
+
 export const cobranca = z.discriminatedUnion("forma", [
   z.object({ forma: z.literal("pix"), codigo: z.string().min(20).max(1000) }).strict(),
   z.object({ forma: z.literal("boleto"), nome: z.string().regex(/^fatura-\d{1,15}\.pdf$/), pdf: z.string().max(9_400_000) }).strict(),

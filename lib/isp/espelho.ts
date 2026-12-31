@@ -23,6 +23,7 @@ const contrato = (c: Linha["contratos"][number]) => ({
   id: c.id, local: "", plano: (c.plano ?? "").slice(0, 80),
   status: c.status === "A" ? "ativo" as const : c.status === "I" ? "inativo" as const : "outro" as const,
   internet: c.internet === "A" ? "ativa" as const : ["CA", "CM"].includes(c.internet ?? "") ? "bloqueada" as const : "indefinida" as const,
+  bloqueio: c.internet === "CA" ? "atraso" as const : c.internet === "CM" ? "manual" as const : null,
 });
 
 /** Valor do ERP em centavos. O que não for número vira NaN, a ficha é recusada e a consulta vai ao provedor. */

@@ -986,8 +986,13 @@ function InboxNoEscopo({
         onColocarNaMensagem={(texto) => composerRef.current?.colocarNaResposta?.(texto) ?? false}
       />
     ) : null;
-  const levarCobranca = (pronta: CobrancaPronta) => composerRef.current?.cobrancaNaResposta?.(pronta) ?? false;
-  const levarFatura = (arquivos: File[]) => composerRef.current?.anexarNaResposta?.(arquivos) ?? false;
+  // Pela gaveta, a cobrança cai num campo que ela cobre: fechá-la mostra o que vai ser enviado.
+  const aoLevar = (levou: boolean) => { if (levou) setFichaAberta(false); return levou; };
+  const levarCobranca = (pronta: CobrancaPronta) => aoLevar(composerRef.current?.cobrancaNaResposta?.(pronta) ?? false);
+  const levarFatura = (arquivos: File[]) => aoLevar(composerRef.current?.anexarNaResposta?.(arquivos) ?? false);
+  const enviosDaJanela = podeEnviarNaJanela ? { onCodigo: levarCobranca, onFatura: levarFatura } : undefined;
+  const setorDaConversa = filasDaOrganizacao?.data.find((f) => f.id === selectedConversation?.sector_id)?.name ?? null;
+  const vendasNaLateral = !emJanela || mostraVendas(filasDaOrganizacao?.data ?? [], selectedConversation?.sector_id);
   const cobrancaDaJanela = podeEnviarNaJanela ? (
     <EnviarCobranca key={selectedConversation?.id} onPix={(codigo) => levarCobranca({ tipo: "pix", codigo })} onFatura={levarFatura} />
   ) : null;
@@ -1592,7 +1597,16 @@ function InboxNoEscopo({
               }}
             >
               <SheetTitle className="sr-only">{t("Ficha do contato")}</SheetTitle>
-              <CRMSidePanel conversation={selectedConversation} modulosIniciais={modulosDaLateral} />
+              <CRMSidePanel
+                conversation={selectedConversation}
+                modulosIniciais={modulosDaLateral}
+                formato={emJanela ? "janela" : null}
+                dadosDoAtendimento={formatoDeAtendimento === "janela"}
+                setor={setorDaConversa}
+                vendas={vendasNaLateral}
+                cobranca={cobrancaDaJanela}
+                enviosDeCobranca={enviosDaJanela}
+              />
             </SheetContent>
           </Sheet>
         )}
@@ -1781,10 +1795,11 @@ function InboxNoEscopo({
           onAlternarRecolhido={alternarPainelDoContato}
           modulosIniciais={modulosDaLateral}
           formato={emJanela ? "janela" : null}
-          setor={filasDaOrganizacao?.data.find((f) => f.id === selectedConversation?.sector_id)?.name ?? null}
-          vendas={!emJanela || mostraVendas(filasDaOrganizacao?.data ?? [], selectedConversation?.sector_id)}
+          dadosDoAtendimento={formatoDeAtendimento === "janela"}
+          setor={setorDaConversa}
+          vendas={vendasNaLateral}
           cobranca={cobrancaDaJanela}
-          enviosDeCobranca={podeEnviarNaJanela ? { onCodigo: levarCobranca, onFatura: levarFatura } : undefined}
+          enviosDeCobranca={enviosDaJanela}
         />}
       </ColunaDaInbox>
 

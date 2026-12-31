@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { acessoIsp } from "./acesso";
-import { orientacao, recente, resumoParaTransferencia, situacaoColetiva, validarFicha, type Ficha } from "./ficha";
+import { orientacao, recente, resumoParaTransferencia, situacaoColetiva, validarFicha, type Ficha, internetDoContrato } from "./ficha";
 
 const a = "11111111-1111-4111-8111-111111111111";
 const b = "22222222-2222-4222-8222-222222222222";
@@ -72,5 +72,14 @@ describe("incidente coletivo e resumo",()=>{
     const texto = resumoParaTransferencia(longo,t,"pt-BR")!;
     expect(texto.length).toBeLessThan(500);
     expect(texto).toMatch(/Leitura IXC em/);
+  });
+  it("diz por que a internet está bloqueada, quando sabe",()=>{
+    const ver = (internet: "ativa"|"bloqueada"|"indefinida", bloqueio?: "atraso"|"manual"|null, motivo?: "atraso"|"manual") =>
+      internetDoContrato({internet,bloqueio},motivo);
+    expect(ver("bloqueada","atraso")).toBe("Internet bloqueada por atraso");
+    expect(ver("bloqueada",undefined,"manual")).toBe("Internet com bloqueio manual");
+    expect(ver("bloqueada")).toBe("Internet bloqueada");
+    expect(ver("ativa",null,"atraso")).toBe("Internet liberada");
+    expect(resumoParaTransferencia(base({},"bloqueada"),t,"pt-BR","atraso")).toMatch(/bloqueada por atraso no IXC/);
   });
 });

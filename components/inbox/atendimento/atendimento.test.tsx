@@ -119,6 +119,15 @@ describe("TrilhoDoContato", () => {
     expect(screen.queryByText(/só pode ser consultada com o atendimento aberto/)).toBeNull();
   });
 
+  it("a abertura fica no alto da aba Início, antes da ficha, e só nela", () => {
+    montar({ abertura: <p>Dados do atendimento aqui</p>, conteudo: conteudo(<p>ficha do assinante</p>) });
+    const abertura = screen.getByText("Dados do atendimento aqui");
+    expect(abertura.compareDocumentPosition(screen.getByText("ficha do assinante")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(abertura.parentElement!.hidden).toBe(false);
+    aba("Rede");
+    expect(abertura.parentElement!.hidden).toBe(true);
+  });
+
   it("recolhido, escolher uma aba reabre o painel", () => {
     const alternar = vi.fn();
     montar({ recolhido: true, onAlternarRecolhido: alternar });

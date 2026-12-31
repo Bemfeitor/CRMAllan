@@ -42,6 +42,12 @@ const JUSTIFICADAS: Record<string, string> = {
     "recusa todo pedido com `Authorization` (só sessão humana, `lib/isp/contexto.ts`); a resposta é `{ salvo }`.",
   "DELETE /api/v1/conversations/[id]/assinante":
     "recusa todo pedido com `Authorization` (só sessão humana, `lib/isp/contexto.ts`); a resposta é `{ salvo }`.",
+  "GET /api/v1/conversations/[id]/assinante/documento":
+    "recusa todo pedido com `Authorization` (só sessão humana, `lib/isp/contexto.ts`); a resposta são horários, sem o documento.",
+  "POST /api/v1/conversations/[id]/assinante/documento":
+    "recusa todo pedido com `Authorization` (só sessão humana, `lib/isp/contexto.ts`); a resposta é o desfecho e os achados do ERP, com documento mascarado.",
+  "GET /api/v1/conversations/[id]/assinante/painel":
+    "recusa todo pedido com `Authorization` (só sessão humana, `lib/isp/contexto.ts`); a resposta é a leitura do contrato no ERP, sem dado de contato.",
   "POST /api/v1/conversations/[id]/assinante/cobranca":
     "recusa todo pedido com `Authorization` (só sessão humana, `lib/isp/contexto.ts`); a resposta é a segunda via lida do ERP, sem dado de contato.",
   "POST /api/v1/conversations/[id]/webchat-link":

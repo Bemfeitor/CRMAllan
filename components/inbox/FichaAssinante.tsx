@@ -5,7 +5,7 @@ import { SecaoDaFichaContext } from "@/components/inbox/atendimento/TrilhoDoCont
 import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
 import { copyToClipboard } from "@/lib/clipboard";
-import { partesDaOrientacao, recente, resumoParaTransferencia, rotuloColetivo, situacaoColetiva, type Ficha } from "@/lib/isp/ficha";
+import { internetDoContrato, partesDaOrientacao, recente, resumoParaTransferencia, rotuloColetivo, situacaoColetiva, type Bloqueio, type Ficha } from "@/lib/isp/ficha";
 
 export type ConsultaIsp = (id: string | null, signal: AbortSignal) => Promise<Ficha>;
 
@@ -17,9 +17,11 @@ interface Props {
   consultar: ConsultaIsp;
   /** O cliente já foi confirmado: consulta ao montar e abre sozinha o contrato único. */
   automatico?: boolean;
+  /** Motivo do bloqueio por contrato, quando a consulta não o traz. */
+  bloqueios?: Record<string, Bloqueio>;
 }
 
-export function FichaAssinante({ consultar, automatico = false }: Props) {
+export function FichaAssinante({ consultar, automatico = false, bloqueios }: Props) {
   const t = useT();
   const idioma = useTagDeIdioma();
   const hora = (iso: string | null) =>
@@ -77,7 +79,7 @@ export function FichaAssinante({ consultar, automatico = false }: Props) {
   }, [automatico]);
 
   async function copiar() {
-    const texto = dados && resumoParaTransferencia(dados, Date.now(), idioma);
+    const texto = dados && resumoParaTransferencia(dados, Date.now(), idioma, bloqueios?.[escolha]);
     const copiou = Boolean(texto) && await copyToClipboard(texto as string);
     setCopia(copiou ? "ok" : "erro");
   }
@@ -113,7 +115,7 @@ export function FichaAssinante({ consultar, automatico = false }: Props) {
               <dt>{t("Contrato")}</dt><dd>{t(linha.status)}</dd>
               <dt>{t("Plano cadastrado")}</dt><dd>{linha.plano || t("Não informado")}</dd>
             </>}
-            {mostra("cliente", "rede") && <><dt>{t("Acesso no ERP")}</dt><dd>{t(linha.internet)}</dd></>}
+            {mostra("cliente", "rede") && <><dt>{t("Internet no IXC")}</dt><dd>{t(internetDoContrato(linha, bloqueios?.[linha.id]))}</dd></>}
             {mostra("rede") && <>
             <dt>{t("Sessão")}</dt><dd>{sessaoAtual ? t(rede.sessao) : t("Sem leitura recente")}<br/><small>{hora(rede.atualizacao)}</small></dd>
             <dt>{t("Potência RX")}</dt><dd>{rxAtual ? rede.rx + " dBm" : t("Sem leitura recente")}<br/><small>{hora(rede.sinal_em)}</small></dd>

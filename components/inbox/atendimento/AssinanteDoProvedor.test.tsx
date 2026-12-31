@@ -5,6 +5,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
+import type { DocumentoNaConversa } from "@/lib/isp/assinante";
+import type { Painel } from "@/lib/isp/painel";
 import { AssinanteDoProvedor, type EnviosDeCobranca } from "./AssinanteDoProvedor";
 import { SecaoDaFichaContext } from "./TrilhoDoContato";
 
@@ -30,11 +32,24 @@ const identificado = {
 };
 const semVinculo = (extra = {}) => ({ estado: "nao_identificado", sugestoes: [], respondeu: true, ...extra });
 let estado: unknown;
+let naConversa: DocumentoNaConversa;
+let painel: Painel;
+const semDocumento: DocumentoNaConversa = { em: null, pendente: false, aguardar_agente: false, vinculado_em: null };
+
+// Ficha identificada sempre tem a data da identificação.
+const documentoCoerente = () => (naConversa !== semDocumento || (estado as { estado?: string }).estado !== "identificado"
+  ? naConversa : { ...semDocumento, vinculado_em: instante });
 
 beforeEach(() => {
   estado = semVinculo();
+  naConversa = semDocumento;
+  painel = {
+    contrato: "70", internet: "bloqueada", confianca: null, pagas: null, quedas: null, wifi: null, regiao: null, consulta: instante,
+    rede: { sessao: "online", atualizacao: instante, rx: -19.8, sinal_em: instante },
+  };
   vi.mocked(apiClient.get).mockImplementation(async (url: string) =>
-    ({ data: url.endsWith("/instalacao") ? { contratos: [contrato], leitura: null, consulta: instante } : estado }) as never);
+    ({ data: url.endsWith("/instalacao") ? { contratos: [contrato], leitura: null, consulta: instante }
+      : url.endsWith("/documento") ? documentoCoerente() : url.endsWith("/painel") ? painel : estado }) as never);
 });
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
@@ -115,7 +130,7 @@ it("com o cliente salvo, falha do ERP oferece tentar de novo e não pede o CPF o
 it("cada aba mostra o seu recorte da mesma consulta", async () => {
   estado = identificado;
   const trocar = montar("nenhuma");
-  expect(apiClient.get).toHaveBeenCalledTimes(1);
+  expect(vi.mocked(apiClient.get).mock.calls.map(([u]) => u)).toEqual([expect.stringMatching(/assinante$/)]);
   trocar("financeiro");
   expect(await screen.findByText("1 fatura vencida")).toBeTruthy();
   expect(screen.getByText("Vencida")).toBeTruthy();
@@ -134,10 +149,12 @@ const daCopia = (vencimento = "2999-01-10", total = 1) => ({
     { id: "1", contrato: "70", vencimento, valor_cents: 9990, linha_digitavel: null, boleto: false, pix: false },
   ] } },
 });
-const responder = (copia: unknown, aoVivo: () => Promise<unknown>) =>
+const responder = (copia: unknown, aoVivo: () => Promise<unknown>) => {
+  estado = copia;
   vi.mocked(apiClient.get).mockImplementation(async (url: string) =>
     ({ data: url.endsWith("/instalacao") ? { contratos: [contrato], leitura: null, consulta: instante }
-      : url.endsWith("?ao_vivo=1") ? await aoVivo() : copia }) as never);
+      : url.endsWith("?ao_vivo=1") ? await aoVivo() : url.endsWith("/documento") ? documentoCoerente() : url.endsWith("/painel") ? painel : copia }) as never);
+};
 const aoVivo = () => vi.mocked(apiClient.get).mock.calls.filter(([u]) => u.endsWith("?ao_vivo=1")).length;
 
 it("em dia, a cópia basta; abrir o Financeiro busca Pix e boleto no provedor", async () => {
@@ -232,4 +249,81 @@ it("quem só lê vê a ficha carregada ao abrir a conversa, sem botão de envio"
   expect(await screen.findByText("Faturas em aberto")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Enviar boleto" })).toBeNull();
   expect(screen.getByRole("button", { name: "Copiar linha digitável" })).toBeTruthy();
+});
+
+it("o CPF escrito na conversa abre a ficha sem o atendente digitar", async () => {
+  naConversa = { ...semDocumento, em: instante, pendente: true };
+  vi.mocked(apiClient.post).mockImplementation(async () => {
+    estado = identificado;
+    naConversa = { ...semDocumento, em: instante, vinculado_em: instante };
+    return { data: { resultado: "identificado" } } as never;
+  });
+  montar("inicio");
+  expect(await screen.findByRole("region", { name: "Resumo do assinante" })).toBeTruthy();
+  expect(vi.mocked(apiClient.post).mock.calls).toEqual([["/api/v1/conversations/c/assinante/documento", {}, expect.anything()]]);
+});
+
+it("com o agente atendendo, a tela espera e acompanha quem ele identificou", async () => {
+  naConversa = { ...semDocumento, em: instante, pendente: true, aguardar_agente: true };
+  const cache = new QueryClient();
+  const tela = (recebidaEm: string) => (
+    <QueryClientProvider client={cache}><AssinanteDoProvedor conversationId="c" contactId="k" revisao={1} recebidaEm={recebidaEm} /></QueryClientProvider>
+  );
+  const { rerender } = render(tela("1"));
+  expect(await screen.findByText(/O agente está identificando/)).toBeTruthy();
+  estado = identificado;
+  naConversa = { ...semDocumento, em: instante, vinculado_em: instante };
+  rerender(tela("2"));
+  expect(await screen.findByText("Identificado")).toBeTruthy();
+  expect(apiClient.post).not.toHaveBeenCalled();
+});
+
+it("documento com dois cadastros mostra os dois; fora do cadastro, avisa", async () => {
+  naConversa = { ...semDocumento, em: instante, pendente: true };
+  vi.mocked(apiClient.post).mockResolvedValueOnce({ data: { resultado: "escolher", candidatos: [candidato, { ...candidato, recibo: "r2" }] } });
+  montar("inicio");
+  expect(await screen.findAllByRole("button", { name: "Confirmar cliente e abrir ficha" })).toHaveLength(2);
+  cleanup();
+  vi.mocked(apiClient.post).mockResolvedValueOnce({ data: { resultado: "nao_encontrado" } });
+  montar("inicio");
+  expect(await screen.findByText(/não está no cadastro do provedor/)).toBeTruthy();
+  expect(screen.getByLabelText("Informe o CPF ou CNPJ")).toBeTruthy();
+});
+
+it("Alterar cliente não religa o documento que já estava na conversa", async () => {
+  estado = identificado;
+  naConversa = { ...semDocumento, em: instante, vinculado_em: instante };
+  vi.mocked(apiClient.delete).mockImplementation(async () => {
+    estado = semVinculo();
+    naConversa = { ...semDocumento, em: instante, pendente: true };
+    return {} as never;
+  });
+  montar("cliente");
+  fireEvent.click(await screen.findByRole("button", { name: "Alterar cliente" }));
+  expect(await screen.findByText("Cliente não identificado")).toBeTruthy();
+  await new Promise((ok) => setTimeout(ok, 50));
+  expect(apiClient.post).not.toHaveBeenCalled();
+});
+
+it("resumo: motivo do bloqueio pela cópia, e o que falta sai como sem leitura", async () => {
+  const comMotivo = { ...contrato, internet: "bloqueada", bloqueio: "atraso" };
+  estado = { ...identificado, assinante: { ...identificado.assinante, contratos: [comMotivo] } };
+  montar("inicio");
+  expect(await screen.findByText("Bloqueada por atraso")).toBeTruthy();
+  const celula = (nome: string) => screen.getByRole("rowheader", { name: nome }).parentElement!.textContent;
+  expect(celula("Internet")).toContain("Online");
+  expect(celula("Potência óptica")).toContain("-19,8 dBm");
+  expect(celula("Faturas em atraso")).toContain("1");
+  expect(celula("Próximo vencimento")).toContain("10/01/2999");
+  for (const nome of ["Qualidade do Wi-Fi", "Dispositivos conectados", "Quedas nas últimas 24 horas", "Incidente na região"]) {
+    expect(celula(nome)).toContain("Sem leitura");
+  }
+  expect(screen.queryByText("Ficha do assinante")).toBeNull();
+});
+
+it("sem a lista de contratos, o resumo avisa em vez de quebrar", async () => {
+  estado = { ...identificado, assinante: { ...identificado.assinante, contratos: null } };
+  montar("inicio");
+  const resumo = await screen.findByRole("region", { name: "Resumo do assinante" });
+  expect(resumo.textContent).toContain("O provedor não devolveu esta parte");
 });
