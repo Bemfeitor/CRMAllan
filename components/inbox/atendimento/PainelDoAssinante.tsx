@@ -119,9 +119,9 @@ export function PainelDoAssinante({ chave, cliente, contratos, faturas, bloqueio
 
   return (
     <section aria-label={t("Resumo do assinante")} className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-3 text-sm text-text">
-      <div className="flex items-start gap-2">
+      <div className="flex flex-wrap items-start gap-2">
         <span className="pt-0.5"><Ponto nivel={geral} /></span>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-36 flex-1">
           <h3 className="break-words font-semibold">{cliente.nome || t("Sem nome no cadastro")}</h3>
           <p className="text-xs text-text-muted">{cliente.documento}</p>
           {contrato && opcoes.length === 1 && (
@@ -129,7 +129,7 @@ export function PainelDoAssinante({ chave, cliente, contratos, faturas, bloqueio
           )}
         </div>
         <Button size="sm" variant="ghost" disabled={!contrato || leitura.isFetching} onClick={() => void leitura.refetch()}>
-          {leitura.isFetching ? t("Atualizando…") : t("Atualizar")}
+          {leitura.isFetching ? t("Atualizando…") : compacto ? "Atualizar diagnóstico" : t("Atualizar")}
         </Button>
       </div>
       {contrato && opcoes.length > 1 && (
