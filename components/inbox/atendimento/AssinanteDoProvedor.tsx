@@ -15,6 +15,8 @@ import { useContext, useEffect, useId, useRef, useState, type FormEvent, type Re
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
+import {Copiloto} from "./Copiloto";
+import type {Triagem} from "@/lib/isp/copiloto";
 import { IncidentesExternos } from "./IncidentesExternos";
 import { FichaAssinante } from "@/components/inbox/FichaAssinante";
 import { PainelDoAssinante } from "@/components/inbox/atendimento/PainelDoAssinante";
@@ -218,8 +220,14 @@ function FichaDoProvedor({ conversationId, contactId, revisao, recebidaEm = null
   const podeDever = !!copia && (!copia.faturas || copia.faturas.total > copia.faturas.itens.length ||
     copia.faturas.itens.some((f) => vencida(f.vencimento, hoje)));
   const [atualizacaoPedida, setAtualizacaoPedida] = useState(false);
+  const intencao=useQuery({
+    queryKey:[...chave,"copiloto",recebidaEm],enabled:!!recebidaEm&&secao!=="tudo"&&secao!=="nenhuma",
+    staleTime:120000,gcTime:120000,retry:false,refetchOnWindowFocus:false,
+    queryFn:async({signal})=>(await apiClient.get<{data:Triagem}>(base+"/copiloto",{...opcoes,signal,timeoutMs:4500})).data
+  });
+  const financeiro=!!intencao.data&&["financeiro","confianca","pagamento"].includes(intencao.data.tema);
   const querAoVivo = consulta.data?.estado === "identificado" &&
-    (atualizacaoPedida || podeDever || (!!copia && ["financeiro", "suporte", "tudo"].includes(secao)));
+    (atualizacaoPedida || financeiro || podeDever || (!!copia && ["financeiro", "suporte", "tudo"].includes(secao)));
   const aoVivo = useQuery({
     // A leitura vale só para a ficha que a pediu: trocado o cliente, a do anterior não reaparece.
     queryKey: [...chave, "ao-vivo", consulta.dataUpdatedAt],
@@ -444,8 +452,21 @@ function FichaDoProvedor({ conversationId, contactId, revisao, recebidaEm = null
 
   return (
     <div className="flex flex-col gap-3">
-      {mostra("inicio") && (
+      {mostra("inicio","financeiro","suporte","rede") && (
         <PainelDoAssinante
+          mensagem={recebidaEm}
+          compacto={!mostra("inicio")}
+          copiloto={secao==="tudo"?undefined:(p,id,agora,reler,confirmado,pendente)=>{
+            const fs=a.faturas?.itens.filter(f=>f.contrato===id);
+            const permitir=!daCopia&&!aoVivo.isError&&!aoVivo.isFetching&&intencao.data?.tema!=="pagamento";
+            return <Copiloto key={[id,contactId,revisao,recebidaEm].join(":")} p={p} alvo={id} agora={agora} intencao={intencao.data}
+             base={base} headers={cabecalhos} confirmado={confirmado} pendente={pendente}
+             reler={()=>{reler();void consulta.refetch()}}
+             cobranca={secao==="financeiro"?<p>Confira os títulos abaixo.</p>:!fs?.length?<p>Confira os títulos na aba Financeiro.</p>:
+             <details open={financeiro}><summary className="cursor-pointer font-semibold">{fs.length} em aberto neste contrato</summary>
+             <ul className="mt-2 space-y-2">{fs.map(f=><LinhaDaFatura key={f.id} f={f} dinheiro={dinheiro} dia={dia} hoje={hoje} ocupada={segundaVia.isPending}
+              semMeio={semMeio} envios={permitir?envios:undefined} onPedir={pedirSegundaVia}/>)}</ul></details>}/>;
+          }}
           chave={chave} cliente={a.cliente} contratos={a.contratos} faturas={a.faturas} bloqueios={bloqueios} hoje={hoje}
           consultar={async (contrato, signal) =>
             (await apiClient.get<{ data: Painel }>(`${base}/painel`, {

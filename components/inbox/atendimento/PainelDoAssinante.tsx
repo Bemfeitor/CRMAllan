@@ -21,6 +21,9 @@ import {
 import { cn } from "@/lib/utils";
 
 interface Props {
+  copiloto?: (p:Painel|undefined,id:string,agora:number,reler:()=>void,confirmado:boolean,pendente:boolean)=>ReactNode;
+  compacto?:boolean;
+  mensagem?:string|null;
   chave: readonly unknown[];
   cliente: Assinante["cliente"];
   contratos: Assinante["contratos"];
@@ -67,7 +70,7 @@ function Linha({ nome, nivel, detalhe, children }: { nome: string; nivel?: Nivel
   );
 }
 
-export function PainelDoAssinante({ chave, cliente, contratos, faturas, bloqueios, hoje, consultar }: Props) {
+export function PainelDoAssinante({ chave, cliente, contratos, faturas, bloqueios, hoje, consultar, copiloto,compacto,mensagem }: Props) {
   const t = useT();
   const idioma = useTagDeIdioma();
   const campo = useId();
@@ -87,6 +90,10 @@ export function PainelDoAssinante({ chave, cliente, contratos, faturas, bloqueio
     refetchOnWindowFocus: false,
     queryFn: ({ signal }) => consultar(contrato!.id, signal),
   });
+  useEffect(()=>{
+    if(!mensagem||!contrato||!leitura.dataUpdatedAt||Date.now()-leitura.dataUpdatedAt<60000)return;
+    void leitura.refetch();
+  },[mensagem,contrato?.id]);
   // As leituras envelhecem com a tela aberta: "Online" de uma hora atrás não pode continuar verde.
   const [agora, setAgora] = useState(Date.now);
   useEffect(() => {
@@ -129,14 +136,17 @@ export function PainelDoAssinante({ chave, cliente, contratos, faturas, bloqueio
         <label htmlFor={campo} className="text-xs">
           <span className="font-medium">{t("Contrato")}</span>
           <select
-            id={campo} value={contrato.id} onChange={(e) => setEscolha(e.target.value)}
+            id={campo} value={copiloto&&escolha!==contrato.id?"":contrato.id} onChange={(e) => setEscolha(e.target.value)}
             className="mt-1 block w-full min-w-0 rounded-md border border-border bg-background p-2"
           >
+            {copiloto&&<option disabled value="">Confirmar contrato · prévia #{contrato.id}</option>}
             {opcoes.map((c) => <option key={c.id} value={c.id}>#{c.id} · {c.plano || t("Plano não informado")}</option>)}
           </select>
         </label>
       )}
 
+      {contrato&&copiloto?.(leitura.isError?undefined:p,contrato.id,quando,()=>void leitura.refetch(),contrato.status==="ativo"&&(opcoes.length===1||escolha===contrato.id),leitura.isFetching)}
+      {!compacto&&<>
       {leitura.isError && (
         <p role="alert" className="rounded-md border border-warning/40 bg-warning-bg p-2 text-xs text-warning-fg">
           {t("O sistema do provedor não respondeu. Tente de novo em instantes.")}
@@ -221,6 +231,7 @@ export function PainelDoAssinante({ chave, cliente, contratos, faturas, bloqueio
           )}
         </>
       )}
+      </>}
     </section>
   );
 }
