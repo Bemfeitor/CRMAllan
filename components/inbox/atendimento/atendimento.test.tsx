@@ -34,12 +34,12 @@ describe("QuadroDeAtendimento", () => {
       ] };
     });
   });
-  const abrir = (selecionada: string | null = null) => {
+  const abrir = () => {
     const onAbrir = vi.fn();
     const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={cache}>
-        <QuadroDeAtendimento selecionada={selecionada} onAbrir={onAbrir} filas={[{ id: "s1", name: "Financeiro" }]} />
+        <QuadroDeAtendimento onAbrir={onAbrir} filas={[{ id: "s1", name: "Financeiro" }]} />
       </QueryClientProvider>,
     );
     return onAbrir;
@@ -64,10 +64,6 @@ describe("QuadroDeAtendimento", () => {
     expect(screen.getByRole("button", { name: "Todos os atendimentos (1)" })).toBeTruthy();
   });
 
-  it("com a janela aberta o quadro fica inerte", () => {
-    abrir("1");
-    expect(screen.getByTestId("quadro-de-atendimento").hasAttribute("inert")).toBe(true);
-  });
 });
 
 describe("TrilhoDoContato", () => {

@@ -15,16 +15,46 @@ import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
 import { tempoDecorrido } from "@/lib/inbox/quadro-de-atendimento";
 import { textoDaConversa } from "@/lib/inbox/texto-da-conversa";
 import type { Message } from "@/lib/types/messaging";
-import { Clock, Copy, Printer, X } from "@/lib/ui/icons";
+import { Clock, Copy, Printer } from "@/lib/ui/icons";
 
 const ESTADOS_ENCERRADOS: readonly string[] = ["closed", "resolved", "archived"];
 
-/** O alto da janela de atendimento: há quanto tempo ele dura, o protocolo e a saída. */
-export function BarraDoAtendimento({ conversa, onFechar, acoes }: { conversa: ConversationWithContact | null; onFechar: () => void; acoes?: ReactNode }) {
+function useCopiar() {
+  const t = useT();
+  return async (texto: string, aviso: string) => {
+    try {
+      if (!(await copyToClipboard(texto))) throw new Error("copia_recusada");
+      toast.success(aviso);
+    } catch {
+      toast.error(t("Não deu para copiar. Selecione o texto e copie."));
+    }
+  };
+}
+
+/** O número do atendimento: tocar copia. */
+export function ProtocoloDoAtendimento({ protocolo }: { protocolo: string }) {
+  const t = useT();
+  const copiar = useCopiar();
+  return (
+    <button
+      type="button"
+      data-testid="protocolo-do-atendimento"
+      onClick={() => void copiar(protocolo, t("Protocolo copiado."))}
+      title={t("Copiar o protocolo")}
+      className="max-w-full truncate rounded-sm font-medium tabular-nums hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      {protocolo}
+    </button>
+  );
+}
+
+/** O alto da aba Início: há quanto tempo o atendimento dura, copiar, imprimir e o que a Inbox puser junto. */
+export function BarraDoAtendimento({ conversa, acoes }: { conversa: ConversationWithContact | null; acoes?: ReactNode }) {
   const t = useT();
   const locale = useLocaleDeData();
   const { data } = useAtendimentos(conversa);
   const atendimento = atendimentoDaConversa(data?.data, conversa?.id);
+  const copiar = useCopiar();
   const [copiando, setCopiando] = useState(false);
   // Nasce vazio: o relógio do servidor e o do navegador discordariam no segundo.
   const [agora, setAgora] = useState<Date | null>(null);
@@ -36,15 +66,6 @@ export function BarraDoAtendimento({ conversa, onFechar, acoes }: { conversa: Co
   // Reaberta, a conversa guarda a hora do encerramento anterior: quem diz que acabou é o status.
   const fim = conversa && ESTADOS_ENCERRADOS.includes(conversa.status) ? conversa.service_closed_at : null;
   const tempo = agora && conversa ? tempoDecorrido(conversa.service_started_at, fim, agora) : null;
-
-  async function copiar(texto: string, aviso: string) {
-    try {
-      if (!(await copyToClipboard(texto))) throw new Error("copia_recusada");
-      toast.success(aviso);
-    } catch {
-      toast.error(t("Não deu para copiar. Selecione o texto e copie."));
-    }
-  }
 
   async function copiarConversa() {
     if (!conversa) return;
@@ -62,9 +83,9 @@ export function BarraDoAtendimento({ conversa, onFechar, acoes }: { conversa: Co
   }
 
   return (
-    <div className="col-span-full hidden items-center gap-3 border-b border-border bg-background px-4 py-2 md:flex">
+    <div className="flex flex-wrap items-center gap-2">
       {tempo && (
-        <p data-testid="tempo-do-atendimento" className="flex shrink-0 items-center gap-2 rounded-full bg-accent-soft px-3 py-1 text-xs font-medium text-accent">
+        <p data-testid="tempo-do-atendimento" className="flex max-w-full items-center gap-2 rounded-full bg-accent-soft px-3 py-1 text-xs font-medium text-accent">
           <Clock size={14} aria-hidden />
           <span>{fim ? t("Duração do atendimento") : t("Tempo decorrido")}</span>
           <span className="tabular-nums">
@@ -74,19 +95,7 @@ export function BarraDoAtendimento({ conversa, onFechar, acoes }: { conversa: Co
           </span>
         </p>
       )}
-      {atendimento && (
-        <button
-          type="button"
-          data-testid="protocolo-do-atendimento"
-          onClick={() => void copiar(atendimento.protocolo, t("Protocolo copiado."))}
-          title={t("Copiar o protocolo")}
-          className="flex min-w-0 items-center gap-1.5 rounded-full px-2 py-1 text-xs text-text-muted hover:bg-surface-elevated focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <span>{t("Protocolo")}</span>
-          <span className="truncate font-semibold tabular-nums text-text">{atendimento.protocolo}</span>
-        </button>
-      )}
-      <div className="ml-auto flex shrink-0 items-center gap-2">
+      <div className="flex flex-wrap items-center gap-1">
         {conversa && (
           <Button variant="ghost" size="sm" className="w-8 px-0" disabled={copiando} aria-label={t("Copiar a conversa")} title={t("Copiar a conversa")} onClick={() => void copiarConversa()}>
             <Copy size={16} aria-hidden />
@@ -104,10 +113,6 @@ export function BarraDoAtendimento({ conversa, onFechar, acoes }: { conversa: Co
           </Button>
         )}
         {acoes}
-        <Button variant="ghost" size="sm" className="gap-1.5" onClick={onFechar} title={t("Fechar a janela não encerra o atendimento.")}>
-          <X size={16} aria-hidden />
-          {t("Fechar janela")}
-        </Button>
       </div>
     </div>
   );

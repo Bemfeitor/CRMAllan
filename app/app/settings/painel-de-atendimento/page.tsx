@@ -31,7 +31,7 @@ export default async function ModeloDoPainelPage() {
     carregarModeloDoPainel(),
     supabase.from("organizations").select("settings").eq("id", org.orgId).maybeSingle(),
   ]);
-  const emJanela = formatoDeAtendimento(aparenciaDeSettings(data?.settings).template) === "janela";
+  const comTrilho = formatoDeAtendimento(aparenciaDeSettings(data?.settings).template) === "trilho";
   return (
     <div className="flex flex-col gap-6 p-4 sm:p-6">
       <CabecalhoDaSubTela titulo={traduzir("Modelo do painel de atendimento", user.idioma)} idioma={user.idioma}>
@@ -39,9 +39,9 @@ export default async function ModeloDoPainelPage() {
           {traduzir("A escolha é só sua e vale em qualquer computador. Dá para trocar quando quiser.", user.idioma)}
         </p>
       </CabecalhoDaSubTela>
-      {!emJanela && (
+      {!comTrilho && (
         <p role="note" className="rounded-md border border-warning/40 bg-warning-bg p-3 text-sm text-warning-fg">
-          {traduzir("Os modelos aparecem quando a empresa usa a janela de atendimento, escolhida em Configurações › Aparência.", user.idioma)}
+          {traduzir("Os modelos aparecem quando a empresa usa o modelo visual Prata Telecom, escolhido em Configurações › Aparência.", user.idioma)}
         </p>
       )}
       <EscolhaDoModelo inicial={modelo} />

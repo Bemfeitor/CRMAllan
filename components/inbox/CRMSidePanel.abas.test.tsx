@@ -389,7 +389,7 @@ describe("#5212 item 3 — as etiquetas do contato e as da conversa num bloco s�
 
 describe("cartão do atendimento na janela: quem está atendendo", () => {
   const atendente = async (campos: Partial<ConversationWithContact>) => {
-    montar({ formato: "janela", conversation: { ...conversa, ...campos } });
+    montar({ formato: "trilho", conversation: { ...conversa, ...campos } });
     return within(await screen.findByTestId("dados-do-atendimento")).getByText("Atendente", { selector: "dt" })
       .nextElementSibling?.textContent;
   };

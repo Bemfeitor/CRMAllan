@@ -1266,7 +1266,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
         onDrop={onDrop}
         className={cn(
           "relative border-t border-border bg-background px-3 py-2",
-          mode === "note" && "border-warning/40 bg-warning-bg group-data-[em-janela]/conversa:md:bg-amber-100 dark:group-data-[em-janela]/conversa:md:bg-amber-950",
+          mode === "note" && "border-warning/40 bg-warning-bg group-data-[com-trilho]/conversa:md:bg-amber-100 dark:group-data-[com-trilho]/conversa:md:bg-amber-950",
         )}
       >
         {!suspenso && <>
@@ -1419,7 +1419,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
           </button>
         </div>
         {mode === "note" && (
-          <p role="status" className="mb-1.5 hidden rounded-md bg-warning-bg px-3 py-1.5 text-xs font-medium text-warning-fg group-data-[em-janela]/conversa:md:block">
+          <p role="status" className="mb-1.5 hidden rounded-md bg-warning-bg px-3 py-1.5 text-xs font-medium text-warning-fg group-data-[com-trilho]/conversa:md:block">
             {t("Esta mensagem é interna e não chega ao cliente.")}
           </p>
         )}
@@ -1657,7 +1657,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
               // segunda linha. É este número que entra no `basis-[8.25rem]`.
               "max-h-40 min-h-11 min-w-20 flex-1 resize-none rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm lg:min-h-9",
               "placeholder:text-muted-foreground focus:ring-1 focus:ring-ring focus:outline-hidden",
-              mode === "note" && "group-data-[em-janela]/conversa:md:border-warning group-data-[em-janela]/conversa:md:bg-amber-50 dark:group-data-[em-janela]/conversa:md:bg-amber-950",
+              mode === "note" && "group-data-[com-trilho]/conversa:md:border-warning group-data-[com-trilho]/conversa:md:bg-amber-50 dark:group-data-[com-trilho]/conversa:md:bg-amber-950",
             )}
             disabled={mode === "note" ? isDisabled : respostaBarrada}
             aria-label={t("Mensagem")}

@@ -1,12 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 /**
- * A INBOX NO FORMATO `janela` (template da Aparência): o quadro ocupa a tela, a
- * conversa abre numa janela por cima, e quem pediu a lista pela URL a recebe.
- * Sem o formato, a tela é a de sempre: é o caso de toda organização que não
- * escolheu esse template.
+ * A INBOX NO FORMATO `trilho` (template da Aparência): as três colunas de sempre,
+ * na própria página, com a ficha em menu vertical. Nunca uma janela por cima. O
+ * quadro é a pedido (`?ver=quadro`). Sem o formato, a ficha é a de sempre: é o
+ * caso de toda organização que não escolheu esse template.
  */
 
 const get = vi.hoisted(() => vi.fn());
@@ -158,7 +158,7 @@ afterEach(() => {
   window.history.replaceState(null, "", "/app/inbox");
 });
 
-function montar(formatoDeAtendimento: "janela" | null, selecionada: string | null = null) {
+function montar(formatoDeAtendimento: "trilho" | null, selecionada: string | null = null) {
   window.matchMedia = vi.fn().mockReturnValue({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() });
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -169,49 +169,41 @@ function montar(formatoDeAtendimento: "janela" | null, selecionada: string | nul
 }
 
 const quadro = () => screen.queryByTestId("quadro-de-atendimento");
-const janela = () => screen.queryByRole("dialog", { name: "Janela de atendimento" });
+const grade = () => screen.getByText("lista de sempre").closest(".grid")!;
 
-describe("Inbox no formato janela", () => {
-  it("sem o formato, não há quadro nem janela", () => {
+describe("Inbox no formato trilho", () => {
+  it("sem o formato, a ficha é a de sempre e não há quadro", () => {
+    url.busca = "ver=quadro";
     montar(null, CONVERSA);
     expect(quadro()).toBeNull();
-    expect(janela()).toBeNull();
+    expect(screen.queryByRole("link", { name: "Ver em quadro" })).toBeNull();
     expect(screen.getByTestId("inbox-abas-do-contato")).toBeTruthy();
   });
 
-  it("sem conversa escolhida mostra só o quadro", () => {
-    montar("janela");
-    expect(quadro()?.hasAttribute("inert")).toBe(false);
-    expect(janela()).toBeNull();
-  });
-
-  it("com conversa abre a janela com o menu lateral, e fechar devolve o quadro", async () => {
-    montar("janela", CONVERSA);
-    expect(janela()?.querySelector('[data-aba-do-trilho="financeiro"]')).toBeTruthy();
-    expect(screen.queryByTestId("inbox-abas-do-contato")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Fechar janela" }));
-    await waitFor(() => expect(janela()).toBeNull());
-    expect(quadro()?.hasAttribute("inert")).toBe(false);
-  });
-
-  it("Esc fecha, mas não enquanto alguém digita nem quando outra camada já usou a tecla", async () => {
-    montar("janela", CONVERSA);
-    const campo = document.createElement("textarea");
-    janela()!.appendChild(campo);
-    fireEvent.keyDown(campo, { key: "Escape" });
-    expect(janela()).toBeTruthy();
-    const usado = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
-    usado.preventDefault();
-    document.body.dispatchEvent(usado);
-    expect(janela()).toBeTruthy();
-    fireEvent.keyDown(document.body, { key: "Escape" });
-    await waitFor(() => expect(janela()).toBeNull());
-  });
-
-  it.each(["filter=unassigned", "tag=vip", "ver=lista"])("quem chega com ?%s recebe a lista, com a volta ao quadro", (busca) => {
-    url.busca = busca;
-    montar("janela");
+  it("sem conversa escolhida mostra a lista, com a ida ao quadro", () => {
+    montar("trilho");
     expect(quadro()).toBeNull();
-    expect(screen.getByRole("link", { name: "Ver em quadro" })).toBeTruthy();
+    expect(grade().className).not.toContain("md:hidden");
+    expect(screen.getByRole("link", { name: "Ver em quadro" }).getAttribute("href")).toBe("/app/inbox?ver=quadro");
+  });
+
+  it("a conversa abre na própria página, com a lista ao lado e a ficha em menu lateral", () => {
+    montar("trilho", CONVERSA);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(grade().className).not.toContain("fixed");
+    expect(grade().querySelector('[data-aba-do-trilho="financeiro"]')).toBeTruthy();
+    expect(screen.queryByTestId("inbox-abas-do-contato")).toBeNull();
+  });
+
+  it("?ver=quadro mostra o quadro até alguém abrir uma conversa", () => {
+    url.busca = "ver=quadro";
+    montar("trilho");
+    expect(quadro()).toBeTruthy();
+    expect(grade().className).toContain("md:hidden");
+    expect(screen.getByRole("link", { name: "Ver em lista" }).getAttribute("href")).toBe("/app/inbox");
+    cleanup();
+    montar("trilho", CONVERSA);
+    expect(quadro()).toBeNull();
+    expect(grade().className).not.toContain("md:hidden");
   });
 });

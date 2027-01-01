@@ -41,11 +41,9 @@ import { AvisoDeRitmo } from "./AvisoDeRitmo";
 import { VagaDoAssistente } from "@/components/assistente-gerencial/VagaDoAssistente";
 import { CRMSidePanel } from "./CRMSidePanel";
 import { ColunaDaInbox } from "./ColunaDaInbox";
-import { BarraDoAtendimento } from "./atendimento/BarraDoAtendimento";
 import { EnviarCobranca } from "./atendimento/EnviarCobranca";
 import type { CobrancaPronta } from "./composer/CobrancaPronta";
 import { LinkDoChatWeb } from "./atendimento/LinkDoChatWeb";
-import { ListaDeAtendimentos } from "@/components/inbox/atendimento/ListaDeAtendimentos";
 import { QuadroDeAtendimento } from "./atendimento/QuadroDeAtendimento";
 import type { FormatoDeAtendimento } from "@/lib/aparencia/catalogo";
 import type { ModeloDoPainel } from "@/lib/inbox/modelo-do-painel";
@@ -363,13 +361,13 @@ interface InboxLayoutProps {
    */
   agoraInicial?: string | null;
   /**
-   * `janela` (template da Aparência): no computador a Inbox abre como quadro em
-   * colunas, e a conversa numa janela por cima. `null` = as três colunas.
-   * Quem chega com `?filter=`, `?tag=` ou `?ver=lista` pediu a LISTA, e a recebe:
-   * o quadro não aplica esses filtros. No celular nada muda.
+   * `trilho` (template da Aparência): as mesmas três colunas, com a ficha em
+   * menu vertical de abas. `?ver=quadro` troca a lista pelo quadro em colunas,
+   * até alguém abrir uma conversa. `null` = a ficha de sempre. No celular, a
+   * camada da conversa é a mesma.
    */
   formatoDeAtendimento?: FormatoDeAtendimento | null;
-  /** O modelo do painel que a pessoa escolheu. Só vale no formato `janela`. */
+  /** O modelo do painel que a pessoa escolheu. Só vale no formato `trilho`. */
   modeloDoPainel?: ModeloDoPainel;
 }
 
@@ -410,8 +408,8 @@ function InboxNoEscopo({
   const searchParams = useSearchParams();
   const tab = parseFilterParam(searchParams.get("filter"));
   const idNaUrl = searchParams.get("id");
-  const pediuLista = searchParams.has("filter") || searchParams.has("tag") || searchParams.get("ver") === "lista";
-  const emJanela = formatoDeAtendimento === "janela" && !pediuLista;
+  const comTrilho = formatoDeAtendimento === "trilho";
+  const pediuQuadro = comTrilho && searchParams.get("ver") === "quadro";
   /**
    * `?tag=` é o destino do link de cada linha do relatório Por etiqueta
    * (#1891): a lista nasce filtrada pelo marcador escolhido lá. Sem esta
@@ -975,56 +973,30 @@ function InboxNoEscopo({
       trocarSelecao(id);
     }
   }, [selectedId, searchParams, pathname, linhaPermitida, trocarSelecao, conversasDaLista, filters.search]);
-  /**
-   * A JANELA DE ATENDIMENTO: abrir leva o foco para dentro dela, fechar devolve
-   * ao cartão de onde a pessoa saiu. Esc fecha, menos enquanto alguém digita ou
-   * quando um menu/diálogo de cima já usou a tecla (o Radix marca o evento).
-   */
-  const janelaAberta = emJanela && selectedId !== null;
+  const emQuadro = pediuQuadro && selectedId === null;
   // A coluna de ações existe só para provedor: sem ela, o modelo escolhido não muda nada.
-  const comAcoes = emJanela && modeloDoPainel !== "atual" && (activeOrg?.capacidades_ligadas ?? []).includes("provedor");
+  const comAcoes = comTrilho && modeloDoPainel !== "atual" && (activeOrg?.capacidades_ligadas ?? []).includes("provedor");
   // Quem só lê não gera link nem envia cobrança; grupo não tem um cliente para receber o link.
-  const podeEnviarNaJanela = janelaAberta && podeAgirEmLote && !!conversaDoComposer && !!selectedConversation;
-  const linkDoChatWeb =
-    podeEnviarNaJanela && !selectedConversation.is_group && activeOrg?.modulos_ligados?.includes("canal_webchat") ? (
-      <LinkDoChatWeb
-        key={selectedConversation.id}
-        conversaId={selectedConversation.id}
-        onColocarNaMensagem={(texto) => composerRef.current?.colocarNaResposta?.(texto) ?? false}
-      />
-    ) : null;
+  const podeEnviarPelaFicha = comTrilho && podeAgirEmLote && !!conversaDoComposer && !!selectedConversation;
   // Pela gaveta, a cobrança cai num campo que ela cobre: fechá-la mostra o que vai ser enviado.
   const aoLevar = (levou: boolean) => { if (levou) setFichaAberta(false); return levou; };
   const levarCobranca = (pronta: CobrancaPronta) => aoLevar(composerRef.current?.cobrancaNaResposta?.(pronta) ?? false);
   const levarFatura = (arquivos: File[]) => aoLevar(composerRef.current?.anexarNaResposta?.(arquivos) ?? false);
   const levarTexto = (texto: string) => aoLevar(composerRef.current?.colocarNaResposta?.(texto) ?? false);
-  const enviosDaJanela = podeEnviarNaJanela ? { onCodigo: levarCobranca, onFatura: levarFatura, onTexto: levarTexto } : undefined;
+  const linkDoChatWeb =
+    podeEnviarPelaFicha && !selectedConversation.is_group && activeOrg?.modulos_ligados?.includes("canal_webchat") ? (
+      <LinkDoChatWeb
+        key={selectedConversation.id}
+        conversaId={selectedConversation.id}
+        onColocarNaMensagem={levarTexto}
+      />
+    ) : null;
+  const enviosDaFicha = podeEnviarPelaFicha ? { onCodigo: levarCobranca, onFatura: levarFatura, onTexto: levarTexto } : undefined;
   const setorDaConversa = filasDaOrganizacao?.data.find((f) => f.id === selectedConversation?.sector_id)?.name ?? null;
-  const vendasNaLateral = !emJanela || mostraVendas(filasDaOrganizacao?.data ?? [], selectedConversation?.sector_id);
-  const cobrancaDaJanela = podeEnviarNaJanela ? (
+  const vendasNaLateral = !comTrilho || mostraVendas(filasDaOrganizacao?.data ?? [], selectedConversation?.sector_id);
+  const cobrancaDaFicha = podeEnviarPelaFicha ? (
     <EnviarCobranca key={selectedConversation?.id} onPix={(codigo) => levarCobranca({ tipo: "pix", codigo })} onFatura={levarFatura} />
   ) : null;
-  const ultimaNaJanela = useRef<string | null>(null);
-  useEffect(() => {
-    if (!emJanela || !window.matchMedia("(min-width: 768px)").matches) return;
-    if (selectedId) {
-      ultimaNaJanela.current = selectedId;
-      if (document.activeElement === document.body || document.activeElement?.closest("[inert]")) gradeRef.current?.focus();
-    } else if (ultimaNaJanela.current) {
-      document.querySelector<HTMLElement>(`[data-cartao-do-quadro="${CSS.escape(ultimaNaJanela.current)}"]`)?.focus();
-      ultimaNaJanela.current = null;
-    }
-  }, [emJanela, selectedId]);
-  useEffect(() => {
-    if (!janelaAberta) return;
-    const aoTeclar = (e: KeyboardEvent) => {
-      const alvo = e.target instanceof HTMLElement ? e.target : null;
-      if (e.key !== "Escape" || e.defaultPrevented || alvo?.closest("input, textarea, select, [contenteditable=true], [role=dialog]:not([data-janela-de-atendimento])")) return;
-      handleSelect(null);
-    };
-    window.addEventListener("keydown", aoTeclar);
-    return () => window.removeEventListener("keydown", aoTeclar);
-  }, [janelaAberta, handleSelect]);
   const handleVisibleChange = useCallback((ids: string[]) => setVisibleIds(ids), []);
   const marcarLeitura = useCallback(
     (id: string, naoLida: boolean) => {
@@ -1171,11 +1143,11 @@ function InboxNoEscopo({
     );
   }, [faixa, fichaOcupaEspaco, aplicarLarguras]);
 
-  /** O que vale AGORA na tela: o ajuste salvo, ou o padrão da faixa. Na janela não há divisória. */
-  const efetivas: LargurasDoInbox | null = emJanela ? null : larguras ?? (faixa ? largurasPadrao(faixa) : null);
+  /** O que vale AGORA na tela: o ajuste salvo, ou o padrão da faixa. Com o trilho as colunas têm largura própria, sem divisória. */
+  const efetivas: LargurasDoInbox | null = comTrilho ? null : larguras ?? (faixa ? largurasPadrao(faixa) : null);
 
   const estiloDaGrade: CSSProperties | undefined =
-    faixa && larguras && !emJanela
+    faixa && larguras && !comTrilho
       ? {
           // A regra das trilhas mora em `hierarquia-da-inbox.ts` (#5472):
           // recolhido, a ficha sai da conta e o trilho do painel entra no lugar
@@ -1296,47 +1268,29 @@ function InboxNoEscopo({
     {/* #5469: a cor de cada número nasce UMA vez por tela (aqui) e desce por
         contexto para a lista, o cabeçalho e os filtros. */}
     <CoresDosCanaisProvider>
-    {emJanela && (
-      <QuadroDeAtendimento selecionada={selectedId} onAbrir={handleSelect} filas={filasDaOrganizacao?.data ?? []} />
-    )}
-    {janelaAberta && (
-      <div
-        aria-hidden
-        data-testid="fundo-da-janela"
-        className="fixed inset-0 z-[44] hidden bg-black/45 backdrop-blur-[3px] md:block"
-        onClick={() => handleSelect(null)}
-      />
+    {emQuadro && (
+      <QuadroDeAtendimento onAbrir={handleSelect} filas={filasDaOrganizacao?.data ?? []} />
     )}
     <div
       ref={gradeRef}
-      {...(janelaAberta
-        ? { role: "dialog", "aria-label": t("Janela de atendimento"), tabIndex: -1, "data-janela-de-atendimento": "" }
-        : {})}
-      className={emJanela ? cn(
-        // Celular: a mesma lista e a mesma camada da conversa de sempre.
-        "grid w-full grid-cols-1 max-md:relative max-md:h-[calc(100dvh-var(--faixas-de-cima,0px)-3.5rem-var(--space-6)-max(var(--space-6),var(--rodape-ocupado,0px)))]",
-        selectedId
-          ? [
-              "md:fixed md:inset-x-4 md:top-[calc(var(--faixas-de-cima,0px)+1rem)] md:bottom-4 md:z-[45] md:mx-auto md:w-auto",
-              comAcoes ? "md:max-w-[120rem]" : "md:max-w-[88rem]",
-              "md:grid-rows-[auto_minmax(0,1fr)] md:overflow-hidden md:rounded-xl md:border md:border-border md:bg-background md:shadow-xl md:outline-hidden",
-              comAcoes
-                // Três colunas onde cabem; no notebook, recolher o painel traz a lista de clientes.
-                ? painelRecolhido
-                  ? "xl:grid-cols-[18rem_minmax(0,1fr)_5rem]"
-                  : "xl:grid-cols-[minmax(0,1fr)_44rem] 2xl:grid-cols-[17rem_minmax(0,1fr)_45rem]"
-                : painelRecolhido ? "xl:grid-cols-[minmax(0,1fr)_5rem]" : "xl:grid-cols-[minmax(0,1fr)_26rem]",
-            ]
-          : "md:hidden",
-      ) : cn(
+      className={cn(
         "grid relative h-[calc(100dvh-var(--faixas-de-cima,0px)-3.5rem-var(--space-6)-max(var(--space-6),var(--rodape-ocupado,0px)))] w-full grid-cols-1 md:grid-cols-[300px_1fr]",
         // Recolhido (issue #3004), a terceira trilha vira o trilho estreito do
         // botão de expandir e a conversa fica com o que era da ficha. Duas
         // listas em vez de uma classe com valor em variável: o Tailwind precisa
         // do literal para gerar o CSS.
-        painelRecolhido
-          ? "xl:grid-cols-[272px_1fr_2.75rem] 2xl:grid-cols-[300px_1fr_2.75rem]"
-          : "xl:grid-cols-[272px_1fr_296px] 2xl:grid-cols-[300px_1fr_320px]",
+        comTrilho
+          ? painelRecolhido
+            ? "xl:grid-cols-[272px_minmax(0,1fr)_5rem] 2xl:grid-cols-[300px_minmax(0,1fr)_5rem]"
+            : cn(
+                "xl:grid-cols-[272px_minmax(0,1fr)_21rem] 2xl:grid-cols-[300px_minmax(0,1fr)_26rem]",
+                // Ficha e ações lado a lado só onde a conversa continua larga; antes disso, as ações são a primeira aba.
+                comAcoes && "min-[107.5rem]:grid-cols-[300px_minmax(0,1fr)_44rem]",
+              )
+          : painelRecolhido
+            ? "xl:grid-cols-[272px_1fr_2.75rem] 2xl:grid-cols-[300px_1fr_2.75rem]"
+            : "xl:grid-cols-[272px_1fr_296px] 2xl:grid-cols-[300px_1fr_320px]",
+        emQuadro && "md:hidden",
       )}
       style={estiloDaGrade}
       /*
@@ -1376,13 +1330,6 @@ function InboxNoEscopo({
         classe condicional é resolvida pelo CSS, na primeira pintura, e some no
         `md` — onde as duas colunas cabem juntas e a regra não se aplica.
       */}
-      {janelaAberta && <BarraDoAtendimento conversa={selectedConversation ?? null} onFechar={() => handleSelect(null)} acoes={linkDoChatWeb} />}
-      {janelaAberta && comAcoes && selectedId && (
-        <ListaDeAtendimentos
-          selecionada={selectedId} onAbrir={handleSelect} filas={filasDaOrganizacao?.data ?? []}
-          className={cn("hidden", painelRecolhido ? "xl:flex" : "2xl:flex")}
-        />
-      )}
       <ColunaDaInbox
         ref={listaRef}
         coluna="lista"
@@ -1391,7 +1338,6 @@ function InboxNoEscopo({
              da rolagem (ConversationList), no fim do conteúdo. Aqui ela virava
              uma faixa fixa em branco acima da barra de baixo (#5583). */
           "h-full min-h-0 flex-col border-r border-border md:flex",
-          emJanela && "md:hidden",
           colunas.lista,
         )}
       >
@@ -1405,9 +1351,9 @@ function InboxNoEscopo({
             cabeçalho da conversa, `(max-height: 600px) and (pointer: coarse)`.
             Com ponteiro fino (notebook de janela baixa) nada muda. */}
         <div className="shrink-0 [@media(max-height:600px)_and_(pointer:coarse)]:max-h-[45%] [@media(max-height:600px)_and_(pointer:coarse)]:overflow-y-auto">
-        {formatoDeAtendimento === "janela" && !emJanela && (
+        {comTrilho && (
           <Link
-            href="/app/inbox"
+            href="/app/inbox?ver=quadro"
             className="hidden border-b border-border px-3 py-2 text-xs font-medium text-accent hover:underline md:block"
           >
             {t("Ver em quadro")}
@@ -1551,8 +1497,8 @@ function InboxNoEscopo({
            `tests/unit/inbox-texto-longo-nao-empurra-a-coluna.test.ts` lê este
            arquivo. `cn`/`twMerge` descarta a repetição com a base do
            componente — o DOM sai com a classe uma vez só. */
-        data-em-janela={emJanela ? "" : undefined}
-        className={cn("h-full min-h-0 min-w-0 flex-col md:flex group/conversa", emJanela && "md:bg-surface-elevated", colunas.conversa)}
+        data-com-trilho={comTrilho ? "" : undefined}
+        className={cn("h-full min-h-0 min-w-0 flex-col md:flex group/conversa", comTrilho && "md:bg-surface-elevated", colunas.conversa)}
       >
         {/*
           A barra do celular vive FORA do ramo da conversa carregada: o caminho
@@ -1620,13 +1566,13 @@ function InboxNoEscopo({
               <CRMSidePanel
                 conversation={selectedConversation}
                 modulosIniciais={modulosDaLateral}
-                formato={emJanela ? "janela" : null}
+                formato={formatoDeAtendimento}
                 modeloDoPainel={modeloDoPainel}
-                dadosDoAtendimento={formatoDeAtendimento === "janela"}
+                barra={linkDoChatWeb}
                 setor={setorDaConversa}
                 vendas={vendasNaLateral}
-                cobranca={cobrancaDaJanela}
-                enviosDeCobranca={enviosDaJanela}
+                cobranca={cobrancaDaFicha}
+                enviosDeCobranca={enviosDaFicha}
               />
             </SheetContent>
           </Sheet>
@@ -1652,7 +1598,7 @@ function InboxNoEscopo({
               botaoBuscaRef={botaoBuscaRef}
               onAbrirFicha={abrirFicha}
               fichaAberta={fichaAberta}
-              pedirMotivo={formatoDeAtendimento === "janela"}
+              pedirMotivo={comTrilho}
             />
             {buscaAberta && (
               <div className="flex items-center gap-2 border-b border-border px-4 py-1.5">
@@ -1815,13 +1761,13 @@ function InboxNoEscopo({
           recolhido={painelRecolhido}
           onAlternarRecolhido={alternarPainelDoContato}
           modulosIniciais={modulosDaLateral}
-          formato={emJanela ? "janela" : null}
-                modeloDoPainel={modeloDoPainel}
-          dadosDoAtendimento={formatoDeAtendimento === "janela"}
+          formato={formatoDeAtendimento}
+          modeloDoPainel={modeloDoPainel}
+          barra={linkDoChatWeb}
           setor={setorDaConversa}
           vendas={vendasNaLateral}
-          cobranca={cobrancaDaJanela}
-          enviosDeCobranca={enviosDaJanela}
+          cobranca={cobrancaDaFicha}
+          enviosDeCobranca={enviosDaFicha}
         />}
       </ColunaDaInbox>
 

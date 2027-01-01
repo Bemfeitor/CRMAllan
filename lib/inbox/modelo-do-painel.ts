@@ -1,5 +1,5 @@
 /**
- * O MODELO DO PAINEL DE ATENDIMENTO de cada pessoa: como as ações aparecem na janela de atendimento.
+ * O MODELO DO PAINEL DE ATENDIMENTO de cada pessoa: como as ações aparecem na ficha do atendimento.
  *
  * Mora no `raw_user_meta_data`, como as abas da Inbox e a lateral do contato: é escolha da pessoa, e
  * vale em qualquer computador. Valor torto ou ausente é o painel de sempre.

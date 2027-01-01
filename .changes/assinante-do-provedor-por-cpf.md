@@ -4,7 +4,7 @@ secao: adicionado
 titulo: Provedor de internet acha o assinante pelo CPF e vê faturas, chamados e conexão na conversa
 ---
 
-Para provedores de internet que usam o IXC: na janela de atendimento, o CRM procura o assinante pelo
+Para provedores de internet que usam o IXC: na ficha do atendimento, o CRM procura o assinante pelo
 número da conversa. Quando não acha, o atendente digita o CPF ou CNPJ, confere quem é e salva. A partir
 daí as abas Cliente, Financeiro, Suporte e Rede mostram contratos, faturas em aberto, chamados, ordens
 de serviço e a situação da conexão. O boleto, o Pix e a linha digitável vão para a mensagem com um

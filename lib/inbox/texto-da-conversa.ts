@@ -1,5 +1,5 @@
 /**
- * A conversa em texto puro, para o botão "Copiar a conversa" da janela de
+ * A conversa em texto puro, para o botão "Copiar a conversa" da ficha do
  * atendimento. Mensagem apagada ou retida não entra: o que a tela esconde não
  * pode sair pela área de transferência.
  */

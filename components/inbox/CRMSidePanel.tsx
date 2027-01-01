@@ -49,6 +49,7 @@ import { NovaTarefaDaConversa } from "./NovaTarefaDaConversa";
 import { FollowupDoContato } from "./FollowupDoContato";
 import { AssinanteDoProvedor, type EnviosDeCobranca } from "@/components/inbox/atendimento/AssinanteDoProvedor";
 import { DialogoDosModulos } from "./DialogoDosModulos";
+import { BarraDoAtendimento, ProtocoloDoAtendimento } from "./atendimento/BarraDoAtendimento";
 import { HistoricoDeAtendimentos } from "./atendimento/HistoricoDeAtendimentos";
 import { TrilhoDoContato } from "./atendimento/TrilhoDoContato";
 import { atendimentoDaConversa, useAtendimentos } from "@/hooks/inbox/useAtendimentos";
@@ -104,19 +105,19 @@ interface Props {
    */
   modulosIniciais?: ModuloDaLateral[];
   /**
-   * `janela` = o painel dentro da janela de atendimento, com o menu vertical de
+   * `trilho` = o painel com o menu vertical de
    * abas. Ausente = as quatro abas de sempre (e sempre assim na gaveta do celular).
    */
   formato?: FormatoDeAtendimento | null;
-  /** Como as ações aparecem na janela: escolha da pessoa em Configurações. */
+  /** Como as ações aparecem: escolha da pessoa em Configurações. */
   modeloDoPainel?: ModeloDoPainel;
-  /** Fora da janela (lista), põe os dados do atendimento e o histórico no alto da aba Resumo. */
-  dadosDoAtendimento?: boolean;
-  /** O nome do departamento da conversa, para o cartão Atendimento da janela. */
+  /** O que vem junto do tempo e da impressão no alto da aba Início: o link do chat web. */
+  barra?: ReactNode;
+  /** O nome do departamento da conversa, para o cartão Atendimento. */
   setor?: string | null;
   /** `false` = departamento de atendimento: nada de negócio, valor ou venda no painel. */
   vendas?: boolean;
-  /** O que a aba Financeiro da janela mostra no alto: os envios de cobrança. */
+  /** O que a aba Financeiro mostra no alto: os envios de cobrança. */
   cobranca?: ReactNode;
   /** Leva a segunda via do ERP ao compositor. Ausente = esta pessoa ou esta tela não envia. */
   enviosDeCobranca?: EnviosDeCobranca;
@@ -1275,7 +1276,7 @@ function DadosDoAtendimento({ conversation, setor }: { conversation: Conversatio
           {protocolo && (
             <>
               <dt className="text-muted-foreground">{t("Protocolo")}</dt>
-              <dd className="truncate font-medium tabular-nums">{protocolo}</dd>
+              <dd className="min-w-0"><ProtocoloDoAtendimento protocolo={protocolo} /></dd>
             </>
           )}
           <dt className="text-muted-foreground">{t("Iniciado em")}</dt>
@@ -1308,7 +1309,7 @@ export function CRMSidePanel({
   modulosIniciais,
   formato = null,
   modeloDoPainel = "atual",
-  dadosDoAtendimento = false,
+  barra,
   setor = null,
   vendas = true,
   cobranca,
@@ -1618,7 +1619,7 @@ export function CRMSidePanel({
    * controle — o caso do `Sheet` do celular — o trilho não teria porta de volta,
    * então nesse caso o painel desenha inteiro, como sempre desenhou.
    */
-  if (recolhido && onAlternarRecolhido && formato !== "janela") {
+  if (recolhido && onAlternarRecolhido && formato !== "trilho") {
     return (
       <aside
         className="flex h-full flex-col items-center border-l border-border bg-background py-2"
@@ -1698,7 +1699,7 @@ export function CRMSidePanel({
           {contact?.phone_number && (
             <div className="text-xs text-muted-foreground">{phoneForDisplay(contact.phone_number)}</div>
           )}
-          {formato === "janela" && summaryContactId === contactId && (cadastro.email || cadastro.empresa) && (
+          {formato === "trilho" && summaryContactId === contactId && (cadastro.email || cadastro.empresa) && (
             <div className="space-y-0.5 text-xs text-muted-foreground">
               {cadastro.email && <p className="truncate" title={cadastro.email}>{cadastro.email}</p>}
               {cadastro.empresa && <p className="truncate" title={cadastro.empresa}>{cadastro.empresa}</p>}
@@ -2225,7 +2226,7 @@ export function CRMSidePanel({
   return (
     <aside
       className={
-        formato === "janela"
+        formato === "trilho"
           ? "@container h-full min-w-0 border-l border-border bg-background"
           : "flex h-full min-w-0 flex-col gap-4 overflow-x-hidden overflow-y-auto border-l border-border bg-background p-4"
       }
@@ -2247,14 +2248,19 @@ export function CRMSidePanel({
         `components/inbox/painel-do-contato-abas.tsx` e o mapa em
         `lib/inbox/abas-do-contato.ts`.
       */}
-      {formato === "janela" ? (
+      {formato === "trilho" ? (
         <div className="flex h-full min-w-0 overflow-hidden">
         <TrilhoDoContato
           modelo={modeloDoPainel}
           identidade={identidade}
           topo={<DialogoDosModulos modulos={modulos} capacidades={capacidades} onSalvos={setModulos} />}
           aviso={avisoDaLeitura}
-          abertura={<DadosDoAtendimento conversation={conversation} setor={setor} />}
+          abertura={
+            <div className="flex flex-col gap-3">
+              <BarraDoAtendimento conversa={conversation} acoes={barra} />
+              <DadosDoAtendimento conversation={conversation} setor={setor} />
+            </div>
+          }
           modulos={vendas ? modulos : modulos.filter((m) => !BLOCOS_DE_VENDA.has(m.id))}
           conteudo={conteudo}
           provedor={capacidades.includes("provedor")}
@@ -2287,13 +2293,7 @@ export function CRMSidePanel({
         modulos={modulos}
         conteudo={conteudo}
         destaques={{
-          resumo: dadosDoAtendimento ? (
-            <>
-              <DadosDoAtendimento conversation={conversation} setor={setor} />
-              <HistoricoDeAtendimentos conversation={conversation} />
-              {negocioEmDestaque}
-            </>
-          ) : negocioEmDestaque,
+          resumo: negocioEmDestaque,
         }}
       />
       )}

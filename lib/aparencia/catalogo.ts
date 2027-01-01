@@ -10,8 +10,7 @@
  * a apresentação, e só ela.
  *
  * Um template pode declarar também o `atendimento`: a FORMA em que a Inbox se
- * apresenta no computador (quadro em colunas e conversa numa janela com menu
- * lateral). São os mesmos dados, as mesmas ações e a mesma rota; quem não
+ * apresenta (ficha do cliente em menu lateral e, a pedido, conversas em quadro). São os mesmos dados, as mesmas ações e a mesma rota; quem não
  * declara fica com a Inbox de sempre.
  *
  * ── Por que os valores moram em TS, e não num `.css` ────────────────────────
@@ -103,8 +102,8 @@ export type FormaDoTemplate = {
   readonly tituloEspaco: string;
 };
 
-/** `janela`: quadro em colunas, e a conversa aberta numa janela por cima dele. */
-export type FormatoDeAtendimento = "janela";
+/** `trilho`: a ficha do cliente em menu vertical de abas e, a pedido, as conversas em quadro. */
+export type FormatoDeAtendimento = "trilho";
 
 export type Template = {
   readonly id: string;
@@ -754,10 +753,10 @@ export const TEMPLATES: readonly Template[] = [
     nome: "Prata Telecom",
     categoria: "Provedor de internet",
     descricao:
-      "Azul e laranja da Prata Telecom, com o atendimento em quadro: colunas de conversas e cada atendimento aberto numa janela com menu lateral.",
+      "Azul e laranja da Prata Telecom, com a ficha do cliente em menu lateral e as conversas em lista ou em quadro.",
     fonteTexto: "jakarta",
     fonteTitulo: "jakarta",
-    atendimento: "janela",
+    atendimento: "trilho",
     forma: {
       ...SEM_RESPIRO,
       raios: ["6px", "10px", "14px", "18px"],

@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * O CLIENTE DO PROVEDOR na janela de atendimento: quem é, o que deve, o que pediu e como está a rede.
+ * O CLIENTE DO PROVEDOR na ficha do atendimento: quem é, o que deve, o que pediu e como está a rede.
  *
  * O CPF ou CNPJ que o cliente escreve na conversa identifica sozinho: o servidor o lê e, com um titular só,
  * a ficha abre. O campo abaixo é para quando ele não foi escrito ou deixou dúvida.

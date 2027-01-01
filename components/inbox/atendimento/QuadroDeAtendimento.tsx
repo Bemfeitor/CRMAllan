@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * O QUADRO DA INBOX no formato `janela`: as conversas em colunas, por quem está
+ * O QUADRO DA INBOX no formato `trilho` (`?ver=quadro`): as conversas em colunas, por quem está
  * com elas. Tocar num cartão chama o MESMO `onAbrir` da lista (`handleSelect`),
  * então URL, rascunho e voltar do navegador continuam sendo os da Inbox.
  *
@@ -24,11 +24,10 @@ import { montarQuadro, type CartaoDoQuadro } from "@/lib/inbox/quadro-de-atendim
 import { MagnifyingGlass } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
 
-export type Conversa = ConversationWithContact & ConversaDoPainel;
+type Conversa = ConversationWithContact & ConversaDoPainel;
 type Cartao = CartaoDoQuadro<Conversa>;
 
 interface Props {
-  selecionada: string | null;
   onAbrir: (id: string) => void;
   /** Os setores da organização: o cartão mostra o da conversa. */
   filas: ReadonlyArray<{ id: string; name: string }>;
@@ -42,11 +41,10 @@ function iniciais(nome: string): string {
   return ((partes[0]?.[0] ?? "") + (partes.length > 1 ? (partes.at(-1)?.[0] ?? "") : "")).toUpperCase() || "#";
 }
 
-export function CartaoDaConversa({ c, agora, setor, aberto, onAbrir }: {
+function CartaoDaConversa({ c, agora, setor, onAbrir }: {
   c: Cartao;
   agora: Date;
   setor: string | undefined;
-  aberto: boolean;
   onAbrir: (id: string) => void;
 }) {
   const t = useT();
@@ -58,14 +56,8 @@ export function CartaoDaConversa({ c, agora, setor, aberto, onAbrir }: {
   return (
     <button
       type="button"
-      data-cartao-do-quadro={c.id}
-      aria-current={aberto ? "true" : undefined}
       onClick={() => onAbrir(c.id)}
-      className={cn(
-        "flex w-full gap-3 rounded-lg border border-border bg-surface p-3 text-left shadow-xs transition-shadow hover:border-accent hover:shadow-md",
-        "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
-        aberto && "border-accent",
-      )}
+      className="flex w-full gap-3 rounded-lg border border-border bg-surface p-3 text-left shadow-xs transition-shadow hover:border-accent hover:shadow-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span className="relative h-10 w-10 shrink-0">
         <Avatar className="h-10 w-10">
@@ -108,7 +100,7 @@ export function CartaoDaConversa({ c, agora, setor, aberto, onAbrir }: {
   );
 }
 
-export function QuadroDeAtendimento({ selecionada, onAbrir, filas }: Props) {
+export function QuadroDeAtendimento({ onAbrir, filas }: Props) {
   const t = useT();
   const cache = useQueryClient();
   const [numero, setNumero] = useState("");
@@ -120,10 +112,10 @@ export function QuadroDeAtendimento({ selecionada, onAbrir, filas }: Props) {
   const { data: numeros } = useChannelSessions();
   const { conversas, agora, fuso, automaticoDaOrg, carregando, erro, truncado } = useConversasDoPainel<Conversa>(numero);
 
-  // Abrir ou fechar um atendimento costuma mudá-lo de coluna: não espera o próximo ciclo.
+  // Quem volta de um atendimento costuma tê-lo mudado de coluna: não espera o próximo ciclo.
   useEffect(() => {
     void cache.invalidateQueries({ queryKey: ["painel-de-atendimento"] });
-  }, [cache, selecionada]);
+  }, [cache]);
 
   const atendentes = useMemo(() => {
     const nomes = new Map<string, string>();
@@ -153,7 +145,7 @@ export function QuadroDeAtendimento({ selecionada, onAbrir, filas }: Props) {
   const abertos = quadro.emAndamento.length + quadro.emEspera.length + quadro.naAutomacao.length;
   const setorDe = (c: Conversa) => filas.find((f) => f.id === c.sector_id)?.name;
   const cartao = (c: Cartao) => (
-    <CartaoDaConversa key={c.id} c={c} agora={agora} setor={setorDe(c)} aberto={c.id === selecionada} onAbrir={onAbrir} />
+    <CartaoDaConversa key={c.id} c={c} agora={agora} setor={setorDe(c)} onAbrir={onAbrir} />
   );
   const colunas = [
     { id: "andamento", titulo: t("Em andamento"), itens: quadro.emAndamento, vazio: t("Nenhum atendimento em andamento.") },
@@ -178,8 +170,6 @@ export function QuadroDeAtendimento({ selecionada, onAbrir, filas }: Props) {
     <section
       aria-label={t("Quadro de atendimento")}
       data-testid="quadro-de-atendimento"
-      // Atrás da janela aberta nada recebe foco nem leitura.
-      inert={selecionada !== null}
       className="hidden h-[calc(100dvh-var(--faixas-de-cima,0px)-3.5rem-var(--space-6)-max(var(--space-6),var(--rodape-ocupado,0px)))] min-h-0 flex-col gap-3 md:flex"
     >
       <header className="flex flex-wrap items-center gap-2">
@@ -220,7 +210,7 @@ export function QuadroDeAtendimento({ selecionada, onAbrir, filas }: Props) {
               {(tags.includes(tag) || !tag ? tags : [tag, ...tags]).map((nome) => <option key={nome} value={nome}>{nome}</option>)}
             </select>
           )}
-          <Link href="/app/inbox?ver=lista" className={cn(CAMPO, "leading-9 font-medium hover:border-accent")}>
+          <Link href="/app/inbox" className={cn(CAMPO, "leading-9 font-medium hover:border-accent")}>
             {t("Ver em lista")}
           </Link>
         </div>

@@ -1,9 +1,8 @@
-/** Textos do quadro e da janela de atendimento (`components/inbox/atendimento`). */
+/** Textos do quadro e da ficha de atendimento (`components/inbox/atendimento`). */
 export const TEXTOS_ATENDIMENTO_EM_QUADRO = {
   "Prata Telecom": { es: "Prata Telecom" },
   "Provedor de internet": { es: "Proveedor de internet" },
-  "Azul e laranja da Prata Telecom, com o atendimento em quadro: colunas de conversas e cada atendimento aberto numa janela com menu lateral.": { es: "Azul y naranja de Prata Telecom, con la atención en tablero: columnas de conversaciones y cada atención abierta en una ventana con menú lateral." },
-  "Janela de atendimento": { es: "Ventana de atención" },
+  "Azul e laranja da Prata Telecom, com a ficha do cliente em menu lateral e as conversas em lista ou em quadro.": { es: "Azul y naranja de Prata Telecom, con la ficha del cliente en menú lateral y las conversaciones en lista o en tablero." },
   "Ver em quadro": { es: "Ver en tablero" },
   "Ver em lista": { es: "Ver en lista" },
   "Iniciado em": { es: "Iniciado el" },
@@ -20,8 +19,6 @@ export const TEXTOS_ATENDIMENTO_EM_QUADRO = {
   "Duração do atendimento": { es: "Duración de la atención" },
   "Tempo decorrido": { es: "Tiempo transcurrido" },
   "{d} dias {h} h {m} min {s} s": { es: "{d} días {h} h {m} min {s} s" },
-  "Fechar a janela não encerra o atendimento.": { es: "Cerrar la ventana no finaliza la atención." },
-  "Fechar janela": { es: "Cerrar ventana" },
   "Dados do atendimento": { es: "Datos de la atención" },
   "A ficha do assinante só pode ser consultada com o atendimento aberto e o contato identificado.": { es: "La ficha del abonado solo se puede consultar con la atención abierta y el contacto identificado." },
   "Suporte": { es: "Soporte" },
