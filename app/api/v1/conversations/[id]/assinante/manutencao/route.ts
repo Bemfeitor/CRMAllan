@@ -16,6 +16,7 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import { ACOES_DO_PROVEDOR, ehDoProvedor, pedeSenha } from "@/lib/isp/acoes";
 import { contextoIsp, semCache, type ContextoIsp } from "@/lib/isp/contexto";
 import { motivoDaFalha, perguntarAoLeitor } from "@/lib/isp/leitor";
+import { painel } from "@/lib/isp/painel";
 import { autorizado } from "@/lib/isp/pedido-humano";
 import { conferirSenha, situacaoDaSenha } from "@/lib/isp/senha-de-manutencao";
 import { lerVinculo } from "@/lib/isp/vinculo";
@@ -49,7 +50,7 @@ export async function GET(req: Request, ctx: Ctx): Promise<Response> {
     db ? Promise.all([
       situacaoDaSenha(db, c.orgId),
       db.query(
-        "select id,acao,estado,enviado from prata_copiloto.acoes where org=$1 and conversa=$2 and revisao=$3 order by enviado desc limit 10",
+        "select id,acao,estado,enviado from prata_copiloto.acoes where org=$1 and conversa=$2 and revisao=$3::bigint order by enviado desc limit 10",
         [c.orgId, c.conversationId, req.headers.get("x-isp-revisao")],
       ),
     ]).catch(() => null) : null,
@@ -83,7 +84,13 @@ export async function POST(req: Request, ctx: Ctx): Promise<Response> {
   try {
     const cliente = await lerVinculo(createAdminClient(), c.orgId, c.contactId);
     if (!cliente) return c.negar();
-    if (!(await ligadas(c, req.signal)).includes(acao)) return recusar("state_conflict", "Esta ação ainda não foi ligada no servidor do provedor.", 409);
+    // O contrato vem do corpo: o provedor confirma que ele é deste cliente antes de qualquer ação.
+    const [acoes, lido] = await Promise.all([
+      ligadas(c, req.signal),
+      perguntarAoLeitor(c.acesso, "painel", { "X-Customer": cliente, "X-Contract": contrato }, painel, req.signal, 8_000),
+    ]);
+    if (lido.contrato !== contrato) return c.negar();
+    if (!acoes.includes(acao)) return recusar("state_conflict", "Esta ação ainda não foi ligada no servidor do provedor.", 409);
     const dados = [c.orgId, c.conversationId, c.contactId, c.userId, req.headers.get("x-isp-revisao"), cliente, contrato];
     const { rows: [pode] } = await db.query(
       `select ${autorizado} as sim from (values($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5::bigint,$6::text,$7::text)) p(org,conversa,contato,usuario,revisao,cliente,contrato)`,
@@ -91,7 +98,8 @@ export async function POST(req: Request, ctx: Ctx): Promise<Response> {
     );
     if (!pode?.sim) return recusar("state_conflict", "Assuma a conversa antes de executar esta ação.", 409);
     if (pedeSenha(acao)) {
-      const conferencia = await conferirSenha(db, c.orgId, c.userId, senha ?? "");
+      if (!senha) return recusar("forbidden", "Senha de manutenção incorreta.", 403);
+      const conferencia = await conferirSenha(db, c.orgId, c.userId, senha);
       if (conferencia !== "certa") {
         registrar("isp.maintenance_password_refused", conferencia);
         if (conferencia === "sem_senha") return recusar("state_conflict", "Quem administra ainda não definiu a senha de manutenção.", 409);

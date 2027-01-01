@@ -1,6 +1,7 @@
 import type pg from "pg";
 import { acessoIsp } from "./acesso";
 import { perguntarAoLeitor } from "./leitor";
+import { logger } from "@/lib/logger";
 import { z } from "zod";
 const resposta = z
   .object({
@@ -111,7 +112,7 @@ export async function iniciarPedidos(pool: pg.Pool) {
       await executarPedido(pool);
       if (comAcoes) await executarAcao(pool);
     } catch {
-      console.warn("Copiloto: fila indisponível");
+      logger.warn("[copiloto] fila indisponível");
     } finally {
       ocupado = false;
     }
