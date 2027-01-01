@@ -1697,6 +1697,8 @@ export const AUDIT_ACTIONS = [
   // e em que ordem. O metadata traz a ordem e os escondidos — é o que responde
   // "por que a tela desta pessoa é diferente" sem arrastar nome nem telefone.
   "user.inbox_modules_updated",
+  // O modelo do painel de atendimento que a pessoa escolheu. Metadata: só o nome do modelo.
+  "user.service_panel_updated",
   // "Sincronizar agenda do celular" (#2736): o gesto de IMPORTAR em bloco a
   // agenda do aparelho pareado — mesmo porquê do `contacts.imported` de planilha
   // ("quem trouxe esta base, e quando"), agora com o número de qual conexão veio.
@@ -1942,6 +1944,11 @@ export const AUDIT_ACTIONS = [
   "isp.invoice_copy_read",
   // Desbloqueio de confiança pedido ao agente. Metadata leva o contrato e o resultado (liberada ou incerta).
   "isp.trust_unlock_requested",
+  // Ação do provedor pedida por uma pessoa (reiniciar, chamado...). Metadata: conversa, contrato, ação e resultado.
+  "isp.provider_action_requested",
+  // Senha de manutenção recusada, e troca dela por quem administra. A senha nunca entra na metadata.
+  "isp.maintenance_password_refused",
+  "isp.maintenance_password_changed",
   // Destino da venda Google por conta: cadastro/pausa, sem tokens nem dados do contato.
   "google_ads_purchase_destinations.updated",
   // O convite em aberto mandado pelo WhatsApp de um número conectado (#5714).

@@ -24,7 +24,7 @@ import { montarQuadro, type CartaoDoQuadro } from "@/lib/inbox/quadro-de-atendim
 import { MagnifyingGlass } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
 
-type Conversa = ConversationWithContact & ConversaDoPainel;
+export type Conversa = ConversationWithContact & ConversaDoPainel;
 type Cartao = CartaoDoQuadro<Conversa>;
 
 interface Props {
@@ -42,7 +42,7 @@ function iniciais(nome: string): string {
   return ((partes[0]?.[0] ?? "") + (partes.length > 1 ? (partes.at(-1)?.[0] ?? "") : "")).toUpperCase() || "#";
 }
 
-function CartaoDaConversa({ c, agora, setor, aberto, onAbrir }: {
+export function CartaoDaConversa({ c, agora, setor, aberto, onAbrir }: {
   c: Cartao;
   agora: Date;
   setor: string | undefined;

@@ -54,6 +54,7 @@ import { TrilhoDoContato } from "./atendimento/TrilhoDoContato";
 import { atendimentoDaConversa, useAtendimentos } from "@/hooks/inbox/useAtendimentos";
 import { PainelDoContatoAbas } from "./painel-do-contato-abas";
 import type { FormatoDeAtendimento } from "@/lib/aparencia/catalogo";
+import type { ModeloDoPainel } from "@/lib/inbox/modelo-do-painel";
 import {
   modulosPadrao,
   type IdModuloDaLateral,
@@ -107,6 +108,8 @@ interface Props {
    * abas. Ausente = as quatro abas de sempre (e sempre assim na gaveta do celular).
    */
   formato?: FormatoDeAtendimento | null;
+  /** Como as ações aparecem na janela: escolha da pessoa em Configurações. */
+  modeloDoPainel?: ModeloDoPainel;
   /** Fora da janela (lista), põe os dados do atendimento e o histórico no alto da aba Resumo. */
   dadosDoAtendimento?: boolean;
   /** O nome do departamento da conversa, para o cartão Atendimento da janela. */
@@ -1304,6 +1307,7 @@ export function CRMSidePanel({
   onAlternarRecolhido,
   modulosIniciais,
   formato = null,
+  modeloDoPainel = "atual",
   dadosDoAtendimento = false,
   setor = null,
   vendas = true,
@@ -2222,7 +2226,7 @@ export function CRMSidePanel({
     <aside
       className={
         formato === "janela"
-          ? "flex h-full min-w-0 overflow-hidden border-l border-border bg-background"
+          ? "@container h-full min-w-0 border-l border-border bg-background"
           : "flex h-full min-w-0 flex-col gap-4 overflow-x-hidden overflow-y-auto border-l border-border bg-background p-4"
       }
     >
@@ -2244,7 +2248,9 @@ export function CRMSidePanel({
         `lib/inbox/abas-do-contato.ts`.
       */}
       {formato === "janela" ? (
+        <div className="flex h-full min-w-0 overflow-hidden">
         <TrilhoDoContato
+          modelo={modeloDoPainel}
           identidade={identidade}
           topo={<DialogoDosModulos modulos={modulos} capacidades={capacidades} onSalvos={setModulos} />}
           aviso={avisoDaLeitura}
@@ -2260,6 +2266,7 @@ export function CRMSidePanel({
             financeiro: cobranca,
           }}
         />
+        </div>
       ) : (
       <PainelDoContatoAbas
         topo={

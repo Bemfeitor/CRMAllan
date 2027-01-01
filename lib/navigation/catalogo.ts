@@ -1246,6 +1246,16 @@ export const NAV_CATALOG = [
     section: "Sua conta",
   },
   {
+    href: "/app/settings/painel-de-atendimento",
+    label: "Modelo do painel de atendimento",
+    description: "Como as ações e o copiloto aparecem ao lado da conversa, do seu jeito.",
+    icon: "Headset",
+    group: "organizacao",
+    section: "Sua conta",
+    minRole: "agent",
+    capacidade: "provedor",
+  },
+  {
     href: "/app/settings/security",
     label: "Segurança",
     description: "Verificação em duas etapas, códigos de recuperação e sessões.",

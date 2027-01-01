@@ -41,6 +41,7 @@ import { TEXTOS_AGENDA_SERVICOS } from "./agenda-servicos";
 import { TEXTOS_PAINEL_GOOGLE_ADS } from "./painel-google-ads";
 import { TEXTOS_APARENCIA } from "./aparencia";
 import { TEXTOS_ATENDIMENTO_EM_QUADRO } from "./atendimento-em-quadro";
+import { TEXTOS_MODELOS_DO_PAINEL } from "./modelos-do-painel";
 import { TEXTOS_CHAT_DA_EQUIPE } from "./chat-da-equipe";
 import { TEXTOS_ATALHOS_EXTERNOS } from "./atalhos-externos";
 import { TEXTOS_FERRAMENTAS_EXTERNAS } from "./ferramentas-externas";
@@ -343,6 +344,7 @@ export const DICIONARIO: Traducoes = {
   "Este relatório foi salvo num formato que esta versão não sabe desenhar.": { es: "Este informe se guardó en un formato que esta versión no sabe mostrar." },
   ...TEXTOS_APARENCIA,
   ...TEXTOS_ATENDIMENTO_EM_QUADRO,
+  ...TEXTOS_MODELOS_DO_PAINEL,
   ...TEXTOS_CHAT_DA_EQUIPE,
   ...TEXTOS_ATALHOS_EXTERNOS,
   ...TEXTOS_FERRAMENTAS_EXTERNAS,

@@ -45,8 +45,10 @@ import { BarraDoAtendimento } from "./atendimento/BarraDoAtendimento";
 import { EnviarCobranca } from "./atendimento/EnviarCobranca";
 import type { CobrancaPronta } from "./composer/CobrancaPronta";
 import { LinkDoChatWeb } from "./atendimento/LinkDoChatWeb";
+import { ListaDeAtendimentos } from "@/components/inbox/atendimento/ListaDeAtendimentos";
 import { QuadroDeAtendimento } from "./atendimento/QuadroDeAtendimento";
 import type { FormatoDeAtendimento } from "@/lib/aparencia/catalogo";
+import type { ModeloDoPainel } from "@/lib/inbox/modelo-do-painel";
 import { gradeDoDesktop } from "@/lib/inbox/hierarquia-da-inbox";
 import { disposicaoDaTela, type LayoutDeExtensao } from "@/lib/extensions/layout";
 import type { ModuloDaLateral } from "@/lib/inbox/modulos-da-lateral";
@@ -367,6 +369,8 @@ interface InboxLayoutProps {
    * o quadro não aplica esses filtros. No celular nada muda.
    */
   formatoDeAtendimento?: FormatoDeAtendimento | null;
+  /** O modelo do painel que a pessoa escolheu. Só vale no formato `janela`. */
+  modeloDoPainel?: ModeloDoPainel;
 }
 
 export function InboxLayout(props: InboxLayoutProps = {}) {
@@ -384,6 +388,7 @@ function InboxNoEscopo({
   assinaHumanos = false,
   agoraInicial = null,
   formatoDeAtendimento = null,
+  modeloDoPainel = "atual",
 }: InboxLayoutProps = {}) {
   const t = useT();
   const { activeOrg, user } = useAuth();
@@ -976,6 +981,8 @@ function InboxNoEscopo({
    * quando um menu/diálogo de cima já usou a tecla (o Radix marca o evento).
    */
   const janelaAberta = emJanela && selectedId !== null;
+  // A coluna de ações existe só para provedor: sem ela, o modelo escolhido não muda nada.
+  const comAcoes = emJanela && modeloDoPainel !== "atual" && (activeOrg?.capacidades_ligadas ?? []).includes("provedor");
   // Quem só lê não gera link nem envia cobrança; grupo não tem um cliente para receber o link.
   const podeEnviarNaJanela = janelaAberta && podeAgirEmLote && !!conversaDoComposer && !!selectedConversation;
   const linkDoChatWeb =
@@ -990,7 +997,8 @@ function InboxNoEscopo({
   const aoLevar = (levou: boolean) => { if (levou) setFichaAberta(false); return levou; };
   const levarCobranca = (pronta: CobrancaPronta) => aoLevar(composerRef.current?.cobrancaNaResposta?.(pronta) ?? false);
   const levarFatura = (arquivos: File[]) => aoLevar(composerRef.current?.anexarNaResposta?.(arquivos) ?? false);
-  const enviosDaJanela = podeEnviarNaJanela ? { onCodigo: levarCobranca, onFatura: levarFatura } : undefined;
+  const levarTexto = (texto: string) => aoLevar(composerRef.current?.colocarNaResposta?.(texto) ?? false);
+  const enviosDaJanela = podeEnviarNaJanela ? { onCodigo: levarCobranca, onFatura: levarFatura, onTexto: levarTexto } : undefined;
   const setorDaConversa = filasDaOrganizacao?.data.find((f) => f.id === selectedConversation?.sector_id)?.name ?? null;
   const vendasNaLateral = !emJanela || mostraVendas(filasDaOrganizacao?.data ?? [], selectedConversation?.sector_id);
   const cobrancaDaJanela = podeEnviarNaJanela ? (
@@ -1309,9 +1317,15 @@ function InboxNoEscopo({
         "grid w-full grid-cols-1 max-md:relative max-md:h-[calc(100dvh-var(--faixas-de-cima,0px)-3.5rem-var(--space-6)-max(var(--space-6),var(--rodape-ocupado,0px)))]",
         selectedId
           ? [
-              "md:fixed md:inset-x-4 md:top-[calc(var(--faixas-de-cima,0px)+1rem)] md:bottom-4 md:z-[45] md:mx-auto md:w-auto md:max-w-[88rem]",
+              "md:fixed md:inset-x-4 md:top-[calc(var(--faixas-de-cima,0px)+1rem)] md:bottom-4 md:z-[45] md:mx-auto md:w-auto",
+              comAcoes ? "md:max-w-[120rem]" : "md:max-w-[88rem]",
               "md:grid-rows-[auto_minmax(0,1fr)] md:overflow-hidden md:rounded-xl md:border md:border-border md:bg-background md:shadow-xl md:outline-hidden",
-              painelRecolhido ? "xl:grid-cols-[minmax(0,1fr)_5rem]" : "xl:grid-cols-[minmax(0,1fr)_26rem]",
+              comAcoes
+                // Três colunas onde cabem; no notebook, recolher o painel traz a lista de clientes.
+                ? painelRecolhido
+                  ? "xl:grid-cols-[18rem_minmax(0,1fr)_5rem]"
+                  : "xl:grid-cols-[minmax(0,1fr)_44rem] 2xl:grid-cols-[17rem_minmax(0,1fr)_45rem]"
+                : painelRecolhido ? "xl:grid-cols-[minmax(0,1fr)_5rem]" : "xl:grid-cols-[minmax(0,1fr)_26rem]",
             ]
           : "md:hidden",
       ) : cn(
@@ -1363,6 +1377,12 @@ function InboxNoEscopo({
         `md` — onde as duas colunas cabem juntas e a regra não se aplica.
       */}
       {janelaAberta && <BarraDoAtendimento conversa={selectedConversation ?? null} onFechar={() => handleSelect(null)} acoes={linkDoChatWeb} />}
+      {janelaAberta && comAcoes && selectedId && (
+        <ListaDeAtendimentos
+          selecionada={selectedId} onAbrir={handleSelect} filas={filasDaOrganizacao?.data ?? []}
+          className={cn("hidden", painelRecolhido ? "xl:flex" : "2xl:flex")}
+        />
+      )}
       <ColunaDaInbox
         ref={listaRef}
         coluna="lista"
@@ -1601,6 +1621,7 @@ function InboxNoEscopo({
                 conversation={selectedConversation}
                 modulosIniciais={modulosDaLateral}
                 formato={emJanela ? "janela" : null}
+                modeloDoPainel={modeloDoPainel}
                 dadosDoAtendimento={formatoDeAtendimento === "janela"}
                 setor={setorDaConversa}
                 vendas={vendasNaLateral}
@@ -1795,6 +1816,7 @@ function InboxNoEscopo({
           onAlternarRecolhido={alternarPainelDoContato}
           modulosIniciais={modulosDaLateral}
           formato={emJanela ? "janela" : null}
+                modeloDoPainel={modeloDoPainel}
           dadosDoAtendimento={formatoDeAtendimento === "janela"}
           setor={setorDaConversa}
           vendas={vendasNaLateral}

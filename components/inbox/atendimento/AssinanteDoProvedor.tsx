@@ -12,9 +12,12 @@
  */
 
 import { useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
+import { AcoesDoAtendimento } from "./AcoesDoAtendimento";
+import { ColunaDeAcoesContext } from "./coluna-de-acoes";
 import {Copiloto} from "./Copiloto";
 import type {Triagem} from "@/lib/isp/copiloto";
 import { IncidentesExternos } from "./IncidentesExternos";
@@ -44,6 +47,7 @@ import { Barcode, FileText, IdentificationCard, MagnifyingGlass, QrCode } from "
 export interface EnviosDeCobranca {
   onCodigo: (cobranca: CobrancaPronta) => boolean;
   onFatura: (arquivos: File[]) => boolean;
+  onTexto?: (texto: string) => boolean;
 }
 
 interface Props {
@@ -188,6 +192,8 @@ function FichaDoProvedor({ conversationId, contactId, revisao, recebidaEm = null
   const fuso = useAuth().activeOrg?.timezone ?? "America/Sao_Paulo";
   const campo = useId();
   const secao = useContext(SecaoDaFichaContext);
+  // A coluna de ações fica à vista em qualquer aba: o painel que a alimenta não pode desmontar.
+  const coluna = useContext(ColunaDeAcoesContext);
   const mostra = (...abas: (typeof secao)[]) => secao === "tudo" || abas.includes(secao);
   const cache = useQueryClient();
   const base = `/api/v1/conversations/${conversationId}/assinante`;
@@ -452,20 +458,33 @@ function FichaDoProvedor({ conversationId, contactId, revisao, recebidaEm = null
 
   return (
     <div className="flex flex-col gap-3">
-      {mostra("inicio","financeiro","suporte","rede") && (
+      {(coluna || mostra("inicio","financeiro","suporte","rede")) && (
+        <div hidden={!mostra("inicio","financeiro","suporte","rede")}>
         <PainelDoAssinante
           mensagem={recebidaEm}
-          compacto={!mostra("inicio")}
+          compacto={!mostra("inicio") || coluna?.modelo === "situacao"}
           copiloto={secao==="tudo"?undefined:(p,id,agora,reler,confirmado,pendente)=>{
             const fs=a.faturas?.itens.filter(f=>f.contrato===id);
             const permitir=!daCopia&&!aoVivo.isError&&!aoVivo.isFetching&&intencao.data?.tema==="financeiro";
-            return <Copiloto key={[id,contactId,revisao,recebidaEm].join(":")} p={p} alvo={id} agora={agora} intencao={intencao.data}
+            const noCopiloto = coluna?.modelo === "copiloto";
+            const copiloto = <Copiloto key={[id,contactId,revisao,recebidaEm].join(":")} p={p} alvo={id} agora={agora} intencao={intencao.data}
              base={base} headers={cabecalhos} confirmado={confirmado} pendente={pendente}
              reler={()=>{reler();void consulta.refetch()}}
-             cobranca={secao==="financeiro"?<p>Confira os títulos abaixo.</p>:!fs?.length?<p>Confira os títulos na aba Financeiro.</p>:
+             cobranca={secao==="financeiro"&&!noCopiloto?<p>Confira os títulos abaixo.</p>:!fs?.length?<p>Confira os títulos na aba Financeiro.</p>:
              <details open={financeiro}><summary className="cursor-pointer font-semibold">{fs.length} em aberto neste contrato</summary>
              <ul className="mt-2 space-y-2">{fs.map(f=><LinhaDaFatura key={f.id} f={f} dinheiro={dinheiro} dia={dia} hoje={hoje} ocupada={segundaVia.isPending}
               semMeio={semMeio} envios={permitir?envios:undefined} onPedir={pedirSegundaVia}/>)}</ul></details>}/>;
+            if (!coluna) return copiloto;
+            return <>
+              {!noCopiloto && copiloto}
+              {coluna.alvo && createPortal(
+                <AcoesDoAtendimento
+                  key={[id, contactId, revisao].join(":")} coluna={coluna} p={p} contrato={id} agora={agora} hoje={hoje} confirmado={confirmado}
+                  pendente={pendente} tema={intencao.data?.tema ?? "geral"} copiloto={copiloto} faturas={fs ?? []}
+                  faturasAoVivo={!daCopia && !aoVivo.isError} chamados={a.chamados} ordens={a.ordens} base={base} headers={cabecalhos} chave={chave}
+                  reler={() => { reler(); void consulta.refetch(); }} pedir={envios && pedirSegundaVia} pedindo={segundaVia.isPending} escrever={envios?.onTexto}
+                />, coluna.alvo)}
+            </>;
           }}
           chave={chave} cliente={a.cliente} contratos={a.contratos} faturas={a.faturas} bloqueios={bloqueios} hoje={hoje}
           consultar={async (contrato, signal) =>
@@ -473,6 +492,7 @@ function FichaDoProvedor({ conversationId, contactId, revisao, recebidaEm = null
               signal, timeoutMs: PRAZO_MS, headers: { ...cabecalhos, "x-isp-contrato": contrato },
             })).data}
         />
+        </div>
       )}
       {secao !== "inicio" && <section aria-label={t("Cliente identificado")} className={CARTAO}>
         <div className="flex items-start gap-2">

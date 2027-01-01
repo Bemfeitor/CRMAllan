@@ -40,9 +40,49 @@ export async function executarPedido(pool: pg.Pool) {
     [p.id, estado],
   );
 }
+/** O que o provedor respondeu de uma ação. `link` só vem na troca de senha do Wi-Fi. */
+const respostaDaAcao = z
+  .object({
+    resultado: z.enum(["feita", "recusada", "desligada", "incerta"]),
+    link: z.string().url().startsWith("https://").max(500).nullish(),
+  })
+  .strict();
+/** Ação pedida no painel de atendimento. Falha depois do envio é `incerta`: nunca se repete sozinha. */
+export async function executarAcao(pool: pg.Pool) {
+  const {
+    rows: [p],
+  } = await pool.query(`update prata_copiloto.acoes p set estado='executando'
+ where id=(select id from prata_copiloto.acoes p where estado='fila' and enviado>now()-interval '10 seconds'
+ and ${autorizado} order by enviado limit 1 for update skip locked) and estado='fila' returning *`);
+  if (!p) return;
+  const cfg = acessoIsp(p.org, p.usuario);
+  let estado = "recusada",
+    retorno: string | null = null;
+  if (cfg)
+    try {
+      const r = await perguntarAoLeitor(
+        cfg,
+        "agente/acao",
+        { "X-Customer": p.cliente, "X-Contract": p.contrato, "X-Action": p.acao },
+        respostaDaAcao,
+        undefined,
+        23500,
+      );
+      estado = r.resultado;
+      retorno = (p.acao === "senha_wifi" && r.resultado === "feita" && r.link) || null;
+    } catch {
+      estado = "incerta";
+    }
+  await pool.query(
+    "update prata_copiloto.acoes set estado=$2,retorno=$3 where id=$1 and estado='executando'",
+    [p.id, estado, retorno],
+  );
+}
 export async function iniciarPedidos(pool: pg.Pool) {
   if (!process.env.ISP_LEITURA_JSON) return;
   if (!(await pool.query("select to_regclass('prata_copiloto.pedidos') as ok")).rows[0]?.ok) return;
+  // Instalação que ainda não recebeu `manutencao.sql` segue só com o desbloqueio.
+  const comAcoes = !!(await pool.query("select to_regclass('prata_copiloto.acoes') as ok")).rows[0]?.ok;
   let ocupado = false,
     i = 0;
   setInterval(async () => {
@@ -56,8 +96,20 @@ export async function iniciarPedidos(pool: pg.Pool) {
         await pool.query(
           "delete from prata_copiloto.pedidos where criado<now()-interval '30 days' or (estado='preparo' and criado<now()-interval '5 minutes')",
         );
+        if (comAcoes) {
+          await pool.query(
+            "update prata_copiloto.acoes set estado='incerta' where estado in ('fila','executando') and enviado<now()-interval '60 seconds'",
+          );
+          // O link da senha do Wi-Fi é de uso único: some assim que a tela teve tempo de buscá-lo.
+          await pool.query(
+            "update prata_copiloto.acoes set retorno=null where retorno is not null and enviado<now()-interval '2 minutes'",
+          );
+          await pool.query("delete from prata_copiloto.acoes where enviado<now()-interval '30 days'");
+          await pool.query("delete from prata_copiloto.tentativas where em<now()-interval '1 day'");
+        }
       }
       await executarPedido(pool);
+      if (comAcoes) await executarAcao(pool);
     } catch {
       console.warn("Copiloto: fila indisponível");
     } finally {
