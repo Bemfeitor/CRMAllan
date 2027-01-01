@@ -127,6 +127,25 @@ it("com o cliente salvo, falha do ERP oferece tentar de novo e não pede o CPF o
   expect(screen.getByRole("button", { name: "Tentar de novo" })).toBeTruthy();
 });
 
+it("mostra a porta e a medição histórica no suporte e mantém a instalação ao abrir Rede", async () => {
+  estado = identificado;
+  vi.mocked(apiClient.get).mockImplementation(async (url: string) =>
+    ({ data: url.endsWith("/instalacao") ? { contratos: [contrato], consulta: instante,
+      leitura: { contrato: contrato.id, sessao: "online", atualizacao: instante, rx: -16.54,
+        sinal_em: "2020-01-01T00:00:00Z", vinculo: "unico" },
+      porta: { olt: 1, slot: 0, pon: 12, onu: 26, total: 74, fora: 0 } }
+      : url.endsWith("/documento") ? documentoCoerente() : estado }) as never);
+  const trocar = montar("suporte");
+  await screen.findByText("OLT 1 · PON 12");
+  expect(screen.getByText("OLT 1 · PON 12").closest("[hidden]")).toBeNull();
+  expect(screen.getByText("Slot 0 · ONU 26").closest("[hidden]")).toBeNull();
+  expect(screen.getByText("Último registro").closest("[hidden]")).toBeNull();
+  expect(screen.getByText("Sem sinal").closest("[hidden]")).toBeNull();
+  trocar("rede");
+  expect(screen.getByText("OLT 1 · PON 12").closest("[hidden]")).toBeNull();
+  expect(vi.mocked(apiClient.get).mock.calls.filter(([u]) => u.endsWith("/instalacao"))).toHaveLength(2);
+});
+
 it("cada aba mostra o seu recorte da mesma consulta", async () => {
   estado = identificado;
   const trocar = montar("nenhuma");
