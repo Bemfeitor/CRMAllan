@@ -66,6 +66,29 @@ const montar = (secao: React.ContextType<typeof SecaoDaFichaContext>, envios?: E
   return (s: typeof secao) => rerender(tela(s));
 };
 
+it("o copiloto exibe o boleto do contrato e aguarda o clique do humano", async () => {
+  estado = identificado;
+  painel.consulta = new Date().toISOString();
+  painel.internet = "ativa";
+  const onCodigo = vi.fn(() => true);
+  vi.mocked(apiClient.get).mockImplementation(async (url: string) =>
+    ({data: url.endsWith("/documento") ? documentoCoerente() : url.endsWith("/painel") ? painel :
+      url.endsWith("/incidentes") ? {itens:[]} : url.endsWith("/copiloto") ? {tema:"financeiro",fonte:"Jev"} : identificado}) as never);
+  render(<QueryClientProvider client={new QueryClient()}>
+    <SecaoDaFichaContext.Provider value="inicio">
+      <AssinanteDoProvedor conversationId="c" contactId="k" revisao={1} recebidaEm={painel.consulta} envios={{onCodigo,onFatura:vi.fn()}} />
+    </SecaoDaFichaContext.Provider>
+  </QueryClientProvider>);
+  expect(await screen.findByText("Faturas e pagamentos")).toBeTruthy();
+  expect(await screen.findByRole("button",{name:"Enviar boleto"})).toBeTruthy();
+  expect(apiClient.post).not.toHaveBeenCalled();
+  expect(onCodigo).not.toHaveBeenCalled();
+  vi.mocked(apiClient.post).mockResolvedValueOnce({data:{forma:"pix",codigo:"teste"}});
+  fireEvent.click(screen.getByRole("button",{name:"Enviar Pix"}));
+  await waitFor(()=>expect(onCodigo).toHaveBeenCalledTimes(1));
+  expect(vi.mocked(apiClient.post).mock.calls[0]?.[1]).toEqual({fatura:"1",forma:"pix"});
+});
+
 it("sem achar pelo número pede o CPF, confere quem é e salva", async () => {
   vi.mocked(apiClient.post).mockResolvedValue({ data: { candidatos: [candidato] } });
   vi.mocked(apiClient.put).mockImplementation(async () => { estado = identificado; return {} as never; });
@@ -125,6 +148,25 @@ it("com o cliente salvo, falha do ERP oferece tentar de novo e não pede o CPF o
   expect(await screen.findByText("Provedor mudo.")).toBeTruthy();
   expect(screen.queryByLabelText("Informe o CPF ou CNPJ")).toBeNull();
   expect(screen.getByRole("button", { name: "Tentar de novo" })).toBeTruthy();
+});
+
+it("mostra a porta e a medição histórica no suporte e mantém a instalação ao abrir Rede", async () => {
+  estado = identificado;
+  vi.mocked(apiClient.get).mockImplementation(async (url: string) =>
+    ({ data: url.endsWith("/instalacao") ? { contratos: [contrato], consulta: instante,
+      leitura: { contrato: contrato.id, sessao: "online", atualizacao: instante, rx: -16.54,
+        sinal_em: "2020-01-01T00:00:00Z", vinculo: "unico" },
+      porta: { olt: 1, slot: 0, pon: 12, onu: 26, total: 74, fora: 0 } }
+      : url.endsWith("/documento") ? documentoCoerente() : estado }) as never);
+  const trocar = montar("suporte");
+  await screen.findByText("OLT 1 · PON 12");
+  expect(screen.getByText("OLT 1 · PON 12").closest("[hidden]")).toBeNull();
+  expect(screen.getByText("Slot 0 · ONU 26").closest("[hidden]")).toBeNull();
+  expect(screen.getByText("Último registro").closest("[hidden]")).toBeNull();
+  expect(screen.getByText("Sem sinal").closest("[hidden]")).toBeNull();
+  trocar("rede");
+  expect(screen.getByText("OLT 1 · PON 12").closest("[hidden]")).toBeNull();
+  expect(vi.mocked(apiClient.get).mock.calls.filter(([u]) => u.endsWith("/instalacao"))).toHaveLength(2);
 });
 
 it("cada aba mostra o seu recorte da mesma consulta", async () => {

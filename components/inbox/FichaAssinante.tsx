@@ -92,7 +92,7 @@ export function FichaAssinante({ consultar, automatico = false, bloqueios }: Pro
   return <section aria-label={t("Ficha do assinante")} className="space-y-3 rounded-lg border border-border bg-surface p-3 text-xs text-text">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h3 className="font-semibold">{t("Ficha do assinante")}</h3>
-      <span className="text-muted-foreground">{t("IXC · Somente leitura")}</span>
+      <span className="text-muted-foreground">{t("IXC e OLT · Somente leitura")}</span>
     </div>
     {dados && dados.contratos.length > 0 && <label className="block">
       {t("Instalação")}
@@ -115,17 +115,22 @@ export function FichaAssinante({ consultar, automatico = false, bloqueios }: Pro
               <dt>{t("Contrato")}</dt><dd>{t(linha.status)}</dd>
               <dt>{t("Plano cadastrado")}</dt><dd>{linha.plano || t("Não informado")}</dd>
             </>}
-            {mostra("cliente", "rede") && <><dt>{t("Internet no IXC")}</dt><dd>{t(internetDoContrato(linha, bloqueios?.[linha.id]))}</dd></>}
-            {mostra("rede") && <>
+            {mostra("cliente", "rede", "suporte") && <><dt>{t("Internet no IXC")}</dt><dd>{t(internetDoContrato(linha, bloqueios?.[linha.id]))}</dd></>}
+            {mostra("rede", "suporte") && <>
             <dt>{t("Sessão")}</dt><dd>{sessaoAtual && rede ? t(rede.sessao) : t("Sem leitura recente")}<br/><small>{hora(rede.atualizacao)}</small></dd>
-            <dt>{t("Potência RX")}</dt><dd>{rxAtual ? rede.rx + " dBm" : t("Sem leitura recente")}<br/><small>{hora(rede.sinal_em)}</small></dd>
+            <dt>{t("Potência RX")}</dt><dd>{rede.rx != null ? <><strong>{rede.rx.toLocaleString("pt-BR")} dBm</strong>{!rxAtual && <><br/><small className="text-muted-foreground">{t("Último registro")}</small></>}</> : t("Sem leitura recente")}<br/><small>{hora(rede.sinal_em)}</small></dd>
             </>}
-            {mostra("rede", "incidentes") && <>
-            <dt>{t("Porta óptica")}</dt><dd>{t(rotuloColetivo(dados, agora))}{["suspeita","recuperacao"].includes(situacaoColetiva(dados, agora)) && dados.coletivo
+            {mostra("rede", "suporte") && <>
+            <dt>{t("Porta óptica")}</dt><dd>{dados.porta ? <>
+              <strong>OLT {dados.porta.olt} · PON {dados.porta.pon}</strong><br/>
+              <small>Slot {dados.porta.slot} · ONU {dados.porta.onu}</small>
+              {dados.porta.total != null && dados.porta.fora != null && <><br/><small>{dados.porta.fora} {t("de")} {dados.porta.total} {t("fora nas últimas 2 h")}</small></>}
+            </> : t("Sem identificação")}</dd>
+            <dt>{t("Situação da porta")}</dt><dd>{t(rotuloColetivo(dados, agora))}{["suspeita","recuperacao"].includes(situacaoColetiva(dados, agora)) && dados.coletivo
               ? <><br/><small>{dados.coletivo.afetados} {t("acessos na porta")} · {dados.coletivo.portas} {t("porta(s)")} · {t("desde")} {hora(dados.coletivo.inicio)}</small></> : null}</dd>
             </>}
           </dl>
-          {mostra("rede", "incidentes") && <p className="mt-2 rounded-md border border-border p-2">{partesDaOrientacao(dados, agora).map(p => t(p)).join(" ")}</p>}
+          {mostra("rede", "suporte") && <p className="mt-2 rounded-md border border-border p-2">{partesDaOrientacao(dados, agora).map(p => t(p)).join(" ")}</p>}
           <button type="button" className={"mt-2 " + botao} onClick={() => void copiar()}>
             {t("Copiar resumo para transferência")}
           </button>

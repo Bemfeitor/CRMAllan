@@ -1,5 +1,6 @@
 import type pg from "pg";
 import { z } from "zod";
+import { painel } from "./painel";
 
 const id = z.string().uuid();
 const papeis = z.object({
@@ -17,6 +18,9 @@ const espelho = z.object({
   historico: z.object({ amostras_24h: z.number().int().nonnegative(), offline_24h: z.number().int().nonnegative() }).strict().nullable().optional(),
 }).strict().or(semFicha);
 const suporte = z.object({
+  diagnostico: painel.pick({ wifi:true, quedas:true, regiao:true, consulta:true }).extend({
+    sinal_em: z.string().datetime().nullable(),
+  }).strict().optional(),
   resultado: z.literal("consulta_ao_vivo"), sessao, rx: z.number().min(-60).max(0).nullable(),
 }).strict().or(semFicha);
 

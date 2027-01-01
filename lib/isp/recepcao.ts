@@ -318,7 +318,7 @@ function textoDoAviso(a: {
       : [`Aproveitando a consulta, vi que consta uma fatura em aberto com vencimento em ${venc} no valor ${atualizado}de ${valor}.`]),
     "",
     a.ativa
-      ? `Sua internet continua funcionando normalmente, tá? Só deixo o lembrete amigo de que ${lembrete}`
+      ? `Seu contrato consta liberado no sistema. ${lembrete}`
       : `Só deixo o lembrete amigo de que ${lembrete}`,
     "",
     a.forma
@@ -378,7 +378,7 @@ export async function prepararAvisoDeAtraso(
       cobranca: {
         resultado: "pronta", texto, codigo, cartao: cobrada?.cartao ?? null, pdf: null,
         // Sem código a conversa vai para uma pessoa: oferecer o PDF ali atrasaria a passagem.
-        pergunta: codigo && f.boleto ? PERGUNTA_DO_PDF : null,
+        pergunta: null,
       },
     };
   } catch (causa) {

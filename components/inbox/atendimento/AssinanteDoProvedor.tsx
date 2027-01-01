@@ -15,6 +15,9 @@ import { useContext, useEffect, useId, useRef, useState, type FormEvent, type Re
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
+import {Copiloto} from "./Copiloto";
+import type {Triagem} from "@/lib/isp/copiloto";
+import { IncidentesExternos } from "./IncidentesExternos";
 import { FichaAssinante } from "@/components/inbox/FichaAssinante";
 import { PainelDoAssinante } from "@/components/inbox/atendimento/PainelDoAssinante";
 import { SecaoDaFichaContext } from "@/components/inbox/atendimento/TrilhoDoContato";
@@ -53,7 +56,7 @@ interface Props {
 }
 
 const PRAZO_MS = 14_000;
-const ABAS_DA_INSTALACAO = ["cliente", "rede", "incidentes"] as const;
+const ABAS_DA_INSTALACAO = ["cliente", "rede", "suporte"] as const;
 const CARTAO = "flex flex-col gap-3 rounded-lg border border-border bg-surface p-3 text-sm text-text";
 
 const CHAMADO: Record<string, string> = {
@@ -168,7 +171,18 @@ function LinhaDaFatura({ f, dinheiro, dia, hoje, ocupada, semMeio, envios, onPed
   );
 }
 
-export function AssinanteDoProvedor({ conversationId, contactId, revisao, recebidaEm = null, envios }: Props) {
+export function AssinanteDoProvedor(props: Props) {
+  const aba=useContext(SecaoDaFichaContext);
+  const central=aba==="incidentes";
+  return <>
+    {(central || ((aba==="inicio"||aba==="suporte") && props.recebidaEm)) &&
+      <IncidentesExternos key={props.conversationId+":"+props.revisao} id={props.conversationId} contato={props.contactId}
+        revisao={String(props.revisao)} mensagem={props.recebidaEm} compacto={!central}/>}
+    <div className={central?"hidden":"contents"} hidden={central}><FichaDoProvedor {...props}/></div>
+  </>;
+}
+
+function FichaDoProvedor({ conversationId, contactId, revisao, recebidaEm = null, envios }: Props) {
   const t = useT();
   const idioma = useTagDeIdioma();
   const fuso = useAuth().activeOrg?.timezone ?? "America/Sao_Paulo";
@@ -206,8 +220,14 @@ export function AssinanteDoProvedor({ conversationId, contactId, revisao, recebi
   const podeDever = !!copia && (!copia.faturas || copia.faturas.total > copia.faturas.itens.length ||
     copia.faturas.itens.some((f) => vencida(f.vencimento, hoje)));
   const [atualizacaoPedida, setAtualizacaoPedida] = useState(false);
+  const intencao=useQuery({
+    queryKey:[...chave,"copiloto",recebidaEm],enabled:!!recebidaEm&&secao!=="tudo"&&secao!=="nenhuma",
+    staleTime:120000,gcTime:120000,retry:false,refetchOnWindowFocus:false,
+    queryFn:async({signal})=>(await apiClient.get<{data:Triagem}>(base+"/copiloto",{...opcoes,signal,timeoutMs:4500})).data
+  });
+  const financeiro=!!intencao.data&&["financeiro","confianca","pagamento"].includes(intencao.data.tema);
   const querAoVivo = consulta.data?.estado === "identificado" &&
-    (atualizacaoPedida || podeDever || (!!copia && ["financeiro", "suporte", "tudo"].includes(secao)));
+    (atualizacaoPedida || financeiro || podeDever || (!!copia && ["financeiro", "suporte", "tudo"].includes(secao)));
   const aoVivo = useQuery({
     // A leitura vale só para a ficha que a pediu: trocado o cliente, a do anterior não reaparece.
     queryKey: [...chave, "ao-vivo", consulta.dataUpdatedAt],
@@ -432,8 +452,21 @@ export function AssinanteDoProvedor({ conversationId, contactId, revisao, recebi
 
   return (
     <div className="flex flex-col gap-3">
-      {mostra("inicio") && (
+      {mostra("inicio","financeiro","suporte","rede") && (
         <PainelDoAssinante
+          mensagem={recebidaEm}
+          compacto={!mostra("inicio")}
+          copiloto={secao==="tudo"?undefined:(p,id,agora,reler,confirmado,pendente)=>{
+            const fs=a.faturas?.itens.filter(f=>f.contrato===id);
+            const permitir=!daCopia&&!aoVivo.isError&&!aoVivo.isFetching&&intencao.data?.tema==="financeiro";
+            return <Copiloto key={[id,contactId,revisao,recebidaEm].join(":")} p={p} alvo={id} agora={agora} intencao={intencao.data}
+             base={base} headers={cabecalhos} confirmado={confirmado} pendente={pendente}
+             reler={()=>{reler();void consulta.refetch()}}
+             cobranca={secao==="financeiro"?<p>Confira os títulos abaixo.</p>:!fs?.length?<p>Confira os títulos na aba Financeiro.</p>:
+             <details open={financeiro}><summary className="cursor-pointer font-semibold">{fs.length} em aberto neste contrato</summary>
+             <ul className="mt-2 space-y-2">{fs.map(f=><LinhaDaFatura key={f.id} f={f} dinheiro={dinheiro} dia={dia} hoje={hoje} ocupada={segundaVia.isPending}
+              semMeio={semMeio} envios={permitir?envios:undefined} onPedir={pedirSegundaVia}/>)}</ul></details>}/>;
+          }}
           chave={chave} cliente={a.cliente} contratos={a.contratos} faturas={a.faturas} bloqueios={bloqueios} hoje={hoje}
           consultar={async (contrato, signal) =>
             (await apiClient.get<{ data: Painel }>(`${base}/painel`, {
@@ -486,6 +519,18 @@ export function AssinanteDoProvedor({ conversationId, contactId, revisao, recebi
         </Cartao>
       )}
 
+      {/* Aberta uma vez, fica montada: trocar de aba não pode refazer a consulta nem perder o contrato escolhido. */}
+      {fichaVista && <div hidden={!mostra(...ABAS_DA_INSTALACAO)}>
+        <FichaAssinante
+          automatico
+          bloqueios={bloqueios}
+          consultar={async (id, signal) =>
+            (await apiClient.get<{ data: Ficha }>(`/api/v1/conversations/${conversationId}/instalacao`, {
+              signal, timeoutMs: PRAZO_MS, headers: { ...cabecalhos, ...(id ? { "x-isp-contrato": id } : {}) },
+            })).data}
+        />
+      </div>}
+
       {mostra("suporte") && (
         <>
           <Cartao titulo={t("Chamados no provedor")} acao={atualizar}>
@@ -521,17 +566,7 @@ export function AssinanteDoProvedor({ conversationId, contactId, revisao, recebi
         </>
       )}
 
-      {/* Aberta uma vez, fica montada: trocar de aba não pode refazer a consulta nem perder o contrato escolhido. */}
-      {fichaVista && <div hidden={!mostra(...ABAS_DA_INSTALACAO)}>
-        <FichaAssinante
-          automatico
-          bloqueios={bloqueios}
-          consultar={async (id, signal) =>
-            (await apiClient.get<{ data: Ficha }>(`/api/v1/conversations/${conversationId}/instalacao`, {
-              signal, timeoutMs: PRAZO_MS, headers: { ...cabecalhos, ...(id ? { "x-isp-contrato": id } : {}) },
-            })).data}
-        />
-      </div>}
+
       <p className="text-xs text-text-muted">{t("Dados do IXC em")} {hora(a.consulta)} · {t("somente leitura")}</p>
     </div>
   );

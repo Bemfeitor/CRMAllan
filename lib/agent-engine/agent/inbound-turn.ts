@@ -292,7 +292,10 @@ import {
   montarBlocoDePassagemDoRoteador,
   textoDaPassagemAoCliente,
 } from './passagem-do-roteador';
-import { consultarDoTurno, papelDoTurno } from '@/lib/isp/agentes';
+import { servicos, classificarServico } from '@/lib/isp/consulta-externa';
+import {triagem as triagemIsp} from "@/lib/isp/triagem-jev";
+import { relacionados } from '@/lib/isp/incidentes';
+import { acessoDoTurno, consultarDoTurno, papelDoTurno } from '@/lib/isp/agentes';
 import { blocoDoReconhecimento, reconhecerNumero } from '@/lib/isp/reconhecimento';
 import { ferramentasDaRecepcao, type MotorDaRecepcao } from '@/lib/isp/ferramentas-da-recepcao';
 import type { ApresentacaoDaMensagem } from '@/lib/messaging/apresentacao-da-mensagem';
@@ -7027,13 +7030,38 @@ async function executarTurnoDoAgente(
       agente: agentConfig.agentId, roteador: routed.routerId,
     };
     const papel = papelDoTurno(turnoIsp);
+    const copilotoIsp=papel?triagemIsp(tenantId,[currentInboundText??""]).catch(()=>null):null;
+    if (papel) {
+      const textoServico=(currentInboundText??'').slice(0,600);
+      const foco=relacionados(textoServico);
+      const lerServicos=async (nomes:string[])=>{
+        try {
+          const resumo=await servicos(acessoDoTurno(turnoIsp),true);
+          return resumo.itens.filter(x=>nomes.includes(x.nome)).map(({nome,estado,oficial,prata,vps})=>({nome,estado,oficial,prata,vps}));
+        } catch { return []; }
+      };
+      let contexto='';
+      if(foco.length){
+        const [classe,leituras]=await Promise.all([classificarServico(tenantId,textoServico).catch(()=>null),lerServicos(foco.map(x=>x.nome))]);
+        if(classe && classe.classe!=='outro') contexto=' Dados da última coleta para a menção atual: '+JSON.stringify(leituras);
+      }
+      rawTools.consultar_incidente_externo=tool({
+        description:'Consulte ao suspeitar de falha em um site ou aplicativo. Use o nome do serviço. Testes HTTPS não comprovam a operação de funções internas. Não atribua causa apenas pelo teste de acesso. Falha somente na Prata pede análise de rota. Sem leitura não significa normal.'+contexto,
+        inputSchema:z.object({servico:z.string().min(1).max(80)}).strict(),
+        execute:async({servico}:{servico:string})=>{
+          const dados=await lerServicos(relacionados(servico).map(x=>x.nome));
+          return dados.length?{dados}:{resultado:'sem_leitura'};
+        },
+      });
+    }
     if (papel) {
       const nome = papel === 'resumo' ? 'consultar_resumo_do_acesso' : 'diagnosticar_acesso_atual';
       let solicitado = false;
+      const demandaIsp=await copilotoIsp;
       rawTools[nome] = tool({
-        description: papel === 'resumo'
+        description: (demandaIsp&&demandaIsp.tema!=="geral"?"Hipótese de assunto: "+demandaIsp.tema+". Confirme pelos dados. A classificação nunca autoriza uma ação, cobrança ou desbloqueio. ":"")+(papel === 'resumo'
           ? 'Consulta resumo recente do assinante confirmado. Para suporte, use transfer_to_agent. Título aberto não significa atraso.'
-          : 'Lê sessão e sinal do contrato confirmado após transferência. Dados incertos exigem atendimento humano. Sem alterações.',
+          : 'Após transferência, consulta sessão, potência RX em dBm, Wi-Fi, quedas em 24 h e indício coletivo do contrato confirmado. Leituras são estimativas quando a fonte é leituras. Nulo significa indisponível. Não afirme causa nem falha coletiva confirmada. Dados incertos exigem atendimento humano. Sem alterações.'),
         inputSchema: z.object({}).strict(),
         execute: async () => {
           if (solicitado) return { resultado: 'ja_consultado' };

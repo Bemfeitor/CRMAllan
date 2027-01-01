@@ -66,7 +66,7 @@ const DIREITO: Record<SituacaoDaConfianca, string> = {
 };
 
 const INTERROMPIDA = "O cliente escreveu de novo ou uma pessoa assumiu. Não envie mais nada e encerre agora.";
-const AGUARDAR_PDF = "O sistema também já perguntou se ele deseja o PDF da fatura. Não escreva nada agora: encerre e aguarde a resposta.";
+const RETOMAR_PEDIDO = "Retome a primeira demanda do cliente, mesmo que tenha informado o CPF depois dela. Não ofereça PDF nem repita a cobrança sem pedido. Se o motivo inicial foi técnico e o contrato está liberado, siga a triagem técnica agora.";
 
 const comOrientacao = <R extends keyof typeof ORIENTACAO>(resultado: R) => ({ resultado, orientacao: ORIENTACAO[resultado] });
 
@@ -97,7 +97,7 @@ export function ferramentasDaRecepcao({ pool, turno, registrar, enviar }: MotorD
         if (a.resultado !== "em_atraso") {
           return { ...titular, financeiro, orientacao: {
             sem_resposta: "O financeiro não respondeu. Não diga que está em dia nem que há atraso.",
-            em_dia: "Sem fatura em atraso. Confirme o primeiro nome e siga com o pedido do cliente. Não cite fatura a vencer sem ele perguntar.",
+            em_dia: "Sem fatura em atraso. Confirme o primeiro nome e siga com o pedido do cliente. Não mencione fatura, vencimento ou pagamento sem ele perguntar. Retome a primeira demanda, mesmo que o CPF tenha vindo depois.",
             bloqueado_sem_atraso: `A internet consta bloqueada sem fatura vencida. ${AVISAR_E_PASSAR}`,
           }[a.resultado] };
         }
@@ -126,7 +126,7 @@ export function ferramentasDaRecepcao({ pool, turno, registrar, enviar }: MotorD
         }
         return { ...titular, financeiro, aviso_de_atraso: desfecho, ...aviso, orientacao:
           `O cliente JÁ recebeu o aviso com vencimento, valor e código${a.bloqueada ? ", e já sabe do bloqueio" : ""}. ` +
-          `Não repita nada disso. ${a.cobranca.pergunta ? AGUARDAR_PDF : "Siga com o pedido dele; se ainda não disse, encerre e aguarde: o aviso já ofereceu ajuda."}` };
+          `Não repita nada disso. ${RETOMAR_PEDIDO}` };
       },
     }),
     consultar_financeiro: tool({

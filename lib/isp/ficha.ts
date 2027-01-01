@@ -12,6 +12,11 @@ export const contrato = z.object({
 export const ficha = z.object({
   contratos: z.array(contrato).max(100),
   consulta: z.string().datetime(),
+  porta: z.object({
+    olt: z.number().int().positive(), slot: z.number().int().nonnegative(),
+    pon: z.number().int().nonnegative(), onu: z.number().int().nonnegative(),
+    total: z.number().int().nonnegative().nullable(), fora: z.number().int().nonnegative().nullable(),
+  }).strict().optional(),
   leitura: z.object({
     contrato: id,
     sessao: z.enum(["online","offline","indefinida"]),
@@ -35,7 +40,7 @@ export function validarFicha(raw: unknown, escolha: string | null) {
   const data = ficha.parse(raw);
   const ids = new Set(data.contratos.map(c => c.id));
   if (ids.size !== data.contratos.length || (data.leitura?.contrato ?? null) !== escolha ||
-      (escolha && !ids.has(escolha)) || (!escolha && data.coletivo)) throw Error("vinculo");
+      (escolha && !ids.has(escolha)) || (!escolha && (data.coletivo || data.porta))) throw Error("vinculo");
   return data;
 }
 export type Bloqueio = "atraso" | "manual";

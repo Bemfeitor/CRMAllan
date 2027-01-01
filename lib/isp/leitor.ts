@@ -29,7 +29,7 @@ const ALTERA = "agente/confianca/liberar";
  */
 export async function perguntarAoLeitor<T>(
   acesso: AcessoIsp,
-  caminho: "identificar" | "assinante" | "cobranca" | "instalacao" | "painel"
+  caminho: "identificar" | "assinante" | "cobranca" | "instalacao" | "painel" | "servicos" | "agente/servicos"
     // As do agente de IA: a ponte só abre estas ao processo dele, com resposta reduzida.
     | "agente/identificar" | "agente/financeiro" | "agente/cobranca" | "agente/confianca" | typeof ALTERA,
   cabecalhos: Record<string, string>,

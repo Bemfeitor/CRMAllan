@@ -233,6 +233,7 @@ export async function startWorker(
   const workerId = `agent-engine-${hostname()}-${process.pid}`;
 
   await assertHarnessSchema(pool);
+  void import("@/lib/isp/pedido-humano").then(m=>m.iniciarPedidos(pool)).catch(()=>console.warn("Fila do copiloto indisponível"));
 
   // Self-host limpo: sem ponteiro platform, TODO inbound_turn morre. O seed só
   // age quando não existe ponteiro nenhum (regra dura nº 10 — nunca move
