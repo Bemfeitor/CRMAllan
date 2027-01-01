@@ -15,6 +15,7 @@ import { useContext, useEffect, useId, useRef, useState, type FormEvent, type Re
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
+import { IncidentesExternos } from "./IncidentesExternos";
 import { FichaAssinante } from "@/components/inbox/FichaAssinante";
 import { PainelDoAssinante } from "@/components/inbox/atendimento/PainelDoAssinante";
 import { SecaoDaFichaContext } from "@/components/inbox/atendimento/TrilhoDoContato";
@@ -53,7 +54,7 @@ interface Props {
 }
 
 const PRAZO_MS = 14_000;
-const ABAS_DA_INSTALACAO = ["cliente", "rede", "incidentes", "suporte"] as const;
+const ABAS_DA_INSTALACAO = ["cliente", "rede", "suporte"] as const;
 const CARTAO = "flex flex-col gap-3 rounded-lg border border-border bg-surface p-3 text-sm text-text";
 
 const CHAMADO: Record<string, string> = {
@@ -168,7 +169,18 @@ function LinhaDaFatura({ f, dinheiro, dia, hoje, ocupada, semMeio, envios, onPed
   );
 }
 
-export function AssinanteDoProvedor({ conversationId, contactId, revisao, recebidaEm = null, envios }: Props) {
+export function AssinanteDoProvedor(props: Props) {
+  const aba=useContext(SecaoDaFichaContext);
+  const central=aba==="incidentes";
+  return <>
+    {(central || ((aba==="inicio"||aba==="suporte") && props.recebidaEm)) &&
+      <IncidentesExternos key={props.conversationId+":"+props.revisao} id={props.conversationId} contato={props.contactId}
+        revisao={String(props.revisao)} mensagem={props.recebidaEm} compacto={!central}/>}
+    <div className={central?"hidden":"contents"} hidden={central}><FichaDoProvedor {...props}/></div>
+  </>;
+}
+
+function FichaDoProvedor({ conversationId, contactId, revisao, recebidaEm = null, envios }: Props) {
   const t = useT();
   const idioma = useTagDeIdioma();
   const fuso = useAuth().activeOrg?.timezone ?? "America/Sao_Paulo";

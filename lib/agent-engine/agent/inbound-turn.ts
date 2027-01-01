@@ -292,7 +292,9 @@ import {
   montarBlocoDePassagemDoRoteador,
   textoDaPassagemAoCliente,
 } from './passagem-do-roteador';
-import { consultarDoTurno, papelDoTurno } from '@/lib/isp/agentes';
+import { servicos, classificarServico } from '@/lib/isp/consulta-externa';
+import { relacionados } from '@/lib/isp/incidentes';
+import { acessoDoTurno, consultarDoTurno, papelDoTurno } from '@/lib/isp/agentes';
 import { blocoDoReconhecimento, reconhecerNumero } from '@/lib/isp/reconhecimento';
 import { ferramentasDaRecepcao, type MotorDaRecepcao } from '@/lib/isp/ferramentas-da-recepcao';
 import type { ApresentacaoDaMensagem } from '@/lib/messaging/apresentacao-da-mensagem';
@@ -7027,6 +7029,29 @@ async function executarTurnoDoAgente(
       agente: agentConfig.agentId, roteador: routed.routerId,
     };
     const papel = papelDoTurno(turnoIsp);
+    if (papel) {
+      const textoServico=(currentInboundText??'').slice(0,600);
+      const foco=relacionados(textoServico);
+      const lerServicos=async (nomes:string[])=>{
+        try {
+          const resumo=await servicos(acessoDoTurno(turnoIsp),true);
+          return resumo.itens.filter(x=>nomes.includes(x.nome)).map(({nome,estado,oficial,prata,vps})=>({nome,estado,oficial,prata,vps}));
+        } catch { return []; }
+      };
+      let contexto='';
+      if(foco.length){
+        const [classe,leituras]=await Promise.all([classificarServico(tenantId,textoServico).catch(()=>null),lerServicos(foco.map(x=>x.nome))]);
+        if(classe && classe.classe!=='outro') contexto=' Dados da última coleta para a menção atual: '+JSON.stringify(leituras);
+      }
+      rawTools.consultar_incidente_externo=tool({
+        description:'Consulte ao suspeitar de falha em um site ou aplicativo. Use o nome do serviço. Testes HTTPS não comprovam a operação de funções internas. Não atribua causa apenas pelo teste de acesso. Falha somente na Prata pede análise de rota. Sem leitura não significa normal.'+contexto,
+        inputSchema:z.object({servico:z.string().min(1).max(80)}).strict(),
+        execute:async({servico}:{servico:string})=>{
+          const dados=await lerServicos(relacionados(servico).map(x=>x.nome));
+          return dados.length?{dados}:{resultado:'sem_leitura'};
+        },
+      });
+    }
     if (papel) {
       const nome = papel === 'resumo' ? 'consultar_resumo_do_acesso' : 'diagnosticar_acesso_atual';
       let solicitado = false;

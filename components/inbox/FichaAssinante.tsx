@@ -120,7 +120,7 @@ export function FichaAssinante({ consultar, automatico = false, bloqueios }: Pro
             <dt>{t("Sessão")}</dt><dd>{sessaoAtual ? t(rede.sessao) : t("Sem leitura recente")}<br/><small>{hora(rede.atualizacao)}</small></dd>
             <dt>{t("Potência RX")}</dt><dd>{rede.rx != null ? <><strong>{rede.rx.toLocaleString("pt-BR")} dBm</strong>{!rxAtual && <><br/><small className="text-muted-foreground">{t("Último registro")}</small></>}</> : t("Sem leitura recente")}<br/><small>{hora(rede.sinal_em)}</small></dd>
             </>}
-            {mostra("rede", "incidentes", "suporte") && <>
+            {mostra("rede", "suporte") && <>
             <dt>{t("Porta óptica")}</dt><dd>{dados.porta ? <>
               <strong>OLT {dados.porta.olt} · PON {dados.porta.pon}</strong><br/>
               <small>Slot {dados.porta.slot} · ONU {dados.porta.onu}</small>
@@ -130,7 +130,7 @@ export function FichaAssinante({ consultar, automatico = false, bloqueios }: Pro
               ? <><br/><small>{dados.coletivo.afetados} {t("acessos na porta")} · {dados.coletivo.portas} {t("porta(s)")} · {t("desde")} {hora(dados.coletivo.inicio)}</small></> : null}</dd>
             </>}
           </dl>
-          {mostra("rede", "incidentes", "suporte") && <p className="mt-2 rounded-md border border-border p-2">{partesDaOrientacao(dados, agora).map(p => t(p)).join(" ")}</p>}
+          {mostra("rede", "suporte") && <p className="mt-2 rounded-md border border-border p-2">{partesDaOrientacao(dados, agora).map(p => t(p)).join(" ")}</p>}
           <button type="button" className={"mt-2 " + botao} onClick={() => void copiar()}>
             {t("Copiar resumo para transferência")}
           </button>

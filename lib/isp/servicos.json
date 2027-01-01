@@ -1,0 +1,405 @@
+[
+  {
+    "id": 1,
+    "nome": "WhatsApp",
+    "host": "www.whatsapp.com",
+    "aliases": [
+      "whats",
+      "zap"
+    ],
+    "status": ""
+  },
+  {
+    "id": 2,
+    "nome": "Instagram",
+    "host": "www.instagram.com",
+    "aliases": [
+      "insta"
+    ],
+    "status": ""
+  },
+  {
+    "id": 3,
+    "nome": "Facebook",
+    "host": "www.facebook.com",
+    "aliases": [
+      "face"
+    ],
+    "status": ""
+  },
+  {
+    "id": 4,
+    "nome": "Messenger",
+    "host": "www.messenger.com",
+    "aliases": [],
+    "status": ""
+  },
+  {
+    "id": 5,
+    "nome": "TikTok",
+    "host": "www.tiktok.com",
+    "aliases": [
+      "tik tok"
+    ],
+    "status": ""
+  },
+  {
+    "id": 6,
+    "nome": "X",
+    "host": "x.com",
+    "aliases": [
+      "twitter",
+      "x.com"
+    ],
+    "status": ""
+  },
+  {
+    "id": 7,
+    "nome": "Telegram",
+    "host": "telegram.org",
+    "aliases": [],
+    "status": ""
+  },
+  {
+    "id": 8,
+    "nome": "Discord",
+    "host": "discord.com",
+    "aliases": [],
+    "status": "discordstatus.com"
+  },
+  {
+    "id": 9,
+    "nome": "YouTube",
+    "host": "www.youtube.com",
+    "aliases": [
+      "you tube"
+    ],
+    "status": ""
+  },
+  {
+    "id": 10,
+    "nome": "Netflix",
+    "host": "www.netflix.com",
+    "aliases": [],
+    "status": ""
+  },
+  {
+    "id": 11,
+    "nome": "Prime Video",
+    "host": "www.primevideo.com",
+    "aliases": [
+      "primevideo"
+    ],
+    "status": ""
+  },
+  {
+    "id": 12,
+    "nome": "Disney+",
+    "host": "www.disneyplus.com",
+    "aliases": [
+      "disney"
+    ],
+    "status": ""
+  },
+  {
+    "id": 13,
+    "nome": "Globoplay",
+    "host": "globoplay.globo.com",
+    "aliases": [
+      "globo play"
+    ],
+    "status": ""
+  },
+  {
+    "id": 14,
+    "nome": "HBO Max",
+    "host": "www.hbomax.com",
+    "aliases": [
+      "hbo"
+    ],
+    "status": ""
+  },
+  {
+    "id": 15,
+    "nome": "Spotify",
+    "host": "open.spotify.com",
+    "aliases": [],
+    "status": ""
+  },
+  {
+    "id": 16,
+    "nome": "Twitch",
+    "host": "www.twitch.tv",
+    "aliases": [],
+    "status": ""
+  },
+  {
+    "id": 17,
+    "nome": "Google",
+    "host": "www.google.com",
+    "aliases": [],
+    "status": ""
+  },
+  {
+    "id": 18,
+    "nome": "Gmail",
+    "host": "mail.google.com",
+    "aliases": [],
+    "status": ""
+  },
+  {
+    "id": 19,
+    "nome": "Google Drive",
+    "host": "drive.google.com",
+    "aliases": [
+      "drive"
+    ],
+    "status": ""
+  },
+  {
+    "id": 20,
+    "nome": "Google Meet",
+    "host": "meet.google.com",
+    "aliases": [
+      "meet"
+    ],
+    "status": ""
+  },
+  {
+    "id": 21,
+    "nome": "Microsoft 365",
+    "host": "www.microsoft365.com",
+    "aliases": [
+      "office 365"
+    ],
+    "status": ""
+  },
+  {
+    "id": 22,
+    "nome": "Outlook",
+    "host": "outlook.live.com",
+    "aliases": [
+      "hotmail"
+    ],
+    "status": ""
+  },
+  {
+    "id": 23,
+    "nome": "Teams",
+    "host": "teams.microsoft.com",
+    "aliases": [],
+    "status": ""
+  },
+  {
+    "id": 24,
+    "nome": "Zoom",
+    "host": "zoom.us",
+    "aliases": [],
+    "status": "status.zoom.us"
+  },
+  {
+    "id": 25,
+    "nome": "ChatGPT",
+    "host": "chatgpt.com",
+    "aliases": [
+      "openai",
+      "chat gpt"
+    ],
+    "status": "status.openai.com"
+  },
+  {
+    "id": 26,
+    "nome": "Cloudflare",
+    "host": "www.cloudflare.com",
+    "aliases": [],
+    "status": "www.cloudflarestatus.com"
+  },
+  {
+    "id": 27,
+    "nome": "GitHub",
+    "host": "github.com",
+    "aliases": [],
+    "status": "www.githubstatus.com"
+  },
+  {
+    "id": 28,
+    "nome": "Bling",
+    "host": "www.bling.com.br",
+    "aliases": [],
+    "status": ""
+  },
+  {
+    "id": 29,
+    "nome": "Asaas",
+    "host": "www.asaas.com",
+    "aliases": [
+      "bancoasaas"
+    ],
+    "status": "status.asaas.com"
+  },
+  {
+    "id": 30,
+    "nome": "Nubank",
+    "host": "nubank.com.br",
+    "aliases": [],
+    "status": ""
+  },
+  {
+    "id": 31,
+    "nome": "Itaú",
+    "host": "www.itau.com.br",
+    "aliases": [],
+    "status": ""
+  },
+  {
+    "id": 32,
+    "nome": "Bradesco",
+    "host": "banco.bradesco",
+    "aliases": [],
+    "status": ""
+  },
+  {
+    "id": 33,
+    "nome": "Caixa",
+    "host": "www.caixa.gov.br",
+    "aliases": [
+      "caixa tem"
+    ],
+    "status": ""
+  },
+  {
+    "id": 34,
+    "nome": "Banco do Brasil",
+    "host": "www.bb.com.br",
+    "aliases": [
+      "bb.com.br"
+    ],
+    "status": ""
+  },
+  {
+    "id": 35,
+    "nome": "Santander",
+    "host": "www.santander.com.br",
+    "aliases": [],
+    "status": ""
+  },
+  {
+    "id": 36,
+    "nome": "Inter",
+    "host": "inter.co",
+    "aliases": [
+      "banco inter"
+    ],
+    "status": ""
+  },
+  {
+    "id": 37,
+    "nome": "Mercado Pago",
+    "host": "www.mercadopago.com.br",
+    "aliases": [],
+    "status": ""
+  },
+  {
+    "id": 38,
+    "nome": "Sicoob",
+    "host": "www.sicoob.com.br",
+    "aliases": [],
+    "status": ""
+  },
+  {
+    "id": 39,
+    "nome": "Sicredi",
+    "host": "www.sicredi.com.br",
+    "aliases": [],
+    "status": ""
+  },
+  {
+    "id": 40,
+    "nome": "Gov.br",
+    "host": "www.gov.br",
+    "aliases": [
+      "gov br"
+    ],
+    "status": ""
+  },
+  {
+    "id": 41,
+    "nome": "SEFAZ PR",
+    "host": "www.fazenda.pr.gov.br",
+    "aliases": [
+      "sefaz"
+    ],
+    "status": ""
+  },
+  {
+    "id": 42,
+    "nome": "NF-e",
+    "host": "www.nfe.fazenda.gov.br",
+    "aliases": [
+      "nota fiscal"
+    ],
+    "status": ""
+  },
+  {
+    "id": 43,
+    "nome": "Mercado Livre",
+    "host": "www.mercadolivre.com.br",
+    "aliases": [
+      "mercadolivre"
+    ],
+    "status": ""
+  },
+  {
+    "id": 44,
+    "nome": "Shopee",
+    "host": "shopee.com.br",
+    "aliases": [],
+    "status": ""
+  },
+  {
+    "id": 45,
+    "nome": "Amazon",
+    "host": "www.amazon.com.br",
+    "aliases": [],
+    "status": ""
+  },
+  {
+    "id": 46,
+    "nome": "Steam",
+    "host": "store.steampowered.com",
+    "aliases": [],
+    "status": ""
+  },
+  {
+    "id": 47,
+    "nome": "PlayStation",
+    "host": "www.playstation.com",
+    "aliases": [
+      "psn"
+    ],
+    "status": ""
+  },
+  {
+    "id": 48,
+    "nome": "Xbox",
+    "host": "www.xbox.com",
+    "aliases": [],
+    "status": ""
+  },
+  {
+    "id": 49,
+    "nome": "Epic Games",
+    "host": "www.epicgames.com",
+    "aliases": [
+      "fortnite"
+    ],
+    "status": "status.epicgames.com"
+  },
+  {
+    "id": 50,
+    "nome": "Roblox",
+    "host": "www.roblox.com",
+    "aliases": [],
+    "status": "status.roblox.com"
+  }
+]
