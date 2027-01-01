@@ -53,7 +53,7 @@ interface Props {
 }
 
 const PRAZO_MS = 14_000;
-const ABAS_DA_INSTALACAO = ["cliente", "rede", "incidentes"] as const;
+const ABAS_DA_INSTALACAO = ["cliente", "rede", "incidentes", "suporte"] as const;
 const CARTAO = "flex flex-col gap-3 rounded-lg border border-border bg-surface p-3 text-sm text-text";
 
 const CHAMADO: Record<string, string> = {
@@ -486,6 +486,18 @@ export function AssinanteDoProvedor({ conversationId, contactId, revisao, recebi
         </Cartao>
       )}
 
+      {/* Aberta uma vez, fica montada: trocar de aba não pode refazer a consulta nem perder o contrato escolhido. */}
+      {fichaVista && <div hidden={!mostra(...ABAS_DA_INSTALACAO)}>
+        <FichaAssinante
+          automatico
+          bloqueios={bloqueios}
+          consultar={async (id, signal) =>
+            (await apiClient.get<{ data: Ficha }>(`/api/v1/conversations/${conversationId}/instalacao`, {
+              signal, timeoutMs: PRAZO_MS, headers: { ...cabecalhos, ...(id ? { "x-isp-contrato": id } : {}) },
+            })).data}
+        />
+      </div>}
+
       {mostra("suporte") && (
         <>
           <Cartao titulo={t("Chamados no provedor")} acao={atualizar}>
@@ -521,17 +533,7 @@ export function AssinanteDoProvedor({ conversationId, contactId, revisao, recebi
         </>
       )}
 
-      {/* Aberta uma vez, fica montada: trocar de aba não pode refazer a consulta nem perder o contrato escolhido. */}
-      {fichaVista && <div hidden={!mostra(...ABAS_DA_INSTALACAO)}>
-        <FichaAssinante
-          automatico
-          bloqueios={bloqueios}
-          consultar={async (id, signal) =>
-            (await apiClient.get<{ data: Ficha }>(`/api/v1/conversations/${conversationId}/instalacao`, {
-              signal, timeoutMs: PRAZO_MS, headers: { ...cabecalhos, ...(id ? { "x-isp-contrato": id } : {}) },
-            })).data}
-        />
-      </div>}
+
       <p className="text-xs text-text-muted">{t("Dados do IXC em")} {hora(a.consulta)} · {t("somente leitura")}</p>
     </div>
   );
