@@ -1,3 +1,4 @@
+import { env } from "@/lib/env";
 import { contextoIsp, semCache } from "@/lib/isp/contexto";
 import { ok, fail } from "@/lib/api/wrappers";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -41,7 +42,7 @@ export async function POST(req: Request, ctx: Ctx) {
   const c = await contextoIsp(req, ctx.params);
   if (!c.ok) return c.response;
   if (
-    req.headers.get("origin") !== "https://crm.prata.allanturing.com" ||
+    req.headers.get("origin") !== new URL(env.NEXT_PUBLIC_APP_URL).origin ||
     req.headers.get("sec-fetch-site") !== "same-origin" ||
     !req.headers.get("content-type")?.startsWith("application/json")
   )

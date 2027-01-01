@@ -143,6 +143,8 @@ describe("censo das rotas", () => {
     "messages/route.ts": "listMessagesHandler aplica marcaPermite",
     "reply-address/route.ts": "a rota aplica podeVerPessoal",
     "assinante/cobranca/route.ts": "contextoIsp (lib/isp/contexto.ts) aplica marcaPermite antes e depois da consulta ao leitor",
+    "assinante/copiloto/route.ts": "contextoIsp (lib/isp/contexto.ts) aplica marcaPermite, e a rota repete a conferência com aindaVale antes de responder",
+    "incidentes/route.ts": "contextoIsp (lib/isp/contexto.ts) aplica marcaPermite antes e depois da consulta ao leitor",
     "assinante/documento/route.ts": "contextoIsp (lib/isp/contexto.ts) aplica marcaPermite antes e depois da consulta ao leitor",
     "assinante/manutencao/route.ts": "contextoIsp (lib/isp/contexto.ts) aplica marcaPermite, e o SQL `autorizado` exige que a conversa seja de quem pede",
     "assinante/painel/route.ts": "contextoIsp (lib/isp/contexto.ts) aplica marcaPermite antes e depois da consulta ao leitor",

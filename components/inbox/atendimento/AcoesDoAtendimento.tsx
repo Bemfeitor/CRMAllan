@@ -322,7 +322,7 @@ export function AcoesDoAtendimento({
             <div key={nome} className="contents"><dt className="text-text-muted">{nome}</dt><dd className="break-words text-right font-medium">{valor}</dd></div>
           ))}
         </dl>
-        <div className="grid grid-cols-1 gap-1.5 @xs:grid-cols-2">{ids.map((id) => botao(id))}</div>
+        <div className="grid grid-cols-1 gap-1.5 @2xs:grid-cols-2">{ids.map((id) => botao(id))}</div>
       </section>
     );
     return (
@@ -361,7 +361,7 @@ export function AcoesDoAtendimento({
       <section aria-label={t("Sugestão para este atendimento")} className="flex flex-col gap-1.5">
         <h3 className="text-xs font-semibold">{t("Sugestão para este atendimento")}</h3>
         <p className="text-xs text-text-muted">{t("Assunto")}: {t(demandas[tema])}</p>
-        <div className="grid grid-cols-1 gap-1.5 @xs:grid-cols-2">{sugeridas.map((id) => botao(id, true))}</div>
+        <div className="grid grid-cols-1 gap-1.5 @2xs:grid-cols-2">{sugeridas.map((id) => botao(id, true))}</div>
       </section>
       <section aria-label={t("Todas as ações")} className="flex flex-col gap-2">
         <div role="tablist" aria-label={t("Todas as ações")} className="grid grid-cols-3 gap-1 rounded-md bg-surface-elevated p-1">
@@ -377,7 +377,7 @@ export function AcoesDoAtendimento({
             </button>
           ))}
         </div>
-        <div id={`${campo}-grupo`} role="tabpanel" aria-label={t(NOME_DO_GRUPO[grupo])} className="grid grid-cols-1 gap-1.5 @xs:grid-cols-2">
+        <div id={`${campo}-grupo`} role="tabpanel" aria-label={t(NOME_DO_GRUPO[grupo])} className="grid grid-cols-1 gap-1.5 @2xs:grid-cols-2">
           {doGrupo(grupo).map((id) => botao(id))}
         </div>
       </section>
