@@ -1,4 +1,5 @@
 import { env } from "@/lib/env";
+import { requireSupportWrite } from "@/lib/impersonate/support";
 import { contextoIsp, semCache } from "@/lib/isp/contexto";
 import { ok, fail } from "@/lib/api/wrappers";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -39,6 +40,8 @@ const pedido = z
   })
   .strict();
 export async function POST(req: Request, ctx: Ctx) {
+  const recusado = await requireSupportWrite();
+  if (recusado) return recusado;
   const c = await contextoIsp(req, ctx.params);
   if (!c.ok) return c.response;
   if (
