@@ -42,6 +42,7 @@ const RESULTADO: Record<string, string> = {
   feita: "Feito", recusada: "O provedor recusou", desligada: "Desligada no servidor do provedor", incerta: "Sem confirmação",
   fila: "Enviando…", executando: "Executando…",
 };
+const DO_WIFI: AcaoId[] = ["orientacao", "senha_wifi"];
 /** Desde o pedido até o provedor responder: a rota espera a fila por quase trinta segundos. */
 const PRAZO_DA_ACAO_MS = 42_000;
 const CARTAO = "flex flex-col gap-2 rounded-lg border border-border bg-surface p-3";
@@ -341,7 +342,7 @@ export function AcoesDoAtendimento({
         {cartao(t("Wi-Fi"), [
           [t("Qualidade"), wifi ? t(wifi.rotulo) : semLeitura],
           [t("Aparelhos"), p?.wifi ? `${p.wifi.dispositivos}${p.wifi.fracos ? ` · ${p.wifi.fracos} ${t("com sinal fraco")}` : ""}` : semLeitura],
-        ], ["orientacao", "senha_wifi"])}
+        ], DO_WIFI)}
         {cartao(t("Chamados e visitas"), [
           [t("Chamados abertos"), abertos == null ? t("Sem leitura") : String(abertos)],
           [t("Visitas em andamento"), visitas == null ? t("Sem leitura") : String(visitas)],
