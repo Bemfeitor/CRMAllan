@@ -50,6 +50,9 @@ vi.mock("@/app/actions/inbox/modulosDaLateral", () => ({
 vi.mock("@/app/actions/inbox/abasDaInbox", () => ({
   carregarAbasDaInbox: async () => ({ abas: [] }),
 }));
+vi.mock("@/app/actions/inbox/modeloDoPainel", () => ({
+  carregarModeloDoPainel: async () => "atual",
+}));
 vi.mock("@/lib/extensions/layout-da-organizacao", () => ({
   lerLayoutDaExtensaoDaOrganizacao: async () => "inbox-em-trilho",
 }));
