@@ -377,5 +377,6 @@ it("quem caiu há horas aparece Offline, sem afirmar a hora da queda", async () 
   montar("inicio");
   expect(await screen.findByText("Offline")).toBeTruthy();
   expect(screen.getByRole("rowheader", { name: "Internet" }).parentElement!.textContent).toContain("Último registro no IXC em");
-  expect(screen.getByText(/A conexão está offline/)).toBeTruthy();
+  // No diagnóstico e no copiloto.
+  expect(screen.getAllByText(/A conexão está offline/).length).toBeGreaterThan(0);
 });

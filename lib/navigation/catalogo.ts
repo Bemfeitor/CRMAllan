@@ -1249,7 +1249,7 @@ export const NAV_CATALOG = [
     href: "/app/settings/painel-de-atendimento",
     label: "Modelo do painel de atendimento",
     description: "Como as ações e o copiloto aparecem ao lado da conversa, do seu jeito.",
-    icon: "Headset",
+    icon: "ListChecks",
     group: "organizacao",
     section: "Sua conta",
     minRole: "agent",

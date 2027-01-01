@@ -94,9 +94,9 @@ describe("TrilhoDoContato", () => {
     expect(screen.queryByText("Potência RX")).toBeNull();
     aba("Rede");
     expect(screen.getByText("Potência RX")).toBeTruthy();
+    expect(screen.getByText("Porta óptica")).toBeTruthy();
     expect(screen.queryByText("Plano cadastrado")).toBeNull();
     aba("Incidentes");
-    expect(screen.getByText("Porta óptica")).toBeTruthy();
     expect(screen.queryByText("Potência RX")).toBeNull();
     expect(consultar).toHaveBeenCalledTimes(2);
   });
@@ -110,6 +110,22 @@ describe("TrilhoDoContato", () => {
     }
     aba("Agendar");
     expect(screen.queryByText(/só pode ser consultada com o atendimento aberto/)).toBeNull();
+  });
+
+  it("a coluna de ações só existe para provedor e fora do painel atual", () => {
+    const { unmount } = montar({ modelo: "copiloto" });
+    expect(screen.getByRole("region", { name: "Ações do atendimento" }).textContent).toContain("Identifique o cliente");
+    // Na largura estreita as ações abrem primeiro, e tocar numa aba mostra os dados.
+    const acoes = screen.getByRole("button", { name: "Ações" });
+    expect(acoes.getAttribute("aria-current")).toBe("true");
+    aba("Financeiro");
+    expect(acoes.getAttribute("aria-current")).toBeNull();
+    unmount();
+    const atual = montar();
+    expect(screen.queryByTestId("coluna-de-acoes")).toBeNull();
+    atual.unmount();
+    montar({ modelo: "atalhos", provedor: false });
+    expect(screen.queryByTestId("coluna-de-acoes")).toBeNull();
   });
 
   it("fora de provedor não há Rede, Incidentes nem aviso da ficha", () => {
