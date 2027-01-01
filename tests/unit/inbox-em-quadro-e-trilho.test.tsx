@@ -206,4 +206,17 @@ describe("Inbox no formato trilho", () => {
     expect(quadro()).toBeNull();
     expect(grade().className).not.toContain("md:hidden");
   });
+
+  it("a conversa aberta pelo quadro traz as colunas dele à esquerda, com a saída para a lista", () => {
+    url.busca = "ver=quadro";
+    montar("trilho", CONVERSA);
+    const menu = screen.getByTestId("lista-de-atendimentos");
+    expect(menu.closest('[data-coluna="lista"]')).toBeTruthy();
+    expect(screen.getByText("lista de sempre").parentElement!.className).toContain("md:hidden");
+    expect(screen.getByRole("link", { name: "Ver em lista" }).getAttribute("href")).toBe(`/app/inbox?id=${CONVERSA}`);
+    cleanup();
+    url.busca = "";
+    montar("trilho", CONVERSA);
+    expect(screen.queryByTestId("lista-de-atendimentos")).toBeNull();
+  });
 });

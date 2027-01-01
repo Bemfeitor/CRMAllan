@@ -44,6 +44,7 @@ import { ColunaDaInbox } from "./ColunaDaInbox";
 import { EnviarCobranca } from "./atendimento/EnviarCobranca";
 import type { CobrancaPronta } from "./composer/CobrancaPronta";
 import { LinkDoChatWeb } from "./atendimento/LinkDoChatWeb";
+import { ListaDeAtendimentos } from "./atendimento/ListaDeAtendimentos";
 import { QuadroDeAtendimento } from "./atendimento/QuadroDeAtendimento";
 import type { FormatoDeAtendimento } from "@/lib/aparencia/catalogo";
 import type { ModeloDoPainel } from "@/lib/inbox/modelo-do-painel";
@@ -363,7 +364,7 @@ interface InboxLayoutProps {
   /**
    * `trilho` (template da Aparência): as mesmas três colunas, com a ficha em
    * menu vertical de abas. `?ver=quadro` troca a lista pelo quadro em colunas,
-   * até alguém abrir uma conversa. `null` = a ficha de sempre. No celular, a
+   * até alguém abrir uma conversa, e aí a esquerda traz as colunas dele em abas. `null` = a ficha de sempre. No celular, a
    * camada da conversa é a mesma.
    */
   formatoDeAtendimento?: FormatoDeAtendimento | null;
@@ -974,6 +975,8 @@ function InboxNoEscopo({
     }
   }, [selectedId, searchParams, pathname, linhaPermitida, trocarSelecao, conversasDaLista, filters.search]);
   const emQuadro = pediuQuadro && selectedId === null;
+  // A conversa veio do quadro: no computador, as colunas dele ficam à esquerda no lugar da lista.
+  const listaDoQuadro = pediuQuadro && selectedId !== null;
   // A coluna de ações existe só para provedor: sem ela, o modelo escolhido não muda nada.
   const comAcoes = comTrilho && modeloDoPainel !== "atual" && (activeOrg?.capacidades_ligadas ?? []).includes("provedor");
   // Quem só lê não gera link nem envia cobrança; grupo não tem um cliente para receber o link.
@@ -1341,6 +1344,15 @@ function InboxNoEscopo({
           colunas.lista,
         )}
       >
+        {listaDoQuadro && (
+          <div className="hidden min-h-0 flex-1 flex-col md:flex">
+            <nav className="flex justify-between gap-2 border-b border-border px-3 py-2 text-xs font-medium text-accent">
+              <Link href="/app/inbox?ver=quadro" className="hover:underline">{t("Ver em quadro")}</Link>
+              <Link href={`/app/inbox?id=${selectedId}`} className="hover:underline">{t("Ver em lista")}</Link>
+            </nav>
+            <ListaDeAtendimentos selecionada={selectedId} onAbrir={handleSelect} filas={filasDaOrganizacao?.data ?? []} />
+          </div>
+        )}
         {/* CELULAR DEITADO (altura curta): o cabeçalho da lista rola dentro de
             ~45% da altura, para a lista de conversas continuar à vista. Em
             tela alta a regra não existe — nada muda no computador nem no
@@ -1350,7 +1362,7 @@ function InboxNoEscopo({
             e pisaria a altura antes de acertar): a régua é a mesma do
             cabeçalho da conversa, `(max-height: 600px) and (pointer: coarse)`.
             Com ponteiro fino (notebook de janela baixa) nada muda. */}
-        <div className="shrink-0 [@media(max-height:600px)_and_(pointer:coarse)]:max-h-[45%] [@media(max-height:600px)_and_(pointer:coarse)]:overflow-y-auto">
+        <div className={cn("shrink-0 [@media(max-height:600px)_and_(pointer:coarse)]:max-h-[45%] [@media(max-height:600px)_and_(pointer:coarse)]:overflow-y-auto", listaDoQuadro && "md:hidden")}>
         {comTrilho && (
           <Link
             href="/app/inbox?ver=quadro"
@@ -1439,7 +1451,7 @@ function InboxNoEscopo({
           </div>
         )}
         </div>
-        <div className="min-h-0 flex-1 overflow-hidden">
+        <div className={cn("min-h-0 flex-1 overflow-hidden", listaDoQuadro && "md:hidden")}>
           <ConversationList
             listQuery={listQ}
             contatosDaBusca={filters.search ? contatosQ : undefined}
@@ -1832,7 +1844,8 @@ function InboxNoEscopo({
       )}
 
       {!recuperando && estado !== "sessao-expirada" && <InboxKeyboardShortcuts
-        visibleIds={visibleIds}
+        // J e K andam pela lista à vista; a escondida atrás do quadro não conta.
+        visibleIds={listaDoQuadro ? [] : visibleIds}
         selectedId={selectedId}
         onSelect={handleSelect}
         onFocusReply={handleFocusReply}

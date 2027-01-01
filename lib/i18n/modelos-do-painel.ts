@@ -32,6 +32,8 @@ export const TEXTOS_MODELOS_DO_PAINEL = {
   "Sugestão para este atendimento": { es: "Sugerencia para esta atención" },
   "Todas as ações": { es: "Todas las acciones" },
   "Feito": { es: "Hecho" },
+  "Clientes em atendimento": { es: "Clientes en atención" },
+  "Andamento": { es: "En curso" },
   "Identifique o cliente na aba Início para liberar as ações deste atendimento.": { es: "Identifica al cliente en la pestaña Inicio para habilitar las acciones de esta atención." },
   "Modelo do painel de atendimento": { es: "Modelo del panel de atención" },
   "Como as ações e o copiloto aparecem ao lado da conversa, do seu jeito.": { es: "Cómo aparecen las acciones y el copiloto junto a la conversación, a tu manera." },

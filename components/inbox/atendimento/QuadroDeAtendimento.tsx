@@ -24,7 +24,7 @@ import { montarQuadro, type CartaoDoQuadro } from "@/lib/inbox/quadro-de-atendim
 import { MagnifyingGlass } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
 
-type Conversa = ConversationWithContact & ConversaDoPainel;
+export type Conversa = ConversationWithContact & ConversaDoPainel;
 type Cartao = CartaoDoQuadro<Conversa>;
 
 interface Props {
@@ -41,10 +41,11 @@ function iniciais(nome: string): string {
   return ((partes[0]?.[0] ?? "") + (partes.length > 1 ? (partes.at(-1)?.[0] ?? "") : "")).toUpperCase() || "#";
 }
 
-function CartaoDaConversa({ c, agora, setor, onAbrir }: {
+export function CartaoDaConversa({ c, agora, setor, aberto = false, onAbrir }: {
   c: Cartao;
   agora: Date;
   setor: string | undefined;
+  aberto?: boolean;
   onAbrir: (id: string) => void;
 }) {
   const t = useT();
@@ -56,8 +57,13 @@ function CartaoDaConversa({ c, agora, setor, onAbrir }: {
   return (
     <button
       type="button"
+      aria-current={aberto ? "true" : undefined}
       onClick={() => onAbrir(c.id)}
-      className="flex w-full gap-3 rounded-lg border border-border bg-surface p-3 text-left shadow-xs transition-shadow hover:border-accent hover:shadow-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+      className={cn(
+        "flex w-full gap-3 rounded-lg border border-border bg-surface p-3 text-left shadow-xs transition-shadow hover:border-accent hover:shadow-md",
+        "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
+        aberto && "border-accent",
+      )}
     >
       <span className="relative h-10 w-10 shrink-0">
         <Avatar className="h-10 w-10">
