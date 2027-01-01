@@ -85,13 +85,15 @@ export function BarraDoAtendimento({ conversa, acoes }: { conversa: Conversation
   return (
     <div className="flex flex-wrap items-center gap-2">
       {tempo && (
-        <p data-testid="tempo-do-atendimento" className="flex max-w-full items-center gap-2 rounded-full bg-accent-soft px-3 py-1 text-xs font-medium text-accent">
+        <p data-testid="tempo-do-atendimento" className="flex max-w-full items-center gap-2 rounded-xl bg-accent-soft px-3 py-1 text-xs font-medium text-accent">
           <Clock size={14} aria-hidden />
-          <span>{fim ? t("Duração do atendimento") : t("Tempo decorrido")}</span>
-          <span className="tabular-nums">
-            {t("{d} dias {h} h {m} min {s} s")
-              .replace("{d}", String(tempo.d)).replace("{h}", String(tempo.h))
-              .replace("{m}", String(tempo.m)).replace("{s}", String(tempo.s))}
+          <span className="flex min-w-0 flex-wrap gap-x-2">
+            <span>{fim ? t("Duração do atendimento") : t("Tempo decorrido")}</span>
+            <span className="whitespace-nowrap tabular-nums">
+              {t("{d} dias {h} h {m} min {s} s")
+                .replace("{d}", String(tempo.d)).replace("{h}", String(tempo.h))
+                .replace("{m}", String(tempo.m)).replace("{s}", String(tempo.s))}
+            </span>
           </span>
         </p>
       )}

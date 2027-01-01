@@ -129,7 +129,7 @@ export function PainelDoAssinante({ chave, cliente, contratos, faturas, bloqueio
           )}
         </div>
         <Button size="sm" variant="ghost" disabled={!contrato || leitura.isFetching} onClick={() => void leitura.refetch()}>
-          {leitura.isFetching ? t("Atualizando…") : compacto ? "Atualizar diagnóstico" : t("Atualizar")}
+          {leitura.isFetching ? t("Atualizando…") : t("Atualizar")}
         </Button>
       </div>
       {contrato && opcoes.length > 1 && (
