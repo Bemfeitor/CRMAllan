@@ -11,7 +11,7 @@ const resposta = z
 export const autorizado = `exists (select 1 from public.conversations c join public.isp_vinculos v on v.organization_id=c.organization_id and v.contact_id=c.contact_id
  join public.contacts t on t.id=c.contact_id and t.organization_id=c.organization_id
  where c.id=p.conversa and c.organization_id=p.org and c.contact_id=p.contato and v.customer_id::text=p.cliente and c.service_revision=p.revisao
- and c.status='claimed' and c.assigned_to_user_id=p.usuario and c.assignee_kind='user' and t.is_anonymized=false)`;
+ and not c.is_group and c.status='claimed' and c.assigned_to_user_id=p.usuario and c.assignee_kind='user' and t.is_anonymized=false)`;
 export async function executarPedido(pool: pg.Pool) {
   const {
     rows: [p],

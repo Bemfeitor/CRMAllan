@@ -1,5 +1,5 @@
 "use client";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { apiClient } from "@/lib/api/client";
 import { demandas, orientar, type Triagem } from "@/lib/isp/copiloto";
 import type { Painel } from "@/lib/isp/painel";
@@ -31,6 +31,11 @@ export function Copiloto({
   const [recibo, guardar] = useState(""),
     [ocupado, aguardar] = useState(false),
     [aviso, dizer] = useState("");
+  useEffect(()=>{
+    if(!recibo)return;
+    const prazo=setTimeout(()=>guardar(""),60000);
+    return ()=>clearTimeout(prazo);
+  },[recibo]);
   const tema = intencao?.tema ?? "geral";
   const permitido =
     confirmado &&

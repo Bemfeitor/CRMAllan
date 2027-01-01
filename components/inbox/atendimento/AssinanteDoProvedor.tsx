@@ -458,7 +458,7 @@ function FichaDoProvedor({ conversationId, contactId, revisao, recebidaEm = null
           compacto={!mostra("inicio")}
           copiloto={secao==="tudo"?undefined:(p,id,agora,reler,confirmado,pendente)=>{
             const fs=a.faturas?.itens.filter(f=>f.contrato===id);
-            const permitir=!daCopia&&!aoVivo.isError&&!aoVivo.isFetching&&intencao.data?.tema!=="pagamento";
+            const permitir=!daCopia&&!aoVivo.isError&&!aoVivo.isFetching&&intencao.data?.tema==="financeiro";
             return <Copiloto key={[id,contactId,revisao,recebidaEm].join(":")} p={p} alvo={id} agora={agora} intencao={intencao.data}
              base={base} headers={cabecalhos} confirmado={confirmado} pendente={pendente}
              reler={()=>{reler();void consulta.refetch()}}
