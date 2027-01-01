@@ -365,12 +365,12 @@ export function AcoesDoAtendimento({
         <div className="grid grid-cols-1 gap-1.5 @2xs:grid-cols-2">{sugeridas.map((id) => botao(id, true))}</div>
       </section>
       <section aria-label={t("Todas as ações")} className="flex flex-col gap-2">
-        <div role="tablist" aria-label={t("Todas as ações")} className="grid grid-cols-3 gap-1 rounded-md bg-surface-elevated p-1">
+        <div role="tablist" aria-label={t("Todas as ações")} className="flex gap-1 rounded-md bg-surface-elevated p-1">
           {GRUPOS.map((g) => (
             <button
               key={g} type="button" role="tab" aria-selected={g === grupo} aria-controls={`${campo}-grupo`} onClick={() => setGrupo(g)}
               className={cn(
-                "min-w-0 truncate rounded-sm px-1 py-1.5 text-xs font-medium focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
+                "min-w-0 flex-auto truncate rounded-sm px-1 py-1.5 text-xs font-medium focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
                 g === grupo ? "bg-background text-accent shadow-xs" : "text-text-muted hover:text-text",
               )}
             >
