@@ -50,7 +50,10 @@ import CrmHubPage from "@/app/app/crm/page";
 import SettingsHubPage from "@/app/app/settings/page";
 import { CAPACIDADES_DA_ORGANIZACAO } from "@/lib/organizacao/capacidades";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllEnvs();
+});
 
 const HUBS = {
   "app/app/ai/page.tsx": AiHubPage,
@@ -88,5 +91,14 @@ describe("todo hub filtra as portas pelas capacidades da empresa", () => {
     capacidadesMock.mockResolvedValue([...CAPACIDADES_DA_ORGANIZACAO]);
     render(await AnaliseHubPage());
     expect(hrefs()).toContain("/app/honorarios");
+  });
+
+  it("na empresa do provedor, o modelo do painel de atendimento aparece em Configurações", async () => {
+    capacidadesMock.mockResolvedValue([]);
+    vi.stubEnv("ISP_LEITURA_JSON", JSON.stringify([
+      { organization_id: "00000000-0000-4000-8000-000000000001", port: 8905, secret: "s".repeat(43) },
+    ]));
+    render(await SettingsHubPage());
+    expect(hrefs()).toContain("/app/settings/painel-de-atendimento");
   });
 });

@@ -16,7 +16,7 @@ import { createContext, useCallback, useId, useMemo, useState, type ReactNode } 
 
 import { ColunaDeAcoesContext, type ColunaDeAcoes } from "@/components/inbox/atendimento/coluna-de-acoes";
 import { useT } from "@/hooks/i18n/useT";
-import type { ModeloDoPainel } from "@/lib/inbox/modelo-do-painel";
+import { temColunaDeAcoes, type ModeloDoPainel } from "@/lib/inbox/modelo-do-painel";
 import type { IdModuloDaLateral, ModuloDaLateral } from "@/lib/inbox/modulos-da-lateral";
 import {
   ABA_DO_BLOCO_NO_TRILHO,
@@ -41,7 +41,7 @@ import { cn } from "@/lib/utils";
 /** Que recorte da ficha do assinante desenhar. Fora do trilho, ela inteira. */
 export const SecaoDaFichaContext = createContext<SecaoDaFicha>("tudo");
 
-const ICONE: Record<AbaDoTrilho, typeof House> = {
+export const ICONE_DA_ABA: Record<AbaDoTrilho, typeof House> = {
   inicio: House,
   cliente: IdentificationCard,
   financeiro: CurrencyDollar,
@@ -51,7 +51,7 @@ const ICONE: Record<AbaDoTrilho, typeof House> = {
   rede: WifiHigh,
 };
 
-interface Props {
+export interface PropsDoTrilho {
   identidade: ReactNode;
   topo?: ReactNode;
   aviso?: ReactNode;
@@ -71,17 +71,17 @@ interface Props {
 export function TrilhoDoContato({
   identidade, topo, aviso, abertura, modulos, conteudo, destaques, provedor, recolhido = false, onAlternarRecolhido,
   modelo = "atual",
-}: Props) {
+}: PropsDoTrilho) {
   const t = useT();
   const base = useId();
   const [aba, setAba] = useState<AbaDoTrilho>("inicio");
-  const comAcoes = modelo !== "atual" && provedor;
+  const comAcoes = temColunaDeAcoes(modelo) && provedor;
   // Só pesa na largura em que a coluna não cabe ao lado: lá, ações e dados se alternam.
   const [nasAcoes, setNasAcoes] = useState(true);
   const [alvo, setAlvo] = useState<HTMLDivElement | null>(null);
   const irPara = useCallback((id: AbaDoTrilho) => { setAba(id); setNasAcoes(false); }, []);
   const coluna = useMemo<ColunaDeAcoes | null>(
-    () => (modelo === "atual" || !provedor ? null : { modelo, alvo, irPara }), [modelo, provedor, alvo, irPara]);
+    () => (temColunaDeAcoes(modelo) && provedor ? { modelo, alvo, irPara } : null), [modelo, provedor, alvo, irPara]);
   const abas = abasDoTrilho(provedor);
   const atual = abas.find((a) => a.id === aba) ?? abas[0]!;
   const secao = secaoDaFicha(atual.id);
@@ -123,7 +123,7 @@ export function TrilhoDoContato({
           </button>
         )}
         {abas.map((a) => {
-          const Icone = ICONE[a.id];
+          const Icone = ICONE_DA_ABA[a.id];
           const ativa = a.id === atual.id && !recolhido;
           return (
             <button

@@ -18425,5 +18425,11 @@
   "Sem conexão": "Немає з'єднання",
   "Wi-Fi e lentidão": "Wi-Fi та повільний інтернет",
   "Quedas de conexão": "Обриви з'єднання",
-  "Suporte técnico": "Технічна підтримка"
+  "Suporte técnico": "Технічна підтримка",
+  "Cartões": "Картки",
+  "Lista que abre": "Список, що розгортається",
+  "Resposta primeiro": "Спочатку відповідь",
+  "Menu em pé e um cartão por assunto, com a situação e os botões no mesmo lugar.": "Вертикальне меню й окрема картка для кожної теми, де стан і кнопки в одному місці.",
+  "Tudo numa lista só, com a resposta de cada assunto à vista. Toque em um e ele abre no lugar.": "Усе в одному списку, де видно відповідь щодо кожної теми. Торкніться, і вона відкриється на місці.",
+  "Abas no alto e a situação do cliente em letra grande, com o botão que resolve logo abaixo.": "Вкладки вгорі та стан клієнта великим шрифтом, а кнопка для вирішення одразу під ним."
 }

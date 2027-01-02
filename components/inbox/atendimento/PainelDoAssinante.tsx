@@ -7,9 +7,9 @@
  * "Sem leitura": o atendente não pode dizer ao cliente que está tudo bem por falta de dado.
  */
 
-import { useEffect, useId, useState, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useId, type ReactNode } from "react";
 
+import { usePainelDoContrato } from "@/components/inbox/atendimento/usePainelDoContrato";
 import { Button } from "@/components/ui/button";
 import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
@@ -74,33 +74,8 @@ export function PainelDoAssinante({ chave, cliente, contratos, faturas, bloqueio
   const t = useT();
   const idioma = useTagDeIdioma();
   const campo = useId();
-  // Nulo é o provedor não ter devolvido a lista.
-  const todos = contratos ?? [];
-  const ativos = todos.filter((c) => c.status === "ativo");
-  const opcoes = ativos.length > 0 ? ativos : todos;
-  const [escolha, setEscolha] = useState<string | null>(null);
-  const contrato = opcoes.find((c) => c.id === escolha) ?? opcoes[0];
-
-  const leitura = useQuery({
-    queryKey: [...chave, "painel", contrato?.id],
-    enabled: !!contrato,
-    retry: false,
-    staleTime: 2 * 60_000,
-    gcTime: 0,
-    refetchOnWindowFocus: false,
-    queryFn: ({ signal }) => consultar(contrato!.id, signal),
-  });
-  useEffect(()=>{
-    if(!mensagem||!contrato||!leitura.dataUpdatedAt||Date.now()-leitura.dataUpdatedAt<60000)return;
-    void leitura.refetch();
-  },[mensagem,contrato?.id]);
-  // As leituras envelhecem com a tela aberta: "Online" de uma hora atrás não pode continuar verde.
-  const [agora, setAgora] = useState(Date.now);
-  useEffect(() => {
-    const relogio = setInterval(() => setAgora(Date.now()), 30_000);
-    return () => clearInterval(relogio);
-  }, []);
-  const quando = Math.max(agora, leitura.dataUpdatedAt);
+  const { opcoes, contrato, escolha, setEscolha, leitura, agora: quando, confirmado } =
+    usePainelDoContrato({ chave, contratos, mensagem, consultar });
 
   const dia = (iso: string | null) => (iso ? new Date(`${iso}T00:00:00Z`).toLocaleDateString(idioma, { timeZone: "UTC" }) : t("sem data"));
   const hora = (iso: string) => new Date(iso).toLocaleString(idioma, { dateStyle: "short", timeStyle: "short" });
@@ -145,7 +120,7 @@ export function PainelDoAssinante({ chave, cliente, contratos, faturas, bloqueio
         </label>
       )}
 
-      {contrato&&copiloto?.(leitura.isError?undefined:p,contrato.id,quando,()=>void leitura.refetch(),contrato.status==="ativo"&&(opcoes.length===1||escolha===contrato.id),leitura.isFetching)}
+      {contrato&&copiloto?.(leitura.isError?undefined:p,contrato.id,quando,()=>void leitura.refetch(),confirmado,leitura.isFetching)}
       {!compacto&&<>
       {leitura.isError && (
         <p role="alert" className="rounded-md border border-warning/40 bg-warning-bg p-2 text-xs text-warning-fg">

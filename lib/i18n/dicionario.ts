@@ -41,6 +41,7 @@ import { TEXTOS_AGENDA_SERVICOS } from "./agenda-servicos";
 import { TEXTOS_PAINEL_GOOGLE_ADS } from "./painel-google-ads";
 import { TEXTOS_APARENCIA } from "./aparencia";
 import { TEXTOS_ATENDIMENTO_EM_QUADRO } from "./atendimento-em-quadro";
+import { TEXTOS_LATERAL_LIMPA } from "./lateral-limpa";
 import { TEXTOS_MODELOS_DO_PAINEL } from "./modelos-do-painel";
 import { TEXTOS_CHAT_DA_EQUIPE } from "./chat-da-equipe";
 import { TEXTOS_ATALHOS_EXTERNOS } from "./atalhos-externos";
@@ -345,6 +346,7 @@ export const DICIONARIO: Traducoes = {
   ...TEXTOS_APARENCIA,
   ...TEXTOS_ATENDIMENTO_EM_QUADRO,
   ...TEXTOS_MODELOS_DO_PAINEL,
+  ...TEXTOS_LATERAL_LIMPA,
   ...TEXTOS_CHAT_DA_EQUIPE,
   ...TEXTOS_ATALHOS_EXTERNOS,
   ...TEXTOS_FERRAMENTAS_EXTERNAS,

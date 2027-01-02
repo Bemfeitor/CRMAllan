@@ -47,7 +47,7 @@ import { LinkDoChatWeb } from "./atendimento/LinkDoChatWeb";
 import { ListaDeAtendimentos } from "./atendimento/ListaDeAtendimentos";
 import { QuadroDeAtendimento } from "./atendimento/QuadroDeAtendimento";
 import type { FormatoDeAtendimento } from "@/lib/aparencia/catalogo";
-import type { ModeloDoPainel } from "@/lib/inbox/modelo-do-painel";
+import { temColunaDeAcoes, type ModeloDoPainel } from "@/lib/inbox/modelo-do-painel";
 import { gradeDoDesktop } from "@/lib/inbox/hierarquia-da-inbox";
 import { disposicaoDaTela, type LayoutDeExtensao } from "@/lib/extensions/layout";
 import type { ModuloDaLateral } from "@/lib/inbox/modulos-da-lateral";
@@ -978,7 +978,8 @@ function InboxNoEscopo({
   // A conversa veio do quadro: no computador, as colunas dele ficam à esquerda no lugar da lista.
   const listaDoQuadro = pediuQuadro && selectedId !== null;
   // A coluna de ações existe só para provedor: sem ela, o modelo escolhido não muda nada.
-  const comAcoes = comTrilho && modeloDoPainel !== "atual" && (activeOrg?.capacidades_ligadas ?? []).includes("provedor");
+  const doProvedor = comTrilho && (activeOrg?.capacidades_ligadas ?? []).includes("provedor");
+  const comAcoes = doProvedor && temColunaDeAcoes(modeloDoPainel);
   // Quem só lê não gera link nem envia cobrança; grupo não tem um cliente para receber o link.
   const podeEnviarPelaFicha = comTrilho && podeAgirEmLote && !!conversaDoComposer && !!selectedConversation;
   // Pela gaveta, a cobrança cai num campo que ela cobre: fechá-la mostra o que vai ser enviado.
@@ -1289,6 +1290,9 @@ function InboxNoEscopo({
                 "xl:grid-cols-[272px_minmax(0,1fr)_21rem] 2xl:grid-cols-[300px_minmax(0,1fr)_26rem]",
                 // Ficha e ações lado a lado só onde a conversa continua larga; antes disso, as ações são a primeira aba.
                 comAcoes && "min-[107.5rem]:grid-cols-[300px_minmax(0,1fr)_44rem]",
+                doProvedor && modeloDoPainel === "cartoes" && "xl:grid-cols-[260px_minmax(0,1fr)_23rem] 2xl:grid-cols-[300px_minmax(0,1fr)_28.75rem]",
+                doProvedor && modeloDoPainel === "lista" && "2xl:grid-cols-[300px_minmax(0,1fr)_26.25rem]",
+                doProvedor && modeloDoPainel === "resposta" && "xl:grid-cols-[260px_minmax(0,1fr)_24rem] 2xl:grid-cols-[300px_minmax(0,1fr)_31.25rem]",
               )
           : painelRecolhido
             ? "xl:grid-cols-[272px_1fr_2.75rem] 2xl:grid-cols-[300px_1fr_2.75rem]"

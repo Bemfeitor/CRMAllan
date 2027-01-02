@@ -6,6 +6,7 @@ import { NavHub } from "@/components/shell/NavHub";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { modulosLigados } from "@/lib/instalacao/modulos";
+import { atendeNoProvedor } from "@/lib/isp/acesso";
 import { capacidadesDaOrganizacao } from "@/lib/organizacao/capacidades";
 import { podeVerRecados } from "@/lib/recados/quem-ve";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -57,9 +58,15 @@ export default async function SettingsHubPage() {
         interfaceSettings={activeOrg?.interface_settings}
         // A porta do banco externo mora neste hub, e só existe com o módulo ligado.
         modulosLigados={ligados}
-        // Modelos de proposta moram neste hub, e só existem com a capacidade ligada.
+        // Modelos de proposta moram neste hub, e só existem com a capacidade ligada. `provedor` não mora em
+        // `settings`, e por isso entra à parte, como no layout: sem ela o modelo do painel some daqui.
         capacidadesLigadas={
-          activeOrg ? await capacidadesDaOrganizacao(createAdminClient(), activeOrg.orgId) : []
+          activeOrg
+            ? [
+                ...(await capacidadesDaOrganizacao(createAdminClient(), activeOrg.orgId)),
+                ...(atendeNoProvedor(activeOrg, user) ? ["provedor" as const] : []),
+              ]
+            : []
         }
         title={traduzir("Configurações", idioma)}
         subtitle={traduzir("Sua conta, os dados da empresa e quem tem acesso ao quê.", idioma)}

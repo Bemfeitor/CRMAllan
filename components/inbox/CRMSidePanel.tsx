@@ -52,10 +52,11 @@ import { DialogoDosModulos } from "./DialogoDosModulos";
 import { BarraDoAtendimento, ProtocoloDoAtendimento } from "./atendimento/BarraDoAtendimento";
 import { HistoricoDeAtendimentos } from "./atendimento/HistoricoDeAtendimentos";
 import { TrilhoDoContato } from "./atendimento/TrilhoDoContato";
+import { TrilhoLimpo } from "./atendimento/TrilhoLimpo";
 import { atendimentoDaConversa, useAtendimentos } from "@/hooks/inbox/useAtendimentos";
 import { PainelDoContatoAbas } from "./painel-do-contato-abas";
 import type { FormatoDeAtendimento } from "@/lib/aparencia/catalogo";
-import type { ModeloDoPainel } from "@/lib/inbox/modelo-do-painel";
+import { ehLateralLimpa, type ModeloDoPainel } from "@/lib/inbox/modelo-do-painel";
 import {
   modulosPadrao,
   type IdModuloDaLateral,
@@ -1260,7 +1261,7 @@ const BLOCOS_DE_VENDA: ReadonlySet<IdModuloDaLateral> = new Set([
 ]);
 
 /** Quando começou, por onde veio e com quem está: o cartão da aba Início. */
-function DadosDoAtendimento({ conversation, setor }: { conversation: ConversationWithContact; setor: string | null }) {
+function DadosDoAtendimento({ conversation, setor, limpa = false }: { conversation: ConversationWithContact; setor: string | null; limpa?: boolean }) {
   const t = useT();
   const locale = useLocaleDeData();
   const canal = conversation.channel_sessions;
@@ -1270,9 +1271,9 @@ function DadosDoAtendimento({ conversation, setor }: { conversation: Conversatio
   const tags = conversation.tags ?? [];
   return (
     <section data-testid="dados-do-atendimento">
-      <h3 className="text-xs font-semibold text-text">{t("Atendimento")}</h3>
-      <Card className="mt-2 p-3">
-        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 text-xs">
+      <h3 className={cn("font-semibold text-text", limpa ? "text-sm" : "text-xs")}>{t("Atendimento")}</h3>
+      <Card className={cn("mt-2", limpa ? "rounded-xl p-4 shadow-none" : "p-3")}>
+        <dl className={cn("grid grid-cols-[auto_minmax(0,1fr)] gap-x-3", limpa ? "gap-y-3 text-sm [&>dd]:text-right [&>dd]:font-medium [&>dd]:justify-end" : "gap-y-2 text-xs")}>
           {protocolo && (
             <>
               <dt className="text-muted-foreground">{t("Protocolo")}</dt>
@@ -2223,6 +2224,29 @@ export function CRMSidePanel({
       </div>
     ) : null;
 
+  const provedor = capacidades.includes("provedor");
+  const limpa = provedor && ehLateralLimpa(modeloDoPainel);
+  const doTrilho = {
+    identidade,
+    topo: <DialogoDosModulos modulos={modulos} capacidades={capacidades} onSalvos={setModulos} />,
+    aviso: avisoDaLeitura,
+    abertura: (
+      <div className="flex flex-col gap-3">
+        <BarraDoAtendimento conversa={conversation} acoes={barra} />
+        <DadosDoAtendimento conversation={conversation} setor={setor} limpa={limpa} />
+      </div>
+    ),
+    modulos: vendas ? modulos : modulos.filter((m) => !BLOCOS_DE_VENDA.has(m.id)),
+    conteudo,
+    recolhido,
+    onAlternarRecolhido,
+    destaques: {
+      inicio: <HistoricoDeAtendimentos conversation={conversation} />,
+      cliente: vendas ? negocioEmDestaque : null,
+      financeiro: cobranca,
+    },
+  };
+
   return (
     <aside
       className={
@@ -2250,28 +2274,9 @@ export function CRMSidePanel({
       */}
       {formato === "trilho" ? (
         <div className="flex h-full min-w-0 overflow-hidden">
-        <TrilhoDoContato
-          modelo={modeloDoPainel}
-          identidade={identidade}
-          topo={<DialogoDosModulos modulos={modulos} capacidades={capacidades} onSalvos={setModulos} />}
-          aviso={avisoDaLeitura}
-          abertura={
-            <div className="flex flex-col gap-3">
-              <BarraDoAtendimento conversa={conversation} acoes={barra} />
-              <DadosDoAtendimento conversation={conversation} setor={setor} />
-            </div>
-          }
-          modulos={vendas ? modulos : modulos.filter((m) => !BLOCOS_DE_VENDA.has(m.id))}
-          conteudo={conteudo}
-          provedor={capacidades.includes("provedor")}
-          recolhido={recolhido}
-          onAlternarRecolhido={onAlternarRecolhido}
-          destaques={{
-            inicio: <HistoricoDeAtendimentos conversation={conversation} />,
-            cliente: vendas ? negocioEmDestaque : null,
-            financeiro: cobranca,
-          }}
-        />
+        {ehLateralLimpa(modeloDoPainel) && provedor
+          ? <TrilhoLimpo key={modeloDoPainel} modelo={modeloDoPainel} {...doTrilho} />
+          : <TrilhoDoContato modelo={modeloDoPainel} provedor={provedor} {...doTrilho} />}
         </div>
       ) : (
       <PainelDoContatoAbas

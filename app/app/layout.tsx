@@ -8,7 +8,7 @@ import {
   requiresMfa,
   resolveActiveOrg,
 } from "@/lib/auth/server";
-import { acessoIsp } from "@/lib/isp/acesso";
+import { atendeNoProvedor } from "@/lib/isp/acesso";
 import { DEFAULT_VISIBILITY_MODE, roleAtLeast, type VisibilityMode } from "@/lib/auth/types";
 import { clientePelaAgendaLigado, clientePelaVendaLigado } from "@/lib/schemas/settings";
 import { AuthProvider } from "@/hooks/auth/AuthProvider";
@@ -275,8 +275,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       // Mesma linha de `settings` já lida acima — nenhuma consulta a mais.
       capacidades_ligadas: [
         ...capacidadesLigadas(orgRow?.settings, modulos, telefonia, redeSocial),
-        ...(!user.support && ["agent","manager","admin"].includes(activeOrg.role) &&
-          acessoIsp(activeOrg.orgId, user.id) ? ["provedor" as const] : []),
+        ...(atendeNoProvedor(activeOrg, user) ? ["provedor" as const] : []),
       ],
       // Só slug e título descem ao navegador; o endereço do serviço fica no servidor.
       modulos_conectados: conectados.map((m) => ({ slug: m.slug, titulo: m.titulo })),

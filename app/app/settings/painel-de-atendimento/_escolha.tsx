@@ -6,7 +6,7 @@ import { toast } from "sonner";
 
 import { salvarModeloDoPainel } from "@/app/actions/inbox/modeloDoPainel";
 import { useT } from "@/hooks/i18n/useT";
-import { MODELOS_DO_PAINEL, type ModeloDoPainel } from "@/lib/inbox/modelo-do-painel";
+import { ehLateralLimpa, MODELOS_DO_PAINEL, type ModeloDoPainel } from "@/lib/inbox/modelo-do-painel";
 import { CheckCircle } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
 
@@ -15,6 +15,9 @@ const TEXTO: Record<ModeloDoPainel, { nome: string; descricao: string }> = {
   atalhos: { nome: "Atalhos por setor", descricao: "Lista de clientes e todos os botões à vista, separados por setor, com busca." },
   copiloto: { nome: "Próximo passo", descricao: "Lista de clientes e o copiloto: ele lê o que o cliente pediu e já traz as opções certas." },
   situacao: { nome: "Situação com ação", descricao: "Lista de clientes e quatro cartões: cada situação do cliente com o botão ao lado." },
+  cartoes: { nome: "Cartões", descricao: "Menu em pé e um cartão por assunto, com a situação e os botões no mesmo lugar." },
+  lista: { nome: "Lista que abre", descricao: "Tudo numa lista só, com a resposta de cada assunto à vista. Toque em um e ele abre no lugar." },
+  resposta: { nome: "Resposta primeiro", descricao: "Abas no alto e a situação do cliente em letra grande, com o botão que resolve logo abaixo." },
 };
 
 /** O desenho do modelo, em blocos: só para reconhecer de relance. */
@@ -27,7 +30,33 @@ function Miniatura({ modelo }: { modelo: ModeloDoPainel }) {
       <div className="flex flex-1 flex-col justify-end gap-1.5">
         <div className={cn(bloco, "h-4 w-2/3")} /><div className={cn(bloco, "h-4 w-1/2 self-end")} /><div className={cn(bloco, "h-3 w-full")} />
       </div>
-      <div className="flex w-1/5 flex-col gap-1">{[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className={cn(bloco, "h-2")} />)}</div>
+      {!ehLateralLimpa(modelo) && <div className="flex w-1/5 flex-col gap-1">{[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className={cn(bloco, "h-2")} />)}</div>}
+      {modelo === "cartoes" && (
+        <div className="flex w-2/5 gap-1">
+          <div className="flex w-1/5 flex-col gap-1">{[0, 1, 2, 3, 4].map((i) => <div key={i} className={cn(i === 1 ? acao : bloco, "h-3")} />)}</div>
+          <div className="flex flex-1 flex-col gap-1">
+            {[0, 1].map((i) => (
+              <div key={i} className="flex flex-1 flex-col justify-between rounded-sm border border-border p-1">
+                <div className={cn(bloco, "h-2 w-2/3")} /><div className="grid grid-cols-3 gap-1">{[0, 1, 2].map((j) => <div key={j} className={cn(acao, "h-4")} />)}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      {modelo === "lista" && (
+        <div className="flex w-2/5 flex-col gap-1">
+          <div className={cn(bloco, "h-3")} />
+          <div className="flex flex-1 flex-col justify-between rounded-sm border border-accent bg-accent-soft p-1"><div className={cn(bloco, "h-2 w-2/3")} /><div className={cn(acao, "h-3")} /></div>
+          {[0, 1, 2].map((i) => <div key={i} className={cn(bloco, "h-3")} />)}
+        </div>
+      )}
+      {modelo === "resposta" && (
+        <div className="flex w-2/5 flex-col gap-1.5">
+          <div className="flex gap-1">{[0, 1, 2, 3, 4].map((i) => <div key={i} className={cn(i === 1 ? acao : bloco, "h-2 flex-1")} />)}</div>
+          <div className={cn(bloco, "h-5 w-4/5")} /><div className={cn(acao, "h-4")} />
+          <div className="grid grid-cols-2 gap-1">{[0, 1, 2, 3].map((i) => <div key={i} className={cn(bloco, "h-4")} />)}</div>
+        </div>
+      )}
       {modelo === "atalhos" && <div className="flex w-1/4 flex-col gap-1">{[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className={cn(acao, "h-3")} />)}</div>}
       {modelo === "copiloto" && (
         <div className="flex w-1/4 flex-col gap-1">
@@ -63,7 +92,7 @@ export function EscolhaDoModelo({ inicial }: { inicial: ModeloDoPainel }) {
   return (
     <fieldset disabled={salvando} className="flex flex-col gap-3">
       <legend className="sr-only">{t("Modelo do painel de atendimento")}</legend>
-      <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-4">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {MODELOS_DO_PAINEL.map((id) => (
           <label
             key={id}

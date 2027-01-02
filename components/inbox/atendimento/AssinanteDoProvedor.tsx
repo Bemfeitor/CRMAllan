@@ -20,7 +20,10 @@ import { AcoesDoAtendimento } from "./AcoesDoAtendimento";
 import { ColunaDeAcoesContext } from "./coluna-de-acoes";
 import {Copiloto} from "./Copiloto";
 import type {Triagem} from "@/lib/isp/copiloto";
+import { FichaLimpa } from "./FichaLimpa";
 import { IncidentesExternos } from "./IncidentesExternos";
+import { IncidentesLimpos } from "./IncidentesLimpos";
+import { LateralLimpaContext } from "./lateral-limpa";
 import { FichaAssinante } from "@/components/inbox/FichaAssinante";
 import { PainelDoAssinante } from "@/components/inbox/atendimento/PainelDoAssinante";
 import { SecaoDaFichaContext } from "@/components/inbox/atendimento/TrilhoDoContato";
@@ -178,6 +181,12 @@ function LinhaDaFatura({ f, dinheiro, dia, hoje, ocupada, semMeio, envios, onPed
 export function AssinanteDoProvedor(props: Props) {
   const aba=useContext(SecaoDaFichaContext);
   const central=aba==="incidentes";
+  const limpa=useContext(LateralLimpaContext);
+  if (limpa) return <>
+    <IncidentesLimpos key={props.conversationId+":"+props.revisao} id={props.conversationId} contato={props.contactId}
+      revisao={String(props.revisao)} mensagem={props.recebidaEm} escrever={props.envios?.onTexto}/>
+    <div className={central?"hidden":"contents"} hidden={central}><FichaDoProvedor {...props}/></div>
+  </>;
   return <>
     {(central || ((aba==="inicio"||aba==="suporte") && props.recebidaEm)) &&
       <IncidentesExternos key={props.conversationId+":"+props.revisao} id={props.conversationId} contato={props.contactId}
@@ -194,6 +203,7 @@ function FichaDoProvedor({ conversationId, contactId, revisao, recebidaEm = null
   const secao = useContext(SecaoDaFichaContext);
   // A coluna de ações fica à vista em qualquer aba: o painel que a alimenta não pode desmontar.
   const coluna = useContext(ColunaDeAcoesContext);
+  const limpa = useContext(LateralLimpaContext);
   const mostra = (...abas: (typeof secao)[]) => secao === "tudo" || abas.includes(secao);
   const cache = useQueryClient();
   const base = `/api/v1/conversations/${conversationId}/assinante`;
@@ -206,7 +216,7 @@ function FichaDoProvedor({ conversationId, contactId, revisao, recebidaEm = null
   if (pedida && !aberta) setAberta(true);
 
   const [fichaVista, setFichaVista] = useState(false);
-  if (!fichaVista && mostra(...ABAS_DA_INSTALACAO)) setFichaVista(true);
+  if (!fichaVista && mostra(...(limpa ? (["cliente", "rede"] as const) : ABAS_DA_INSTALACAO))) setFichaVista(true);
 
   const chave = ["isp-assinante", conversationId, contactId, revisao];
   const consulta = useQuery({
@@ -450,11 +460,40 @@ function FichaDoProvedor({ conversationId, contactId, revisao, recebidaEm = null
     ? <p role="status" className="text-xs text-text-muted">{t("Buscando no sistema do provedor…")}</p>
     : <p role="alert" className="text-xs">{t("O provedor não devolveu esta parte. Atualize a consulta antes de informar o cliente.")}</p>;
   const semMeio = t(!daCopia ? "Sem boleto nem Pix registrado no ERP." : buscando ? "Buscando Pix e boleto…" : "Atualize para buscar o Pix e o boleto.");
+  const pedirAtualizacao = () => { if (querAoVivo) void aoVivo.refetch(); else setAtualizacaoPedida(true); };
   const atualizar = (
-    <Button size="sm" variant="ghost" disabled={aoVivo.isFetching} onClick={() => { if (querAoVivo) void aoVivo.refetch(); else setAtualizacaoPedida(true); }}>
+    <Button size="sm" variant="ghost" disabled={aoVivo.isFetching} onClick={pedirAtualizacao}>
       {aoVivo.isFetching ? t("Atualizando…") : t("Atualizar")}
     </Button>
   );
+
+  const consultarPainel = async (contrato: string, signal: AbortSignal) =>
+    (await apiClient.get<{ data: Painel }>(`${base}/painel`, {
+      signal, timeoutMs: PRAZO_MS, headers: { ...cabecalhos, "x-isp-contrato": contrato },
+    })).data;
+  // Aberta uma vez, fica montada: trocar de aba não pode refazer a consulta nem perder o contrato escolhido.
+  const instalacao = fichaVista && (
+    <FichaAssinante
+      automatico
+      bloqueios={bloqueios}
+      consultar={async (id, signal) =>
+        (await apiClient.get<{ data: Ficha }>(`/api/v1/conversations/${conversationId}/instalacao`, {
+          signal, timeoutMs: PRAZO_MS, headers: { ...cabecalhos, ...(id ? { "x-isp-contrato": id } : {}) },
+        })).data}
+    />
+  );
+
+  if (limpa) {
+    return (
+      <FichaLimpa
+        key={[contactId, revisao].join(":")} a={a} daCopia={daCopia} buscando={buscando} semResposta={aoVivo.isError} bloqueios={bloqueios} hoje={hoje}
+        hora={hora} dia={dia} dinheiro={dinheiro} nomeDoChamado={(s) => t(CHAMADO[s]!)} nomeDaOrdem={(s) => t(ORDEM[s]!)}
+        tema={intencao.data?.tema ?? "geral"} mensagem={recebidaEm} base={base} headers={cabecalhos} chave={chave} consultar={consultarPainel}
+        reler={() => void consulta.refetch()} atualizar={pedirAtualizacao} atualizando={aoVivo.isFetching} envios={envios} pedir={envios && pedirSegundaVia}
+        pedindo={segundaVia.isPending} onAlterar={() => alterar.mutate()} alterando={alterar.isPending} instalacao={instalacao}
+      />
+    );
+  }
 
   return (
     <div className="flex flex-col gap-3">
@@ -487,10 +526,7 @@ function FichaDoProvedor({ conversationId, contactId, revisao, recebidaEm = null
             </>;
           }}
           chave={chave} cliente={a.cliente} contratos={a.contratos} faturas={a.faturas} bloqueios={bloqueios} hoje={hoje}
-          consultar={async (contrato, signal) =>
-            (await apiClient.get<{ data: Painel }>(`${base}/painel`, {
-              signal, timeoutMs: PRAZO_MS, headers: { ...cabecalhos, "x-isp-contrato": contrato },
-            })).data}
+          consultar={consultarPainel}
         />
         </div>
       )}
@@ -539,17 +575,7 @@ function FichaDoProvedor({ conversationId, contactId, revisao, recebidaEm = null
         </Cartao>
       )}
 
-      {/* Aberta uma vez, fica montada: trocar de aba não pode refazer a consulta nem perder o contrato escolhido. */}
-      {fichaVista && <div hidden={!mostra(...ABAS_DA_INSTALACAO)}>
-        <FichaAssinante
-          automatico
-          bloqueios={bloqueios}
-          consultar={async (id, signal) =>
-            (await apiClient.get<{ data: Ficha }>(`/api/v1/conversations/${conversationId}/instalacao`, {
-              signal, timeoutMs: PRAZO_MS, headers: { ...cabecalhos, ...(id ? { "x-isp-contrato": id } : {}) },
-            })).data}
-        />
-      </div>}
+      {instalacao && <div hidden={!mostra(...ABAS_DA_INSTALACAO)}>{instalacao}</div>}
 
       {mostra("suporte") && (
         <>

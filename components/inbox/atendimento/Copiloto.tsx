@@ -1,9 +1,8 @@
 "use client";
-import { useEffect, useState, type ReactNode } from "react";
-import { apiClient } from "@/lib/api/client";
+import type { ReactNode } from "react";
+import { useDesbloqueio } from "@/components/inbox/atendimento/useDesbloqueio";
 import { demandas, orientar, type Triagem } from "@/lib/isp/copiloto";
 import type { Painel } from "@/lib/isp/painel";
-import { recente } from "@/lib/isp/ficha";
 import { Button } from "@/components/ui/button";
 export function Copiloto({
   p,
@@ -28,58 +27,10 @@ export function Copiloto({
   confirmado: boolean;
   pendente: boolean;
 }) {
-  const [recibo, guardar] = useState(""),
-    [ocupado, aguardar] = useState(false),
-    [aviso, dizer] = useState("");
-  useEffect(()=>{
-    if(!recibo)return;
-    const prazo=setTimeout(()=>guardar(""),60000);
-    return ()=>clearTimeout(prazo);
-  },[recibo]);
   const tema = intencao?.tema ?? "geral";
-  const permitido =
-    confirmado &&
-    !pendente &&
-    p?.contrato === alvo &&
-    p.internet === "bloqueio_atraso" &&
-    p.confianca?.situacao === "tem_direito" &&
-    recente(p.consulta, agora, 2);
-  async function solicitar() {
-    if (ocupado || !permitido) return;
-    aguardar(true);
-    dizer("");
-    try {
-      const { data } = await apiClient.post<{ data: { recibo?: string; resultado?: string } }>(
-        base + "/copiloto",
-        { contrato: alvo, ...(recibo ? { confirmar: recibo } : {}) },
-        { headers, timeoutMs: 36000 },
-      );
-      if (!recibo && data.recibo) {
-        guardar(data.recibo);
-        return;
-      }
-      guardar("");
-      dizer(
-        data.resultado === "liberada"
-          ? "Liberação confirmada pelo Dell. Peça ao cliente para testar."
-          : data.resultado === "sem_direito"
-            ? "O IXC não confirmou o direito."
-            : data.resultado === "desligada"
-              ? "Liberação desativada no Dell."
-              : "Sem confirmação. Confira no IXC antes de repetir.",
-      );
-      reler();
-    } catch {
-      guardar("");
-      dizer(
-        recibo
-          ? "Resultado não confirmado. Confira no IXC antes de repetir."
-          : "Assuma a conversa e atualize o contrato para conferir a elegibilidade.",
-      );
-    } finally {
-      aguardar(false);
-    }
-  }
+  const { permitido, recibo, ocupado, aviso, solicitar, cancelar } = useDesbloqueio({
+    p, alvo, agora, base, headers, reler, confirmado, pendente,
+  });
   return (
     <section
       aria-label="Copiloto inteligente"
@@ -117,7 +68,7 @@ export function Copiloto({
               type="button"
               variant="ghost"
               disabled={ocupado}
-              onClick={() => guardar("")}
+              onClick={cancelar}
             >
               Cancelar
             </Button>

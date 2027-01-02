@@ -9,9 +9,8 @@ import { CabecalhoDaSubTela } from "@/components/settings/CabecalhoDaSubTela";
 import { aparenciaDeSettings } from "@/lib/aparencia/ajustes";
 import { formatoDeAtendimento } from "@/lib/aparencia/catalogo";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
-import { ROLE_RANK } from "@/lib/auth/types";
 import { traduzir } from "@/lib/i18n/dicionario";
-import { acessoIsp } from "@/lib/isp/acesso";
+import { atendeNoProvedor } from "@/lib/isp/acesso";
 import { createClient } from "@/lib/supabase/server";
 
 import { EscolhaDoModelo } from "./_escolha";
@@ -25,7 +24,7 @@ export default async function ModeloDoPainelPage() {
   const org = await resolveActiveOrg(user);
   if (!org) redirect("/app");
   // A mesma régua que acende `provedor` no layout: a organização ativa daqui não traz as capacidades.
-  if (user.support || ROLE_RANK[org.role] < ROLE_RANK.agent || !acessoIsp(org.orgId, user.id)) redirect("/403");
+  if (!atendeNoProvedor(org, user)) redirect("/403");
   const supabase = await createClient();
   const [modelo, { data }] = await Promise.all([
     carregarModeloDoPainel(),

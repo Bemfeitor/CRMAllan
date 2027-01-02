@@ -20,3 +20,11 @@ export function acessoIsp(org: string, user: string, raw = process.env.ISP_LEITU
     return unica && (!unica.users || unica.users.includes(user)) ? unica : null;
   } catch { return null; }
 }
+
+/**
+ * Quem vê o que é do provedor: a equipe que atende, na empresa configurada, e nunca a sessão de suporte.
+ * O menu, o hub de Configurações e a tela do modelo perguntam aqui: réguas separadas já esconderam do hub uma tela que abria.
+ */
+export function atendeNoProvedor(org: { orgId: string; role: string }, user: { id: string; support?: unknown }): boolean {
+  return !user.support && ["agent", "manager", "admin"].includes(org.role) && !!acessoIsp(org.orgId, user.id);
+}
