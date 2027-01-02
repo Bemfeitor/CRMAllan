@@ -106,7 +106,8 @@ export function TrilhoLimpo({
   );
   const quem = (
     <div className="flex flex-col gap-2.5">
-      <div className="flex items-start gap-1">
+      {/* Sem o botão de recolher, é a gaveta do celular: o canto é do X que a fecha. */}
+      <div className={cn("flex items-start gap-1", !onAlternarRecolhido && "pr-6")}>
         <div className="min-w-0 flex-1">{identidade}</div>
         {topo}
         {botaoDeRecolher}
