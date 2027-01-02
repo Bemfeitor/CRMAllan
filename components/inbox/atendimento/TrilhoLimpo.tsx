@@ -133,7 +133,7 @@ export function TrilhoLimpo({
             key={a.id} type="button" aria-current={ativa ? "true" : undefined} aria-controls={`${base}-conteudo`} data-aba-do-trilho={a.id} onClick={() => escolher(a.id)}
             className={cn(
               "flex flex-col items-center gap-1 text-xs font-medium transition-colors", FOCO,
-              deitado ? "min-w-16 flex-1 border-b-2 px-0.5 pb-2 pt-3" : "w-full rounded-md px-1 py-2.5",
+              deitado ? "min-w-fit flex-auto border-b-2 px-0.5 pb-2 pt-3" : "w-full rounded-md px-1 py-2.5",
               deitado ? (ativa ? "border-accent text-accent" : "border-transparent text-text-muted hover:text-text")
                 : ativa ? "bg-accent-soft text-accent" : "text-text-muted hover:bg-surface-elevated hover:text-text",
             )}
@@ -151,7 +151,7 @@ export function TrilhoLimpo({
     const noAlto = !!ficha && !identificado && aba !== "incidentes";
     const secaoAberta = noAlto ? "inicio" : aba ? secaoDaFicha(aba) : "nenhuma";
     // Um vetor só, com `key` fixa: a ficha muda de lugar entre as seções e o React a move em vez de remontar.
-    const aFicha = <div key="ficha" hidden={!noAlto && secaoAberta === "nenhuma"} className={cn("bg-surface-elevated px-4", noAlto ? "border-b border-border py-4" : "pt-4 pb-4")}>{daFicha(secaoAberta)}</div>;
+    const aFicha = <div key="ficha" hidden={!noAlto && secaoAberta === "nenhuma"} className={cn("bg-surface-elevated px-4", noAlto ? "border-b border-border py-4" : "pb-4")}>{daFicha(secaoAberta)}</div>;
     return (
       <LateralLimpaContext.Provider value={lateral}>
         {recolhido && menu(false)}
@@ -180,7 +180,7 @@ export function TrilhoLimpo({
                 <div key={`corpo-${id}`} id={`${base}-${id}`} role="region" aria-label={t(linha.nome)} hidden={!aberta} className="border-b border-border bg-surface-elevated px-4 pb-4 empty:hidden">
                   {id !== "agendar" && id !== "inicio" && (!ficha ? semFicha : noAlto && <p className="text-sm text-text-muted">{t("Identifique o cliente para ver esta parte.")}</p>)}
                   {id === "inicio" && daAbertura}
-                  <div className={cn(id !== "agendar" && "mt-4 empty:hidden")}>{doCrm(id)}</div>
+                  <div className={cn(id !== "agendar" && "pt-4 empty:hidden")}>{doCrm(id)}</div>
                 </div>,
               ];
             })]}

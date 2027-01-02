@@ -1246,16 +1246,6 @@ export const NAV_CATALOG = [
     section: "Sua conta",
   },
   {
-    href: "/app/settings/painel-de-atendimento",
-    label: "Modelo do painel de atendimento",
-    description: "Como as ações e o copiloto aparecem ao lado da conversa, do seu jeito.",
-    icon: "ListChecks",
-    group: "organizacao",
-    section: "Sua conta",
-    minRole: "agent",
-    capacidade: "provedor",
-  },
-  {
     href: "/app/settings/security",
     label: "Segurança",
     description: "Verificação em duas etapas, códigos de recuperação e sessões.",
@@ -1299,6 +1289,17 @@ export const NAV_CATALOG = [
     group: "organizacao",
     section: "Sua empresa",
     minRole: "manager",
+  },
+  {
+    // A escolha é de cada pessoa, mas mora ao lado da distribuição: é onde quem cuida do atendimento procura.
+    href: "/app/settings/painel-de-atendimento",
+    label: "Modelo do painel de atendimento",
+    description: "Como as ações e o copiloto aparecem ao lado da conversa, do seu jeito.",
+    icon: "ListChecks",
+    group: "organizacao",
+    section: "Sua empresa",
+    minRole: "agent",
+    capacidade: "provedor",
   },
   {
     // A tela da #3603. O prazo dos fluxos de etapa parada já se editava no

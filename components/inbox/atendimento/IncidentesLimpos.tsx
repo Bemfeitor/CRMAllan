@@ -76,10 +76,7 @@ export function IncidentesLimpos({ id, contato, revisao, mensagem, escrever }: P
           <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-surface-elevated text-xs font-semibold text-text-muted">
             {x.nome.slice(0, 2).toUpperCase()}
           </span>
-          <span className="min-w-0 flex-1">
-            <span className="block truncate font-semibold">{x.nome}</span>
-            {x.alerta && <span className="block truncate text-xs text-text-muted">{t(l.explica)}</span>}
-          </span>
+          <span className="min-w-0 flex-1 truncate font-semibold">{x.nome}</span>
           <Etiqueta nivel={l.nivel}>{t(l.etiqueta)}</Etiqueta>
           <CaretRight size={16} aria-hidden className="shrink-0 text-text-muted" />
         </button>
